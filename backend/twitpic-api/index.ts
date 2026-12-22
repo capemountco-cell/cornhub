@@ -45,6 +45,11 @@ import {
   parseUserInfo,
   vetCreator,
   captionTags,
+  epornerSearchUrl,
+  toFullVideo,
+  fullFitsPairing,
+  parseEpornerOrder,
+  type FullVideo,
   needsPairCheck,
   parsePairAnswer,
   applyPair,
@@ -1657,6 +1662,98 @@ async function pairOf(img: string): Promise<PairAnswer | null> {
   } catch (e) {
     console.error("pair", String(e));
     return null;
+  }
+}
+
+// ---------- full videos (Eporner) ----------
+
+/** Eporner asks for one request at a time: each search waits for the one before it. */
+let epornerQueue: Promise<unknown> = Promise.resolve();
+/** A thumbnail's verdict, kept for the life of the instance: true = safe to show. */
+const fullThumbOk = new Map<string, boolean>();
+
+/**
+ * Whether a full video's thumbnail is safe to show: no sign of minors (the same moderation as the
+ * site's own videos, held to For you's stricter bar). False when the check can't run: a video is
+ * never shown unchecked.
+ */
+async function fullThumbSafe(v: FullVideo): Promise<boolean> {
+  const known = fullThumbOk.get(v.id);
+  if (known !== undefined) return known;
+  if (!adultReady()) return false;
+  try {
+    const pic = await moderate([{ type: "image_url", image_url: { url: v.thumb } }]);
+    if (!pic) return false;
+    const ok = !pic.flaggedMinor && pic.minors < FORYOU_MINOR_MAX;
+    fullThumbOk.set(v.id, ok);
+    if (fullThumbOk.size > 20_000) fullThumbOk.delete(fullThumbOk.keys().next().value!);
+    return ok;
+  } catch (e) {
+    console.error("full thumb", String(e));
+    return false;
+  }
+}
+
+/** One GET to Eporner's API, after the request before it has finished. */
+async function epornerGet(url: string): Promise<unknown> {
+  const turn = epornerQueue.then(async () => {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new Error(`eporner ${res.status}`);
+    return (await res.json()) as unknown;
+  });
+  epornerQueue = turn.catch(() => null);
+  return await turn;
+}
+
+/** One full video by its Eporner id, checked; null if it was removed or isn't safe to show. */
+async function fullOne(id: string): Promise<FullVideo | null> {
+  if (!/^[A-Za-z0-9]{6,20}$/.test(id)) return null;
+  return await cached(`full1|${id}`, 60_000, 60_000, async () => {
+    const body = await epornerGet(
+      `https://www.eporner.com/api/v2/video/id/?id=${id}&thumbsize=big&format=json`,
+    );
+    const v = Array.isArray(body) ? null : toFullVideo(body);
+    return v && (await fullThumbSafe(v)) ? v : null;
+  });
+}
+
+/** GET ?action=full_one&id=: one full video for its watch page (404 once Eporner removes it). */
+async function fullVideo(p: URLSearchParams): Promise<Response> {
+  try {
+    const v = await fullOne(p.get("id") ?? "");
+    return v ? json({ video: v }, 200, 60) : json({ error: "Video not found" }, 404);
+  } catch (e) {
+    console.error("full_one", String(e));
+    return json({ error: "Unavailable right now" }, 502);
+  }
+}
+
+/** One page of Eporner's search, checked, for 5 minutes (as Eporner asks results to be kept). */
+async function fullPage(url: string): Promise<FullVideo[]> {
+  return await cached(`full|${url}`, 5 * 60_000, 5 * 60_000, async () => {
+    const body = (await epornerGet(url)) as { videos?: unknown[] };
+    const videos = (body.videos ?? []).map(toFullVideo).filter((v): v is FullVideo => !!v);
+    const safe = await Promise.all(videos.map(fullThumbSafe));
+    return videos.filter((_, i) => safe[i]);
+  });
+}
+
+/** GET ?action=full&q=&order=&page=&pair=: a page of full-length videos from Eporner. */
+async function fullVideos(p: URLSearchParams): Promise<Response> {
+  // A viewer who chose to hide 18+ (or said they are under 18) gets none.
+  if (p.get("adult") === "hide") return json({ videos: [], page: 1, more: false });
+  const pair = parsePairing(p.get("pair"));
+  const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 100));
+  const url = epornerSearchUrl(p.get("q") ?? "", pair, parseEpornerOrder(p.get("order")), page);
+  try {
+    const videos = (await fullPage(url)).filter((v) => fullFitsPairing(v, pair));
+    return json({ videos, page, more: page < 100 }, 200, 60);
+  } catch (e) {
+    console.error("full", String(e));
+    return json({ error: "Full videos are unavailable right now. Try again in a minute." }, 502);
   }
 }
 
@@ -5066,6 +5163,10 @@ Deno.serve(async (req) => {
         return await lookBackfill(req, p);
       case "wallet":
         return await wallet(req);
+      case "full":
+        return await fullVideos(p);
+      case "full_one":
+        return await fullVideo(p);
       case "foryou":
         // Any visit can start the daily warm-up; it runs after the answer is sent.
         {

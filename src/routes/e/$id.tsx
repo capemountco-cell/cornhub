@@ -1,0 +1,143 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AppShell } from "@/components/twitpic/AppShell";
+import { Explore, FullSection } from "@/components/twitpic/SeoPage";
+import { markUpstreamDown } from "@/lib/twitpic/upstream";
+import {
+  SEO_TOPICS,
+  canonical,
+  compactCount,
+  fetchFullVideo,
+  fetchFullVideos,
+  fullVideoObject,
+  jsonLd,
+  type FullVideo,
+} from "@/lib/twitpic/seo";
+
+/** Topic pages whose name is one of this video's keywords, for links search engines can follow. */
+function topicsFor(v: FullVideo) {
+  const words = new Set(v.keywords.map((k) => k.toLowerCase()));
+  return SEO_TOPICS.filter((t) => words.has(t.name.toLowerCase())).slice(0, 8);
+}
+
+/**
+ * /e/<id>: one full-length video from Eporner. It plays in Eporner's own player (their terms allow
+ * it on our pages, unmodified, with a prominent link back to eporner.com), with the title, its
+ * keywords and related videos as text and links for search engines.
+ */
+export const Route = createFileRoute("/e/$id")({
+  loader: async ({ params }) => {
+    let video: FullVideo | null = null;
+    try {
+      video = await fetchFullVideo(params.id);
+    } catch {
+      markUpstreamDown();
+      return { video: null, related: [] as FullVideo[] };
+    }
+    if (!video) return { video: null, related: [] as FullVideo[] };
+    const first = video.keywords.find((k) => k.length > 2) ?? "";
+    const related = await fetchFullVideos(first)
+      .then((vs) => vs.filter((v) => v.id !== video.id).slice(0, 12))
+      .catch(() => [] as FullVideo[]);
+    return { video, related };
+  },
+  head: ({ loaderData, params }) => {
+    const v = loaderData?.video;
+    if (!v) {
+      return {
+        meta: [
+          { title: "Video not found — Cornhub" },
+          { name: "robots", content: "noindex, follow" },
+        ],
+      };
+    }
+    const title = `${v.title} — Cornhub`;
+    const description = `Watch ${v.title} (${v.length}). ${v.keywords.slice(0, 8).join(", ")}.`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "video.other" },
+        { property: "og:image", content: v.thumb },
+      ],
+      links: [canonical(`/e/${params.id}`)],
+      scripts: [jsonLd(fullVideoObject(v))],
+    };
+  },
+  component: FullWatchPage,
+});
+
+function FullWatchPage() {
+  const { video: v, related } = Route.useLoaderData();
+  if (!v) {
+    return (
+      <AppShell>
+        <main className="mx-auto max-w-3xl px-4 pb-32 pt-10 text-center">
+          <h1 className="text-[24px] font-bold">This video is no longer available</h1>
+          <p className="mt-2 text-muted-foreground">It may have been removed by its source.</p>
+          <Link to="/" className="mt-6 inline-block font-semibold text-primary underline">
+            Back to the top videos
+          </Link>
+          <Explore />
+        </main>
+      </AppShell>
+    );
+  }
+  const topics = topicsFor(v);
+  return (
+    <AppShell>
+      <main className="mx-auto max-w-5xl px-4 pb-32 pt-4">
+        <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
+          {/* Eporner's player, unmodified (their terms). */}
+          <iframe
+            src={v.embed}
+            title={v.title}
+            allowFullScreen
+            allow="autoplay; fullscreen; picture-in-picture"
+            referrerPolicy="origin"
+            className="size-full border-0"
+          />
+        </div>
+        <h1 className="mt-4 text-[22px] font-extrabold leading-tight md:text-[28px]">{v.title}</h1>
+        <p className="mt-1 text-[14px] text-muted-foreground">
+          {v.length} · {compactCount(v.views)} views · Video from{" "}
+          <a
+            href={v.url}
+            target="_blank"
+            rel="noopener"
+            className="font-semibold text-foreground underline"
+          >
+            eporner.com
+          </a>
+        </p>
+        {v.keywords.length > 0 && (
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tags">
+            {v.keywords.slice(0, 16).map((k) => {
+              const t = topics.find((x) => x.name.toLowerCase() === k.toLowerCase());
+              return (
+                <li key={k}>
+                  {t ? (
+                    <Link
+                      to="/topic/$slug"
+                      params={{ slug: t.slug }}
+                      className="inline-flex min-h-9 items-center rounded-full bg-surface px-3 text-[13px] font-semibold hover:bg-secondary"
+                    >
+                      {k}
+                    </Link>
+                  ) : (
+                    <span className="inline-flex min-h-9 items-center rounded-full bg-surface/60 px-3 text-[13px] text-muted-foreground">
+                      {k}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <FullSection heading="More full videos" videos={related} />
+        <Explore />
+      </main>
+    </AppShell>
+  );
+}

@@ -81,6 +81,20 @@ export function TopIcon({ className, filled }: IconProps) {
   );
 }
 
+/** "Full videos": a widescreen screen with a play triangle. */
+export function FullIcon({ className, filled }: IconProps) {
+  return (
+    <Glyph className={className} stroke={1.9}>
+      <rect x="2.5" y="5" width="19" height="14" rx="3" fill={filled ? "currentColor" : "none"} />
+      <path
+        d="M10 9.2v5.6l4.6-2.8z"
+        fill={filled ? "var(--background, #000)" : "currentColor"}
+        stroke={filled ? "var(--background, #000)" : "currentColor"}
+      />
+    </Glyph>
+  );
+}
+
 /** "For you": a large star with two small glints. */
 export function ForYouIcon({ className, filled }: IconProps) {
   return (

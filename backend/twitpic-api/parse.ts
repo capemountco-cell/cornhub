@@ -3686,3 +3686,102 @@ export function pickStarAccount(
   const best = ok[0];
   return best ? { handle: best.handle, followers: best.followers } : null;
 }
+
+// ---------- full videos (Eporner's public API) ----------
+
+/** One full-length video from Eporner, as the site shows it. It plays only in Eporner's player. */
+export type FullVideo = {
+  id: string;
+  title: string;
+  keywords: string[];
+  views: number;
+  lengthSec: number;
+  length: string;
+  thumb: string;
+  embed: string;
+  url: string;
+  added: string;
+};
+
+export const EPORNER_API = "https://www.eporner.com/api/v2/video/search/";
+export const EPORNER_ORDERS = ["most-popular", "latest", "top-rated", "top-weekly"] as const;
+export type EpornerOrder = (typeof EPORNER_ORDERS)[number];
+export const FULL_PER_PAGE = 30;
+
+export const parseEpornerOrder = (v: string | null): EpornerOrder =>
+  (EPORNER_ORDERS as readonly string[]).includes(v ?? "") ? (v as EpornerOrder) : "most-popular";
+
+/**
+ * The search for a page of full videos. Gay content (Eporner's "gay" flag) follows the viewer's
+ * pairing: left out for Straight and Lesbian, only gay for Gay, both for All. Lesbian adds
+ * "lesbian" to the words searched.
+ */
+export function epornerSearchUrl(
+  query: string,
+  pair: Pairing,
+  order: EpornerOrder,
+  page: number,
+): string {
+  const words = query.trim().replace(/\s+/g, " ").slice(0, 80);
+  const q = pair === "lesbian" ? `${words} lesbian`.trim() : words;
+  const u = new URL(EPORNER_API);
+  u.searchParams.set("query", q || "all");
+  u.searchParams.set("per_page", String(FULL_PER_PAGE));
+  u.searchParams.set("page", String(Math.max(1, Math.min(page, 100))));
+  u.searchParams.set("order", order);
+  u.searchParams.set("thumbsize", "big");
+  u.searchParams.set("gay", pair === "gay" ? "2" : pair === "all" ? "1" : "0");
+  u.searchParams.set("lq", "1");
+  u.searchParams.set("format", "json");
+  return u.toString();
+}
+
+/** Words that may point to minors or family role-play, beyond DANGER_WORDS (Eporner tags "students"). */
+const FULL_DANGER =
+  /\bstudents?\b|\bschool|\bcollege girl|daughter|\bstep ?(sis|sister|bro|brother)|\blil ?sis|little (sis|sister)|babysit|\bpetite teen|\bfamily|\bdad\b|\bmom\b|\bvirgin/i;
+
+/** A video from Eporner's reply, or null if it is incomplete or its words may point to minors. */
+export function toFullVideo(raw: unknown): FullVideo | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") return null;
+  const id = typeof r["id"] === "string" ? r["id"] : "";
+  const embed = typeof r["embed"] === "string" ? r["embed"] : "";
+  const thumb = (r["default_thumb"] as { src?: unknown } | undefined)?.src;
+  if (!/^[A-Za-z0-9]{6,20}$/.test(id) || !embed.startsWith("https://www.eporner.com/embed/"))
+    return null;
+  if (typeof thumb !== "string" || !thumb.startsWith("https://")) return null;
+  const title = typeof r["title"] === "string" ? r["title"].slice(0, 200) : "";
+  const keywords =
+    typeof r["keywords"] === "string"
+      ? r["keywords"]
+          .split(",")
+          .map((k) => k.trim())
+          .filter(Boolean)
+          .slice(0, 30)
+      : [];
+  const words = `${title} ${keywords.join(" ")}`;
+  if (DANGER_WORDS.test(words) || FULL_DANGER.test(words)) return null;
+  const url =
+    typeof r["url"] === "string" && r["url"].startsWith("https://www.eporner.com/")
+      ? r["url"]
+      : `https://www.eporner.com/`;
+  return {
+    id,
+    title,
+    keywords,
+    views: Number(r["views"]) || 0,
+    lengthSec: Number(r["length_sec"]) || 0,
+    length: typeof r["length_min"] === "string" ? r["length_min"] : "",
+    thumb,
+    embed,
+    url,
+    added: typeof r["added"] === "string" ? r["added"] : "",
+  };
+}
+
+/** Whether a full video fits the viewer's pairing, by its words (trans and femboy, gay scenes). */
+export function fullFitsPairing(v: FullVideo, pair: Pairing): boolean {
+  if (pair === "all") return true;
+  const tags = captionTags(`${v.title}, ${v.keywords.join(", ")}`);
+  return !tags.some((t) => pairingHides(pair).includes(t));
+}
