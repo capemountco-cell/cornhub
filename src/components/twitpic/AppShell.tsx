@@ -4,7 +4,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AgeGate } from "./AgeGate";
-import { CoinButton, CoinsDialog, useCheckoutReturn } from "./Coins";
 import { ForYouIcon, HeartIcon, Logo, SearchIcon, TopIcon, type IconProps } from "./icons";
 import { SuggestionList, useSuggestions } from "./Suggestions";
 
@@ -26,10 +25,9 @@ export function AppShell({
   bare?: boolean;
   /** Hides the phone's bottom bar (search and tabs), as the full-screen For you feed does. */
   hideBar?: boolean;
-  /** Controls for the header's right side, after the coins (settings, refresh). */
+  /** Controls for the header's right side, (settings). */
   headerLeft?: ReactNode;
 }) {
-  useCheckoutReturn();
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
       {!bare && (
@@ -56,7 +54,6 @@ export function AppShell({
               <Logo className="max-md:h-[22px]" />
             </Link>
             <div className="ml-auto flex items-center justify-end gap-2 md:col-start-3">
-              <CoinButton />
               {headerLeft && <div className="flex items-center gap-2">{headerLeft}</div>}
             </div>
           </div>
@@ -72,7 +69,6 @@ export function AppShell({
           </footer>
         )}
       </main>
-      <CoinsDialog />
       <AgeGate />
       <MobileBar dark={bare} hidden={hideBar} />
     </div>

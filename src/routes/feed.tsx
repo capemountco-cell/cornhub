@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
-import { PaidRefresh } from "@/components/twitpic/Coins";
 import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
 import {
@@ -225,12 +224,6 @@ function Feed() {
             >
               {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
             </button>
-            <PaidRefresh
-              range="live"
-              refreshedAt={meta.refreshedAt}
-              onDone={() => void load(true)}
-              dark
-            />
           </div>
         </div>
 
@@ -262,7 +255,7 @@ function Feed() {
               }
             >
               {(meta.error ?? meta.sourceError)
-                ? "The server didn't answer in time. Your coins and likes are safe."
+                ? "The server didn't answer in time. Your likes are safe."
                 : "New videos appear here as they take off."}
             </StatusMessage>
           </div>

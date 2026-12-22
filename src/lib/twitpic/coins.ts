@@ -1,4 +1,5 @@
 // Coins: the wallet balance (React Query cache) and the shared "buy coins" dialog state.
+import { COINS } from "./config";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { fetchWallet, type Pack, type Wallet } from "./api";
@@ -10,6 +11,8 @@ export function useWallet() {
     queryKey: WALLET_KEY,
     queryFn: ({ signal }) => fetchWallet(signal),
     staleTime: 60_000,
+    // Cornhub has no coins: nothing to load.
+    enabled: COINS,
   });
 }
 

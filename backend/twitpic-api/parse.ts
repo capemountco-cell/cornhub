@@ -6,6 +6,8 @@
  * creators: accounts tied to a platform that ID-checks them, or added by the admin. See vetCreator.
  */
 export const ADULT_SITE = true;
+/** Coins (paid search, refresh, filters, coin packs). Off on the 18+ build: everything is free. */
+export const COINS = !ADULT_SITE;
 
 export type Video = {
   id: string;

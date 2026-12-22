@@ -1,3 +1,4 @@
+import { COINS } from "@/lib/twitpic/config";
 import { useQueryClient } from "@tanstack/react-query";
 import { VolumeX } from "lucide-react";
 import { useId, useState } from "react";
@@ -103,7 +104,7 @@ export function TopicSettings() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   // Violence is free; Memes is a paid unlock (the wallet has the live prices).
-  const costOf = (t: Topic) => wallet.data?.costs[t] ?? (t === "memes" ? 300 : 0);
+  const costOf = (t: Topic) => (COINS ? (wallet.data?.costs[t] ?? (t === "memes" ? 300 : 0)) : 0);
   const owns = (t: Topic) => costOf(t) === 0 || !!wallet.data?.unlocks?.includes(t);
 
   const buy = async (t: Topic, label: string, v: ContentLevel) => {
@@ -230,7 +231,7 @@ export function PeopleSettings() {
   const wallet = useWallet();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const cost = wallet.data?.costs.people ?? 1000;
+  const cost = COINS ? (wallet.data?.costs.people ?? 1000) : 0;
   const unlocked = cost === 0 || !!wallet.data?.unlocks?.includes("people");
 
   const buy = async (want: PeopleFilter) => {
