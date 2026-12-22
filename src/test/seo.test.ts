@@ -42,8 +42,10 @@ describe("seo", () => {
     expect(videoTitle({ ...base, text: "" })).toBe("Video by Dog Fan (@dog_fan)");
   });
   it("checks topics and handles", () => {
-    expect(seoTopic("animals")?.tag).toBe("animals");
-    expect(seoTopic("nude")).toBeNull();
+    // The 18+ build's categories, and none of the general site's.
+    expect(seoTopic("lesbian")?.tag).toBe("pair-ff");
+    expect(seoTopic("cosplay")?.tag).toBe("costume");
+    expect(seoTopic("animals")).toBeNull();
     expect(seoHandle("dog_fan")).toBe("dog_fan");
     expect(seoHandle("../x")).toBeNull();
   });
