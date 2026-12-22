@@ -1,8 +1,8 @@
 import { track } from "@/lib/twitpic/taste";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search as SearchIcon, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage } from "@/components/twitpic/StatusMessage";
@@ -117,16 +117,40 @@ function SearchPage() {
     refetchOnWindowFocus: false,
     retry: false,
   });
-  // Full-length videos (Eporner, Pornhub) for the same words, by the viewer's 18+ and pairing.
-  const fullRes = useQuery({
+  // Full-length videos (Eporner, Pornhub) for the same words, by the viewer's 18+ and pairing:
+  // a page from each source at a time, the next as the viewer nears the end.
+  const fullRes = useInfiniteQuery({
     queryKey: ["search-full", q.toLowerCase(), FULL_ORDER[sort], contentKey(settings)],
-    queryFn: ({ signal }) => fetchFull({ q, order: FULL_ORDER[sort], page: 1 }, signal),
+    queryFn: ({ signal, pageParam }) =>
+      fetchFull({ q, order: FULL_ORDER[sort], page: pageParam }, signal),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.more && last.videos.length ? last.page + 1 : undefined),
     enabled: q.trim().length > 0,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
     retry: 1,
   });
-  const fullVideos = fullRes.data?.videos ?? [];
+  const fullVideos = (() => {
+    const seen = new Set<string>();
+    return (fullRes.data?.pages ?? [])
+      .flatMap((pg) => pg.videos)
+      .filter((v) => !seen.has(v.id) && !!seen.add(v.id));
+  })();
+  const fullTotal = fullRes.data?.pages[0]?.total ?? null;
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting) && fullRes.hasNextPage && !fullRes.isFetchingNextPage)
+          void fullRes.fetchNextPage();
+      },
+      { rootMargin: "1200px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [fullRes, fullVideos.length]);
   const go = (value: string) => {
     const v = value.trim();
     if (!v) {
@@ -249,8 +273,10 @@ function SearchPage() {
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-[24px] font-extrabold leading-tight">{q}</h1>
                 <p className="text-[14px] text-muted-foreground">
-                  {results.length} video{results.length === 1 ? "" : "s"} ·{" "}
-                  {SEARCH_SORTS.find((x) => x.id === sort)?.heading}
+                  {(fullTotal ?? 0) > fullVideos.length
+                    ? `${(videos.length + (fullTotal ?? 0)).toLocaleString()}+ videos`
+                    : `${results.length} video${results.length === 1 ? "" : "s"}`}{" "}
+                  · {SEARCH_SORTS.find((x) => x.id === sort)?.heading}
                 </p>
               </div>
             </div>
@@ -284,6 +310,14 @@ function SearchPage() {
                 ),
               )}
             </div>
+            <div ref={moreRef} aria-hidden="true" className="h-px" />
+            {fullRes.isFetchingNextPage && (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <TileSkeleton key={i} />
+                ))}
+              </div>
+            )}
           </>
         )}
       </section>

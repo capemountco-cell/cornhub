@@ -315,7 +315,7 @@ export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly";
 export async function fetchFull(
   p: { q: string; order: FullOrder; page: number },
   signal?: AbortSignal,
-): Promise<{ videos: FullVideo[]; page: number; more: boolean }> {
+): Promise<{ videos: FullVideo[]; page: number; more: boolean; total?: number | null }> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "full");
   if (p.q) u.searchParams.set("q", p.q);

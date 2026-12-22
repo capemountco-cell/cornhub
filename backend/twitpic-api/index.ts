@@ -1797,9 +1797,17 @@ async function fullVideo(p: URLSearchParams): Promise<Response> {
 }
 
 /** One page of a source's search, checked, for 5 minutes (as Eporner asks results to be kept). */
+/** How many videos a search has at its source (Eporner says; Pornhub doesn't), by search address. */
+const fullTotals = new Map<string, number>();
+
 async function fullPage(url: string): Promise<FullVideo[]> {
   return await cached(`full|${url}`, 5 * 60_000, 5 * 60_000, async () => {
-    const body = (await fullGet(url)) as { videos?: unknown[] };
+    const body = (await fullGet(url)) as { videos?: unknown[]; total_count?: unknown };
+    const total = Number(body?.total_count);
+    if (Number.isFinite(total) && total > 0) {
+      fullTotals.set(url, total);
+      if (fullTotals.size > 5000) fullTotals.delete(fullTotals.keys().next().value!);
+    }
     const parse = sourceOf(url) === "pornhub" ? toPornhubVideo : toFullVideo;
     const videos = (Array.isArray(body?.videos) ? body.videos : [])
       .map(parse)
@@ -1872,8 +1880,12 @@ async function fullVideos(p: URLSearchParams): Promise<Response> {
   const pair = parsePairing(p.get("pair"));
   const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 100));
   try {
-    const videos = await fullBoth(p.get("q") ?? "", pair, parseEpornerOrder(p.get("order")), page);
-    return json({ videos, page, more: page < 100 }, 200, 60);
+    const q = p.get("q") ?? "";
+    const order = parseEpornerOrder(p.get("order"));
+    const videos = await fullBoth(q, pair, order, page);
+    // Eporner's count for the search (Pornhub's adds more, uncounted): "thousands", not one page.
+    const total = fullTotals.get(epornerSearchUrl(q, pair, order, page)) ?? null;
+    return json({ videos, page, more: page < 100, total }, 200, 60);
   } catch (e) {
     console.error("full", String(e));
     return json({ error: "Full videos are unavailable right now. Try again in a minute." }, 502);

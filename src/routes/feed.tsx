@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -350,7 +351,6 @@ function Feed() {
                   video={s.video}
                   index={i}
                   active={i === slide}
-                  chrome={showChrome}
                 />
               ) : (
                 <FeedItem
@@ -378,30 +378,35 @@ function Feed() {
 
 /**
  * A full-length video in the feed: its source's own player (unmodified, as their terms ask) in a
- * widescreen band, loaded only while it is on screen so nothing plays after a swipe. The space
- * above and below the player is where a swipe goes on (a swipe on the player stays in it).
+ * widescreen band, loaded only while it is on screen so nothing plays after a swipe. Below it, more
+ * like it load by themselves; a tap plays one in the band. The space around the player is where a
+ * swipe goes on (a swipe on the player stays in it).
  */
-function FullSlide({
-  video: v,
-  index,
-  active,
-  chrome,
-}: {
-  video: FullVideo;
-  index: number;
-  active: boolean;
-  chrome: boolean;
-}) {
+function FullSlide({ video, index, active }: { video: FullVideo; index: number; active: boolean }) {
+  // The video in the band: this slide's, or the related one tapped.
+  const [current, setCurrent] = useState(video);
+  useEffect(() => setCurrent(video), [video]);
+  const v = current;
   const source = FULL_SOURCES[v.source ?? "eporner"];
+  // More like this slide's video: its first tag, read once the slide is on screen.
+  const words = video.keywords.find((k) => k.length > 2) ?? "";
+  const related = useQuery({
+    queryKey: ["full-related", video.id],
+    queryFn: ({ signal }) => fetchFull({ q: words, order: "most-popular", page: 1 }, signal),
+    enabled: active,
+    staleTime: 10 * 60_000,
+  });
+  const more = (related.data?.videos ?? []).filter((r) => r.id !== v.id).slice(0, 6);
   return (
     <section
       data-index={index}
       aria-label={v.title}
-      className="relative flex h-dvh snap-start snap-always flex-col justify-center bg-black"
+      className="relative flex h-dvh snap-start snap-always flex-col bg-black pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))]"
     >
       <div className="relative aspect-video w-full bg-black">
         {active ? (
           <iframe
+            key={v.id}
             src={v.embed}
             title={v.title}
             allowFullScreen
@@ -419,33 +424,52 @@ function FullSlide({
           />
         )}
       </div>
-      <div className="px-4 pt-4">
-        <p className="text-[12px] font-bold uppercase tracking-wide text-white/60">
-          Full video · {v.length}
-        </p>
-        <h2 className="mt-1 line-clamp-2 text-[17px] font-bold leading-snug">{v.title}</h2>
-        <p className="mt-1 text-[13px] text-white/70">
-          {compact(v.views)} views · Video from{" "}
-          <a
-            href={v.url}
-            target="_blank"
-            rel="noopener"
-            className="font-semibold text-white underline"
-          >
-            {source.name}
-          </a>
-        </p>
-        <Link
-          to="/e/$id"
-          params={{ id: v.id }}
-          className={`mt-3 inline-flex min-h-10 items-center rounded-full bg-white/12 px-4 text-[14px] font-semibold transition-opacity ${chrome ? "" : "opacity-80"}`}
+      <div className="flex items-start gap-3 px-4 pt-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="line-clamp-2 text-[16px] font-bold leading-snug">{v.title}</h2>
+          <p className="mt-0.5 text-[13px] text-white/60">
+            {v.length} · {compact(v.views)} views
+          </p>
+        </div>
+        {/* The link back to the source their terms ask for, as an icon. */}
+        <a
+          href={v.url}
+          target="_blank"
+          rel="noopener"
+          aria-label={`Watch on ${source.name}`}
+          title={`Watch on ${source.name}`}
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10 text-white/80"
         >
-          More like this
-        </Link>
+          <OpenIcon className="size-[18px]" />
+        </a>
       </div>
-      <p className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-[12px] text-white/40">
-        Swipe here for the next video
-      </p>
+      <div className="mt-3 grid grid-cols-3 gap-1.5 px-4">
+        {(more.length ? more : Array.from({ length: related.isError ? 0 : 6 }, () => null)).map(
+          (r, i) =>
+            r ? (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setCurrent(r)}
+                aria-label={`Play ${r.title}`}
+                className="relative aspect-video overflow-hidden rounded-lg bg-white/5 text-left"
+              >
+                <img
+                  src={r.thumb}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="size-full object-cover"
+                />
+                <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[10px] font-bold tabular-nums">
+                  {r.length}
+                </span>
+              </button>
+            ) : (
+              <div key={i} className="aspect-video animate-pulse rounded-lg bg-white/5" />
+            ),
+        )}
+      </div>
     </section>
   );
 }
