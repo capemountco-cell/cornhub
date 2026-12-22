@@ -1200,6 +1200,10 @@ describe("creator vetting (18+ build)", () => {
   it("turns away accounts without a platform, small or new ones", () => {
     expect(vetCreator(p({ website: null })).ok).toBe(false);
     expect(vetCreator(p({ website: "https://linktr.ee/jane", bio: "links" })).ok).toBe(false);
+    // A real sports account: "of" is not "OF" (OnlyFans).
+    const sports = { website: "https://linktr.ee/thatsgoodsports" };
+    expect(vetCreator(p({ ...sports, bio: "news in the form of comedy" })).ok).toBe(false);
+    expect(vetCreator(p({ ...sports, bio: "new sets on my OF" })).ok).toBe(true);
     expect(vetCreator(p({ followers: 500 })).ok).toBe(false);
     expect(vetCreator(p({ joined: new Date().toISOString() })).ok).toBe(false);
   });

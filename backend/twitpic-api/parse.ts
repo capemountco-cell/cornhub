@@ -3277,7 +3277,9 @@ const LINK_PAGES = [
   "onlyfans.link",
 ];
 const PLATFORM_WORDS =
-  /onlyfans|only fans|\bOF\b|fansly|manyvids|chaturbate|stripchat|clips4sale|fanvue|loyalfans|justforfans/i;
+  /onlyfans|only fans|fansly|manyvids|chaturbate|stripchat|clips4sale|fanvue|loyalfans|justforfans/i;
+/** "OF" as creators write it for OnlyFans: capitals only, so the word "of" never counts. */
+const OF_WORD = /(^|[^A-Za-z])OF([^A-Za-z]|$)/;
 /** Repost, leak and compilation accounts: where stolen videos come from. */
 const REPOST_WORDS =
   /\bleak|\bfree ?(of|onlyfans)\b|compil|re-?post|re-?upload|archive|\bvault\b|\bmega\b|telegram|daily ?(nsfw|porn|clips)|best of|not (the )?(model|creator|owner)|fan ?page|credit to|all credits|dm for (removal|credit)|no copyright/i;
@@ -3320,7 +3322,7 @@ export function vetCreator(p: CreatorProfile, nowMs = Date.now()): { ok: boolean
   if (onHost(host, CREATOR_PLATFORMS)) return { ok: true, note: `links ${host}` };
   const named = CREATOR_PLATFORMS.find((h) => p.bio.toLowerCase().includes(h));
   if (named) return { ok: true, note: `bio names ${named}` };
-  if (onHost(host, LINK_PAGES) && PLATFORM_WORDS.test(p.bio)) {
+  if (onHost(host, LINK_PAGES) && (PLATFORM_WORDS.test(p.bio) || OF_WORD.test(p.bio))) {
     return { ok: true, note: `link page ${host}, bio names a platform` };
   }
   return { ok: false, note: "no creator platform link" };
