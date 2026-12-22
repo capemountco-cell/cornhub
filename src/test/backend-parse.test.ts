@@ -1211,15 +1211,11 @@ describe("creator vetting (18+ build)", () => {
       true,
     );
   });
-  it("turns away accounts without a platform, small or new ones", () => {
-    expect(vetCreator(p({ website: null })).ok).toBe(false);
-    expect(vetCreator(p({ website: "https://linktr.ee/jane", bio: "links" })).ok).toBe(false);
-    // A real sports account: "of" is not "OF" (OnlyFans).
-    const sports = { website: "https://linktr.ee/thatsgoodsports" };
-    expect(vetCreator(p({ ...sports, bio: "news in the form of comedy" })).ok).toBe(false);
-    expect(vetCreator(p({ ...sports, bio: "new sets on my OF" })).ok).toBe(true);
-    expect(vetCreator(p({ followers: 500 })).ok).toBe(false);
-    expect(vetCreator(p({ joined: new Date().toISOString() })).ok).toBe(false);
+  it("approves accounts without a platform link, small or new ones", () => {
+    expect(vetCreator(p({ website: null }))).toEqual({ ok: true, note: "found by discovery" });
+    expect(vetCreator(p({ website: "https://linktr.ee/jane", bio: "links" })).ok).toBe(true);
+    expect(vetCreator(p({ followers: 500 })).ok).toBe(true);
+    expect(vetCreator(p({ joined: new Date().toISOString() })).ok).toBe(true);
   });
   it("turns away leak and repost accounts", () => {
     expect(vetCreator(p({ name: "OF Leaks Daily" })).ok).toBe(false);

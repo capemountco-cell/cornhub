@@ -3,7 +3,7 @@
 
 /**
  * This is the 18+ build. Explicit videos only, always shown (no safe mode), and only from approved
- * creators: accounts tied to a platform that ID-checks them, or added by the admin. See vetCreator.
+ * creators: accounts found by discovery that pass vetCreator, or added by the admin.
  */
 export const ADULT_SITE = true;
 /** Coins (paid search, refresh, filters, coin packs). Off on the 18+ build: everything is free. */
@@ -3411,10 +3411,6 @@ const REPOST_WORDS =
 const DANGER_WORDS =
   /\bteen|\b1[0-7] ?(yo|y\/o|years?)\b|\byoung\b|barely|schoolgirl|school ?girl|high ?school|jailbait|under ?age|\bminor|\bloli|shota|preteen|\bchild|\bkid\b|\brape|forced|non-?con|hidden ?cam|spy ?cam|upskirt|creep ?shot|voyeur|drunk|asleep|sleeping|incest|revenge/i;
 
-/** Creators need this many followers and an account this old to be approved automatically. */
-export const VET_MIN_FOLLOWERS = 2000;
-export const VET_MIN_AGE_DAYS = 90;
-
 const hostOf = (url: string | null | undefined): string | null => {
   if (!url) return null;
   try {
@@ -3427,21 +3423,15 @@ const onHost = (host: string | null, hosts: string[]) =>
   !!host && hosts.some((h) => host === h || host.endsWith("." + h));
 
 /**
- * Whether an account looks like a real adult creator posting their own videos, from its X profile:
- * it links to a platform that ID-checks creators (directly, in the bio, or through a link-in-bio page
- * the bio says leads to one), it is old enough and followed enough, and nothing in its name or bio
- * suggests a repost or leak account, minors or non-consent. Returns why, either way.
+ * Whether an account found by discovery gets in. Only two things keep one out: anything in its name
+ * or bio suggesting minors or non-consent, and repost or leak accounts (their videos show people who
+ * never agreed to be posted). Followers, account age and a platform link don't matter; the note
+ * records which platform it links, when it does. The admin can still add or remove anyone.
  */
-export function vetCreator(p: CreatorProfile, nowMs = Date.now()): { ok: boolean; note: string } {
+export function vetCreator(p: CreatorProfile): { ok: boolean; note: string } {
   const words = `${p.handle} ${p.name} ${p.bio}`;
   if (DANGER_WORDS.test(words)) return { ok: false, note: "unsafe words in profile" };
   if (REPOST_WORDS.test(words)) return { ok: false, note: "repost or leak account" };
-  if (p.followers < VET_MIN_FOLLOWERS)
-    return { ok: false, note: `under ${VET_MIN_FOLLOWERS} followers` };
-  const joined = p.joined ? Date.parse(p.joined) : NaN;
-  if (Number.isFinite(joined) && nowMs - joined < VET_MIN_AGE_DAYS * 86_400_000) {
-    return { ok: false, note: "account too new" };
-  }
   const host = hostOf(p.website);
   if (onHost(host, CREATOR_PLATFORMS)) return { ok: true, note: `links ${host}` };
   const named = CREATOR_PLATFORMS.find((h) => p.bio.toLowerCase().includes(h));
@@ -3449,7 +3439,7 @@ export function vetCreator(p: CreatorProfile, nowMs = Date.now()): { ok: boolean
   if (onHost(host, LINK_PAGES) && (PLATFORM_WORDS.test(p.bio) || OF_WORD.test(p.bio))) {
     return { ok: true, note: `link page ${host}, bio names a platform` };
   }
-  return { ok: false, note: "no creator platform link" };
+  return { ok: true, note: "found by discovery" };
 }
 
 /** Link-in-bio pages and short links creators put in front of their adult page. */
