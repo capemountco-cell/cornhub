@@ -30,12 +30,12 @@ const base: Video = {
 };
 
 describe("seo", () => {
-  it("indexes only confirmed adult videos with real reach (18+ build)", () => {
+  it("indexes every confirmed adult video, whatever its likes (18+ build)", () => {
     const adult = { ...base, sensitive: true, adult: true };
     expect(seoIndexable(adult)).toBe(true);
     expect(seoIndexable(base)).toBe(false);
     expect(seoIndexable({ ...base, sensitive: true })).toBe(false);
-    expect(seoIndexable({ ...adult, stats: { ...base.stats, likes: 299 } })).toBe(false);
+    expect(seoIndexable({ ...adult, stats: { ...base.stats, likes: 0 } })).toBe(true);
   });
   it("titles a video from its caption without the t.co link", () => {
     expect(videoTitle(base)).toBe("A dog learns to skateboard");

@@ -3088,7 +3088,9 @@ export function seoTopic(slug: string): SeoTopic | null {
  * 18+ check found or thought suggestive, nothing with sexual tags, and only videos with real reach.
  */
 export function seoIndexable(v: Video): boolean {
-  return seoSafe(v) && v.stats.likes >= SEO_MIN_LIKES;
+  // The 18+ build indexes every confirmed adult video: X seldom reports their likes (most read 0),
+  // and only approved creators' videos are stored at all.
+  return seoSafe(v) && (ADULT_SITE || v.stats.likes >= SEO_MIN_LIKES);
 }
 
 /** seoIndexable without the reach: safe to show on a page search engines read. */
@@ -3114,7 +3116,7 @@ export const SEO_BLOCKED_TAGS: ReadonlySet<string> = new Set([
  * (suggestive posters, tags) on the rows that come back.
  */
 export const SEO_WHERE = ADULT_SITE
-  ? `hidden=is.false&sensitive=is.true&adult=is.true&like_count=gte.${SEO_MIN_LIKES}`
+  ? `hidden=is.false&sensitive=is.true&adult=is.true`
   : `hidden=is.false&sensitive=is.false&adult=not.is.true&like_count=gte.${SEO_MIN_LIKES}`;
 
 /** A creator handle as an address segment (X handles: letters, digits, underscore). */
@@ -3690,8 +3692,12 @@ export function pickStarAccount(
 // ---------- full videos (Eporner's public API) ----------
 
 /** One full-length video from Eporner, as the site shows it. It plays only in Eporner's player. */
+export type FullSource = "eporner" | "pornhub";
+
 export type FullVideo = {
+  /** Eporner's id, or "ph-" and Pornhub's viewkey. */
   id: string;
+  source: FullSource;
   title: string;
   keywords: string[];
   views: number;
@@ -3737,8 +3743,25 @@ export function epornerSearchUrl(
 }
 
 /** Words that may point to minors or family role-play, beyond DANGER_WORDS (Eporner tags "students"). */
-const FULL_DANGER =
-  /\bstudents?\b|\bschool|\bcollege girl|daughter|\bstep ?(sis|sister|bro|brother)|\blil ?sis|little (sis|sister)|babysit|\bpetite teen|\bfamily|\bdad\b|\bmom\b|\bvirgin/i;
+const FULL_DANGER = new RegExp(
+  [
+    // school, students and young-sounding words ("boy" alone, not "boyfriend")
+    String.raw`\bstudents?\b|\bschool|\bcollege girl|\bpetite teen|\bvirgin|\bboys?\b`,
+    // family role-play, however it is spelled ("Step- Sister", "step-bro", "Moms")
+    String.raw`daughter|\bstep[\s\-_]*(sis|bro|son|mom|dad|fam)|\bsisters?\b|\bbrothers?\b`,
+    String.raw`\blil ?sis|babysit|\bfamily|\bmoms?\b|\bdads?\b|\bniece|\bnephew|\bcousin`,
+    // drawn and animated scenes (characters are often minors) and the shows they come from
+    String.raw`hentai|\banime\b|cartoon|animated|animation|\b3d\b|\bsfm\b|\bmmd\b|\bcosplay`,
+    String.raw`academia|naruto|boruto|pokemon|genshin|blue archive|demon slayer|jujutsu|\bloli|shota`,
+    // teacher role-play (it casts the other as a student), and "gayboy" written as one word
+    String.raw`\bteacher|\bguru\b|\bclassmates?\b|\bbffs\b|\bprofesora?\b|\bgayboys?\b|\bschoolboy|\bschoolgirl`,
+    // the same in other languages common in these titles (Indonesian, Spanish, Portuguese)
+    String.raw`\banak|\bbocil|\babg\b|\bsmp\b|\bsma\b|\bpelajar|\bsekolah|\bsiswi|\bkakak|\badik`,
+    String.raw`\bcolegiala|\bescolar|\bmenor|niña|niño|\bestudiante|\bhermanas?\b`,
+    String.raw`\bnovinha|\bnovinho|\bnovita|\bestudante|\bcolegial|\birm[ãa]`,
+  ].join("|"),
+  "i",
+);
 
 /** A video from Eporner's reply, or null if it is incomplete or its words may point to minors. */
 export function toFullVideo(raw: unknown): FullVideo | null {
@@ -3759,14 +3782,14 @@ export function toFullVideo(raw: unknown): FullVideo | null {
           .filter(Boolean)
           .slice(0, 30)
       : [];
-  const words = `${title} ${keywords.join(" ")}`;
-  if (DANGER_WORDS.test(words) || FULL_DANGER.test(words)) return null;
+  if (fullDanger(title, keywords)) return null;
   const url =
     typeof r["url"] === "string" && r["url"].startsWith("https://www.eporner.com/")
       ? r["url"]
       : `https://www.eporner.com/`;
   return {
     id,
+    source: "eporner",
     title,
     keywords,
     views: Number(r["views"]) || 0,
@@ -3779,10 +3802,151 @@ export function toFullVideo(raw: unknown): FullVideo | null {
   };
 }
 
+/** Whether a title and tags point to minors or family role-play (the video is then left out). */
+function fullDanger(title: string, keywords: string[]): boolean {
+  const words = `${title} ${keywords.join(" ")}`;
+  return DANGER_WORDS.test(words) || FULL_DANGER.test(words);
+}
+
+// ---- Pornhub (its webmaster search API) ----
+
+export const PORNHUB_API = "https://www.pornhub.com/webmasters/";
+/** Our id for a Pornhub video: this, then its viewkey. */
+export const PORNHUB_PREFIX = "ph-";
+const VIEWKEY = /^[A-Za-z0-9]{6,24}$/;
+
+/** A full-video id as [source, the source's own id], or null if it is neither kind. */
+export function fullIdParts(id: string): [FullSource, string] | null {
+  if (id.startsWith(PORNHUB_PREFIX)) {
+    const key = id.slice(PORNHUB_PREFIX.length);
+    return VIEWKEY.test(key) ? ["pornhub", key] : null;
+  }
+  return /^[A-Za-z0-9]{6,20}$/.test(id) ? ["eporner", id] : null;
+}
+
+const PORNHUB_ORDER: Record<EpornerOrder, string> = {
+  "most-popular": "mostviewed",
+  latest: "newest",
+  "top-rated": "rating",
+  "top-weekly": "mostviewed",
+};
+
+/**
+ * Pornhub's search for the same words, order and page as Eporner's. Gay, Lesbian and trans have
+ * no switch there: their word is added to the search, and the results are sorted by pairing after.
+ */
+export function pornhubSearchUrl(
+  query: string,
+  pair: Pairing,
+  order: EpornerOrder,
+  page: number,
+): string {
+  const words = query.trim().replace(/\s+/g, " ").slice(0, 80);
+  const extra = pair === "lesbian" ? "lesbian" : pair === "gay" ? "gay" : "";
+  const u = new URL(`${PORNHUB_API}search`);
+  const q = `${words} ${extra}`.trim();
+  if (q) u.searchParams.set("search", q);
+  u.searchParams.set("ordering", PORNHUB_ORDER[order]);
+  if (order === "top-weekly") u.searchParams.set("period", "weekly");
+  u.searchParams.set("page", String(Math.max(1, Math.min(page, 100))));
+  u.searchParams.set("thumbsize", "large_hd");
+  return u.toString();
+}
+
+/** "1:02:03" or "10:27" in seconds. */
+function clockSeconds(s: string): number {
+  const parts = s.split(":").map(Number);
+  if (!parts.length || parts.some((n) => !Number.isFinite(n))) return 0;
+  return parts.reduce((t, n) => t * 60 + n, 0);
+}
+
+/** Names out of Pornhub's lists of objects ([{tag_name: "…"}, …]). */
+function namesOf(list: unknown, key: string): string[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((x) => (x && typeof x === "object" ? (x as Record<string, unknown>)[key] : x))
+    .filter((x): x is string => typeof x === "string" && !!x.trim())
+    .map((x) => x.trim());
+}
+
+/**
+ * A video from Pornhub's webmaster API, or null if it is malformed or its words point to minors.
+ * Its segment (gay, transgender) becomes a keyword, so the pairing filters sort it as they do
+ * Eporner's.
+ */
+export function toPornhubVideo(raw: unknown): FullVideo | null {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") return null;
+  const key = typeof r["video_id"] === "string" ? r["video_id"] : "";
+  if (!VIEWKEY.test(key)) return null;
+  const thumb = typeof r["default_thumb"] === "string" ? r["default_thumb"] : "";
+  if (!thumb.startsWith("https://")) return null;
+  const title = typeof r["title"] === "string" ? r["title"].slice(0, 200) : "";
+  const segment = typeof r["segment"] === "string" ? r["segment"].toLowerCase() : "";
+  const keywords = [
+    ...(segment === "gay" ? ["gay"] : segment === "transgender" ? ["trans"] : []),
+    ...namesOf(r["categories"], "category"),
+    ...namesOf(r["tags"], "tag_name"),
+    ...namesOf(r["pornstars"], "pornstar_name"),
+  ]
+    .filter((k, i, all) => all.findIndex((x) => x.toLowerCase() === k.toLowerCase()) === i)
+    .slice(0, 30);
+  if (fullDanger(title, keywords)) return null;
+  const length = typeof r["duration"] === "string" ? r["duration"] : "";
+  const url =
+    typeof r["url"] === "string" && r["url"].startsWith("https://www.pornhub.com/")
+      ? r["url"]
+      : `https://www.pornhub.com/view_video.php?viewkey=${key}`;
+  return {
+    id: PORNHUB_PREFIX + key,
+    source: "pornhub",
+    title,
+    keywords,
+    views: Number(r["views"]) || 0,
+    lengthSec: clockSeconds(length),
+    length,
+    thumb,
+    embed: `https://www.pornhub.com/embed/${key}`,
+    url,
+    added: typeof r["publish_date"] === "string" ? r["publish_date"] : "",
+  };
+}
+
+/** Two sources' lists, one from each in turn (their own order kept). */
+export function interleaveFull(a: FullVideo[], b: FullVideo[]): FullVideo[] {
+  const out: FullVideo[] = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x) out.push(x);
+    if (y) out.push(y);
+  }
+  return out;
+}
+
+/** Words in a title that put a man in the scene. */
+const WITH_A_MAN =
+  /\b(dicks?|cocks?|husband|boyfriend|bf|guys?|man|men|coach|bbc|creampied?|cum ?shot|facial|handjob|blowjob|my wife|fuckin|fucked them|penis)\b/i;
+
+/** Words in a title that put a woman in the scene. */
+const WITH_A_WOMAN =
+  /\b(girls?|women|woman|wife|girlfriend|gf|lesbians?|milf|she|her|pussy|tits|boobs|brunettes?|blondes?|redheads?|babes?|bisexual|bi|madison|karlie|courtney)\b/i;
+
 /** Whether a full video fits the viewer's pairing, by its words (trans and femboy, gay scenes). */
 export function fullFitsPairing(v: FullVideo, pair: Pairing): boolean {
   if (pair === "all") return true;
   const tags = captionTags(`${v.title}, ${v.keywords.join(", ")}`);
+  // Both sources' Gay and Lesbian searches also find other scenes: Pornhub's Gay only from its own
+  // Gay segment, Lesbian only from videos tagged lesbian; none naming a woman (Gay) or a man
+  // (Lesbian) in the title.
+  if (pair === "gay") {
+    if (v.source === "pornhub" && !tags.includes("pair-mm")) return false;
+    if (WITH_A_WOMAN.test(v.title)) return false;
+  }
+  if (pair === "lesbian") {
+    const lesbian = v.keywords.some((k) => k.toLowerCase() === "lesbian");
+    if (!lesbian || WITH_A_MAN.test(v.title)) return false;
+  }
   return !tags.some((t) => pairingHides(pair).includes(t));
 }
 

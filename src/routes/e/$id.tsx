@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore, FullSection } from "@/components/twitpic/SeoPage";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
+import { FULL_SOURCES } from "@/lib/twitpic/api";
 import {
   SEO_TOPICS,
   canonical,
@@ -20,8 +21,8 @@ function topicsFor(v: FullVideo) {
 }
 
 /**
- * /e/<id>: one full-length video from Eporner. It plays in Eporner's own player (their terms allow
- * it on our pages, unmodified, with a prominent link back to eporner.com), with the title, its
+ * /e/<id>: one full-length video from Eporner or Pornhub. It plays in that site's own player (their
+ * terms allow it on our pages, unmodified, with a prominent link back to the site), with the title, its
  * keywords and related videos as text and links for search engines.
  */
 export const Route = createFileRoute("/e/$id")({
@@ -89,7 +90,7 @@ function FullWatchPage() {
     <AppShell>
       <main className="mx-auto max-w-5xl px-4 pb-32 pt-4">
         <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
-          {/* Eporner's player, unmodified (their terms). */}
+          {/* The source's own player, unmodified (their terms). */}
           <iframe
             src={v.embed}
             title={v.title}
@@ -108,7 +109,7 @@ function FullWatchPage() {
             rel="noopener"
             className="font-semibold text-foreground underline"
           >
-            eporner.com
+            {FULL_SOURCES[v.source ?? "eporner"].name}
           </a>
         </p>
         {v.keywords.length > 0 && (

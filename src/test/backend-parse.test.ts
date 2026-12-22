@@ -38,6 +38,10 @@ import {
   captionTags,
   epornerSearchUrl,
   toFullVideo,
+  toPornhubVideo,
+  pornhubSearchUrl,
+  fullIdParts,
+  interleaveFull,
   fullFitsPairing,
   parseEpornerOrder,
   pairingHides,
@@ -1354,5 +1358,96 @@ describe("full videos: minor-themed titles", () => {
     expect(toFullVideo({ ...base, title: "Stepsister caught" })).toBeNull();
     expect(toFullVideo({ ...base, title: "The babysitter" })).toBeNull();
     expect(toFullVideo({ ...base, title: "Deep throat compilation" })).not.toBeNull();
+  });
+});
+
+describe("full videos: Pornhub", () => {
+  const raw = {
+    video_id: "6b0110af97471",
+    title: "Couple on the beach",
+    duration: "1:02:03",
+    views: 2094877,
+    url: "https://www.pornhub.com/view_video.php?viewkey=6b0110af97471",
+    default_thumb: "https://pix-cdn.example/1.jpg",
+    publish_date: "2024-05-01 12:00:00",
+    segment: "straight",
+    tags: [{ tag_name: "beach" }, { tag_name: "Beach" }],
+    categories: [{ category: "Amateur" }],
+    pornstars: [{ pornstar_name: "Jane Doe" }],
+  };
+
+  it("reads a webmaster API video", () => {
+    const v = toPornhubVideo(raw)!;
+    expect(v.id).toBe("ph-6b0110af97471");
+    expect(v.source).toBe("pornhub");
+    expect(v.embed).toBe("https://www.pornhub.com/embed/6b0110af97471");
+    expect(v.lengthSec).toBe(3723);
+    expect(v.keywords).toEqual(["Amateur", "beach", "Jane Doe"]);
+  });
+
+  it("drops malformed and minor-themed videos", () => {
+    expect(toPornhubVideo({ ...raw, video_id: "../x" })).toBeNull();
+    expect(toPornhubVideo({ ...raw, default_thumb: "http://x/1.jpg" })).toBeNull();
+    for (const title of [
+      "Stepsister caught",
+      "Fooling around with my Step- Sister",
+      "Boyfriend's Hot Step-bro",
+      "Fucked All My Sisters Friends",
+      "Moms Teach Sex",
+      "Kirishima x Bakugou | My Hero Academia",
+      "Gay Boy Takes It",
+      "Hentai compilation",
+      "Ngolok Binor Padahal Ada Anaknya",
+      "Str8 Farmer Fucks The Town's GayBoy",
+      "Profesora coqueta Roleplay",
+      "Viral Ibu Guru Salsa",
+      "College Sluts Bring Home Horny Classmate",
+      "BFFS - Hot Soccer Chicks",
+    ])
+      expect(toPornhubVideo({ ...raw, title }), title).toBeNull();
+    expect(toPornhubVideo({ ...raw, title: "My boyfriend surprised me" })).not.toBeNull();
+  });
+
+  it("sorts gay and trans segments by pairing", () => {
+    const gay = toPornhubVideo({ ...raw, segment: "gay" })!;
+    const trans = toPornhubVideo({ ...raw, segment: "transgender" })!;
+    const straight = toPornhubVideo(raw)!;
+    expect(fullFitsPairing(gay, "straight")).toBe(false);
+    expect(fullFitsPairing(gay, "gay")).toBe(true);
+    expect(fullFitsPairing(straight, "gay")).toBe(false);
+    expect(fullFitsPairing(trans, "straight")).toBe(false);
+    expect(fullFitsPairing(trans, "all")).toBe(true);
+    expect(fullFitsPairing({ ...gay, title: "10 Girls Having Shaking Orgasms" }, "gay")).toBe(
+      false,
+    );
+    const les = toPornhubVideo({ ...raw, categories: [{ category: "Lesbian" }] })!;
+    expect(fullFitsPairing(les, "lesbian")).toBe(true);
+    expect(fullFitsPairing(straight, "lesbian")).toBe(false);
+    expect(fullFitsPairing({ ...les, title: "Lesbian bestfriend first dick" }, "lesbian")).toBe(
+      false,
+    );
+  });
+
+  it("builds searches and tells ids apart", () => {
+    const u = new URL(pornhubSearchUrl("blowjob", "lesbian", "top-weekly", 2));
+    expect(u.searchParams.get("search")).toBe("blowjob lesbian");
+    expect(u.searchParams.get("ordering")).toBe("mostviewed");
+    expect(u.searchParams.get("period")).toBe("weekly");
+    expect(new URL(pornhubSearchUrl("", "straight", "latest", 1)).searchParams.has("search")).toBe(
+      false,
+    );
+    expect(fullIdParts("ph-6b0110af97471")).toEqual(["pornhub", "6b0110af97471"]);
+    expect(fullIdParts("LVCZU3IqAOV")).toEqual(["eporner", "LVCZU3IqAOV"]);
+    expect(fullIdParts("ph-../x")).toBeNull();
+  });
+
+  it("takes one from each source in turn", () => {
+    const v = toPornhubVideo(raw)!;
+    const a = [v];
+    const b = [
+      { ...v, id: "b1" },
+      { ...v, id: "b2" },
+    ];
+    expect(interleaveFull(a, b).map((v) => v.id)).toEqual(["ph-6b0110af97471", "b1", "b2"]);
   });
 });
