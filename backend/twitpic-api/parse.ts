@@ -3785,3 +3785,25 @@ export function fullFitsPairing(v: FullVideo, pair: Pairing): boolean {
   const tags = captionTags(`${v.title}, ${v.keywords.join(", ")}`);
   return !tags.some((t) => pairingHides(pair).includes(t));
 }
+
+/**
+ * Eporner's search for a topic page: its words, and the pairing whose videos it holds ("straight"
+ * is every non-gay video; the gay, lesbian and trans pages get their own).
+ */
+export function fullQueryFor(topic: { slug: string; name: string }): {
+  q: string;
+  pair: Pairing;
+} {
+  switch (topic.slug) {
+    case "straight":
+      return { q: "", pair: "straight" };
+    case "gay":
+      return { q: "", pair: "gay" };
+    case "lesbian":
+      return { q: "", pair: "lesbian" };
+    case "trans":
+      return { q: "shemale", pair: "all" };
+    default:
+      return { q: topic.name, pair: "straight" };
+  }
+}

@@ -46,6 +46,7 @@ import {
   vetCreator,
   captionTags,
   epornerSearchUrl,
+  fullQueryFor,
   toFullVideo,
   fullFitsPairing,
   parseEpornerOrder,
@@ -1739,6 +1740,45 @@ async function fullPage(url: string): Promise<FullVideo[]> {
     const safe = await Promise.all(videos.map(fullThumbSafe));
     return videos.filter((_, i) => safe[i]);
   });
+}
+
+/** Pages of Eporner's most popular videos (every topic aside) listed in the sitemap. */
+const FULL_SITEMAP_PAGES = 5;
+
+/**
+ * The full videos the sitemap lists: every topic page's (as the page shows them) and the first
+ * pages of the most popular, read one request at a time. Also the topics with enough of them to be
+ * indexed. Built every 6 hours; a removed video drops out at the next build.
+ */
+async function fullSitemap(): Promise<{ ids: string[]; topics: string[] }> {
+  const ids = new Set<string>();
+  const topics: string[] = [];
+  for (const t of SEO_TOPICS) {
+    const { q, pair } = fullQueryFor(t);
+    const vs = await fullPage(epornerSearchUrl(q, pair, "most-popular", 1))
+      .then((list) => list.filter((v) => fullFitsPairing(v, pair)))
+      .catch(() => [] as FullVideo[]);
+    for (const v of vs) ids.add(v.id);
+    if (vs.length >= 4) topics.push(t.slug);
+  }
+  for (let page = 1; page <= FULL_SITEMAP_PAGES; page++) {
+    const vs = await fullPage(epornerSearchUrl("", "straight", "most-popular", page)).catch(
+      () => [] as FullVideo[],
+    );
+    for (const v of vs) ids.add(v.id);
+  }
+  return { ids: [...ids], topics };
+}
+
+/** The sitemap's full videos, waiting at most `waitMs` the first time (the build goes on behind). */
+async function fullSitemapSoon(waitMs: number): Promise<{ ids: string[]; topics: string[] }> {
+  const job = cached("full|sitemap", 6 * 60 * 60_000, 24 * 60 * 60_000, fullSitemap);
+  background(job.catch(() => null));
+  const none = { ids: [] as string[], topics: [] as string[] };
+  return await Promise.race([
+    job.catch(() => none),
+    new Promise<typeof none>((r) => setTimeout(() => r(none), waitMs)),
+  ]);
 }
 
 /** GET ?action=full&q=&order=&page=&pair=: a page of full-length videos from Eporner. */
@@ -3947,8 +3987,21 @@ async function seo(p: URLSearchParams): Promise<Response> {
     return json(body, 200, 1800);
   }
   if (kind === "sitemap") {
-    const body = await cached("seo|sitemap", 60 * 60_000, 24 * 60 * 60_000, seoSitemap);
-    return json(body, 200, 3600);
+    const [body, full] = await Promise.all([
+      cached("seo|sitemap", 60 * 60_000, 24 * 60 * 60_000, seoSitemap),
+      ADULT_SITE ? fullSitemapSoon(20_000) : { ids: [], topics: [] },
+    ]);
+    return json(
+      {
+        ...body,
+        // Topic pages now also hold full videos: one with enough of them is worth indexing too.
+        topics: [...new Set([...body.topics, ...full.topics])],
+        full: full.ids,
+      },
+      200,
+      // A sitemap built before the full videos were ready is kept only briefly.
+      full.ids.length ? 3600 : 120,
+    );
   }
   if (kind === "star") {
     const star = starBySlug(p.get("slug") ?? "");

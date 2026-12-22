@@ -36,6 +36,7 @@ export const Route = createFileRoute("/sitemap.xml")({
             .filter((h) => !isRemovedHandle(h))
             .map((h) => entry(`/creator/${h}`, undefined, "weekly", "0.5")),
           ...data.videos.map((v) => entry(`/v/${v.id}`, v.at, undefined, "0.6")),
+          ...(data.full ?? []).map((id) => entry(`/e/${id}`, undefined, "weekly", "0.5")),
         ];
         const xml =
           '<?xml version="1.0" encoding="UTF-8"?>\n' +

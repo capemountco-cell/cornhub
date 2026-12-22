@@ -233,6 +233,8 @@ export function profilePage(path: string, handle: string, profile: CreatorProfil
 
 export type SitemapData = {
   videos: { id: string; at: string }[];
+  /** Full videos' watch pages (/e/<id>). */
+  full?: string[];
   creators: string[];
   topics: string[];
   trends?: string[];
@@ -353,26 +355,8 @@ export function topicHeading(t: SeoTopic): string {
 export type { FullVideo } from "./api";
 import type { FullVideo } from "./api";
 
+export { fullQueryFor } from "../../../backend/twitpic-api/parse.ts";
 type FullPair = "straight" | "gay" | "lesbian" | "all";
-
-/**
- * Eporner's search for a topic page: its words, and the pairing whose videos it holds ("straight"
- * is every non-gay video; the gay, lesbian and trans pages get their own).
- */
-export function fullQueryFor(topic: SeoTopic): { q: string; pair: FullPair } {
-  switch (topic.slug) {
-    case "straight":
-      return { q: "", pair: "straight" };
-    case "gay":
-      return { q: "", pair: "gay" };
-    case "lesbian":
-      return { q: "", pair: "lesbian" };
-    case "trans":
-      return { q: "shemale", pair: "all" };
-    default:
-      return { q: topic.name, pair: "straight" };
-  }
-}
 
 /** Full videos for a server-rendered page (the default Straight filter unless a pairing is given). */
 export async function fetchFullVideos(
