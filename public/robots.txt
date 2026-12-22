@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /aaravos
+Disallow: /search
+Disallow: /saved
+Disallow: /settings
+
+Sitemap: https://cornhub.lovable.app/sitemap.xml
