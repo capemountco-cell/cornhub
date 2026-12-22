@@ -4592,7 +4592,9 @@ async function harvestStep(): Promise<void> {
 /** How far back each approved creator's timeline is read, once: pages of about 20 posts. */
 const DEEP_PAGES = 15;
 /** Creators read per visit (one page each); a visit's work must end well inside a minute. */
-const DEEP_PER_STEP = 6;
+const DEEP_PER_STEP = 10;
+/** An account with this many stored videos and none explicit isn't read back (its new posts still are). */
+const DEEP_SKIP_AFTER = 5;
 const DEEP_LOCK = "deep:lock";
 const DEEP_PREFIX = "deep:u:";
 
@@ -4619,8 +4621,27 @@ async function deepStep(): Promise<void> {
         state.set(x.fetch_key.slice(DEEP_PREFIX.length), x.tweet_ids);
       }
     }
+    // Explicit creators first, the most explicit videos stored first: those are what viewers run out
+    // of. Accounts that post no explicit videos (mainstream accounts the admin approved) are skipped.
+    const counts = await dbAll<{ author_handle: string; adult: boolean | null }>(
+      "twitpic_videos?select=author_handle,adult&hidden=is.false",
+      50_000,
+    );
+    const adultBy = new Map<string, number>();
+    const totalBy = new Map<string, number>();
+    for (const c of counts) {
+      const h = c.author_handle?.toLowerCase();
+      if (!h) continue;
+      totalBy.set(h, (totalBy.get(h) ?? 0) + 1);
+      if (c.adult) adultBy.set(h, (adultBy.get(h) ?? 0) + 1);
+    }
     const due = (await approvedList())
       .filter((h) => state.get(h.toLowerCase())?.[0] !== "done")
+      .filter((h) => {
+        const k = h.toLowerCase();
+        return (adultBy.get(k) ?? 0) > 0 || (totalBy.get(k) ?? 0) < DEEP_SKIP_AFTER;
+      })
+      .sort((a, b) => (adultBy.get(b.toLowerCase()) ?? 0) - (adultBy.get(a.toLowerCase()) ?? 0))
       .slice(0, DEEP_PER_STEP);
     for (const handle of due) {
       if (deadline - Date.now() < 8000) break;
