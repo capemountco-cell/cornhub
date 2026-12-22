@@ -46,6 +46,8 @@ import {
   vetCreator,
   ADULT_SITE,
   ADULT_HARVEST_TERMS,
+  ADULT_DISCOVERY_SITES,
+  discoveryQuery,
   creatorTopics,
   type CreatorProfile,
   findPack,
@@ -880,8 +882,12 @@ function isRemoved(handle: string | null | undefined): boolean {
 // ---------- cache ----------
 
 /** Saves videos. `sensitive` marks them as X-sensitive (they came from a "-filter:safe" search). */
-async function upsertVideos(all: Video[], sensitive = false): Promise<void> {
-  if (ADULT_SITE) await addCandidates(all, sensitive);
+/**
+ * Stores videos. `discover` (18+ build, discovery searches only) also queues their authors for
+ * vetting; the live feed's searches never do, since X marks sports and violence clips sensitive too.
+ */
+async function upsertVideos(all: Video[], sensitive = false, discover = false): Promise<void> {
+  if (ADULT_SITE && discover) await addCandidates(all);
   const videos = all.filter((v) => !isRemoved(v.author.handle));
   if (!videos.length) return;
   const now = new Date().toISOString();
@@ -3993,11 +3999,11 @@ const VET_LOCK = "vet:lock";
  * The accounts behind sensitive videos that aren't known yet become candidates, vetted by vetStep.
  * Nothing of theirs is stored until they are approved.
  */
-async function addCandidates(videos: Video[], sensitive: boolean): Promise<void> {
+async function addCandidates(videos: Video[]): Promise<void> {
   const seen = new Map<string, string>();
   for (const v of videos) {
     const h = v.author.handle;
-    if (!h || !(sensitive || v.sensitive)) continue;
+    if (!h) continue;
     const k = h.toLowerCase();
     if (approvedCreators.has(k) || removedByAdmin.set.has(k) || isRemovedHandle(h)) continue;
     seen.set(k, h);
@@ -4324,7 +4330,10 @@ async function harvestList(): Promise<string[]> {
   ];
   if (ADULT_SITE) {
     // Every approved creator's newest posts, and the discovery searches that find new creators.
-    return harvestPlan(ADULT_HARVEST_TERMS, await approvedList(), HARVEST_ACCOUNTS);
+    return [
+      ...ADULT_DISCOVERY_SITES.map((site) => `d:${site}`),
+      ...harvestPlan(ADULT_HARVEST_TERMS, await approvedList(), HARVEST_ACCOUNTS),
+    ];
   }
   const handles = [...(await pinnedCreators()), ...(map?.creators ?? [])].filter(
     (h) => !isRemoved(h),
@@ -4361,9 +4370,16 @@ async function harvestStep(): Promise<void> {
     for (const item of items) {
       if (deadline - Date.now() < 8000) break;
       let videos: Video[] = [];
-      if (item.startsWith("q:")) {
+      let discover = false;
+      if (item.startsWith("d:")) {
+        // Creator finding: everyone posting a video that links a creator platform is vetted.
+        const q = discoveryQuery(item.slice(2));
+        if (q) videos = await searchTwitter(q, "Latest", HARVEST_PAGES, deadline).catch(() => []);
+        discover = true;
+      } else if (item.startsWith("q:")) {
         const q = harvestQuery(item.slice(2), lim.feed);
         if (q) videos = await searchTwitter(q, "Top", HARVEST_PAGES, deadline).catch(() => []);
+        discover = ADULT_SITE;
       } else if (item.startsWith("u:")) {
         const body = await twitterGet(
           "/twitter/user/tweets",
@@ -4377,7 +4393,7 @@ async function harvestStep(): Promise<void> {
           }).videos;
         }
       }
-      if (videos.length) await upsertVideos(videos, false);
+      if (videos.length) await upsertVideos(videos, false, discover);
       console.log(`harvest ${item.slice(0, 80)}: ${videos.length} videos`);
     }
     console.log(`harvest: ${queue!.tweet_ids.length - items.length} left`);

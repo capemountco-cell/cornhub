@@ -3329,6 +3329,31 @@ export function vetCreator(p: CreatorProfile, nowMs = Date.now()): { ok: boolean
 }
 
 /**
+ * The 18+ build's creator-finding searches: video posts that link a creator platform. Creators
+ * promote their own pages this way, so the people posting are mostly the creators themselves
+ * (vetCreator turns away promoters, leak and repost accounts).
+ */
+export const ADULT_DISCOVERY_SITES = [
+  "onlyfans.com",
+  "fansly.com",
+  "manyvids.com",
+  "fanvue.com",
+  "loyalfans.com",
+  "clips4sale.com",
+  "chaturbate.com",
+  "stripchat.com",
+];
+/** Fewer likes than the harvest needs: smaller creators count too. */
+export const DISCOVERY_MIN_FAVES = 20;
+
+/** The X search for one discovery item: native videos linking that site, originals only. */
+export function discoveryQuery(site: string): string | null {
+  const s = site.toLowerCase().trim();
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(s)) return null;
+  return `url:${s} filter:native_video min_faves:${DISCOVERY_MIN_FAVES} -filter:replies -filter:retweets`;
+}
+
+/**
  * The 18+ build's daily discovery searches: popular adult videos on X by category. They find new
  * accounts to vet; only approved creators' videos are ever stored or shown.
  */
