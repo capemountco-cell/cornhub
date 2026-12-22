@@ -44,6 +44,8 @@ export type Video = {
   tags?: string[];
   /** Words the vision model used to describe the poster's scene (setting, action, colours, text). */
   scene?: string[];
+  /** How explicit the poster is, 0 to 1 (the 18+ check's "sexual" score), once checked. */
+  explicit?: number;
   /** Who the video mainly shows, for the paid Women / Men filter; absent until classified. */
   people?: People;
 };
@@ -1960,6 +1962,7 @@ export function fromRow(r: Row): Video {
     ...(r.adult != null ? { adult: r.adult } : {}),
     ...(r.adult === true || (r.adult_score ?? 0) >= SUGGESTIVE_SCORE ? { suggestive: true } : {}),
     ...lookFields(r.visual_tags),
+    ...(r.adult_score != null ? { explicit: Math.round(r.adult_score * 100) / 100 } : {}),
     ...(r.people === "female" || r.people === "male" || r.people === "mixed" || r.people === "none"
       ? { people: r.people }
       : {}),
@@ -2151,7 +2154,7 @@ export function keywords(text: string, max = 6): string[] {
  */
 export function videoFeatures(
   v: Pick<Video, "text"> & { author: { handle: string } } & Partial<
-      Pick<Video, "sensitive" | "adult" | "suggestive" | "people" | "tags">
+      Pick<Video, "sensitive" | "adult" | "suggestive" | "people" | "tags" | "scene" | "explicit">
     >,
 ): string[] {
   const f = [`a:${v.author.handle.toLowerCase()}`];
@@ -2160,10 +2163,29 @@ export function videoFeatures(
   else if (v.sensitive === false) f.push("c:general");
   if (v.suggestive) f.push("c:suggestive");
   if (v.people) f.push(`p:${v.people}`);
+  const level = explicitLevel(v.explicit);
+  if (level) f.push(`x:${level}`);
   for (const t of v.tags ?? []) f.push(`v:${t}`);
+  for (const w of (v.scene ?? []).slice(0, SCENE_FEATURES)) f.push(`s:${w}`);
   for (const h of hashtags(v.text).slice(0, 6)) f.push(`h:${h}`);
   for (const k of keywords(v.text)) f.push(`k:${k}`);
   return f;
+}
+
+/** At most this many of a poster's scene words count toward the viewer's taste. */
+export const SCENE_FEATURES = 8;
+
+/**
+ * How explicit a video is, in three steps of the 18+ check's score, so each viewer's taste learns
+ * how far they like to go: a tease, explicit, or fully explicit. Undefined before the check.
+ */
+export function explicitLevel(
+  score: number | undefined,
+): "tease" | "explicit" | "full" | undefined {
+  if (score === undefined || !Number.isFinite(score)) return undefined;
+  if (score >= 0.9) return "full";
+  if (score >= 0.5) return "explicit";
+  return "tease";
 }
 
 /** A search's features: its hashtags and keywords (a search for "@name" counts toward that author). */
@@ -2191,7 +2213,7 @@ export function tasteDeltas(
       // in a feed of the kind you want says little about the kind.
       const w = f.startsWith("a:")
         ? d
-        : f.startsWith("c:") || f.startsWith("p:")
+        : f.startsWith("c:") || f.startsWith("p:") || f.startsWith("x:")
           ? d > 0
             ? d * 0.5
             : d * 0.1
@@ -2201,7 +2223,12 @@ export function tasteDeltas(
               : d * 0.1
             : f.startsWith("h:")
               ? d * 0.6
-              : d * 0.35;
+              : f.startsWith("s:")
+                ? // Up to 8 scene words per video: each counts for little on its own.
+                  d > 0
+                  ? d * 0.15
+                  : d * 0.04
+                : d * 0.35;
       out.set(f, (out.get(f) ?? 0) + w);
     }
   }
@@ -2228,7 +2255,54 @@ export type ForYouOptions = {
   segmentBoost?: Map<string, number>;
   /** Exploration slots only go to segments boosted at least this much (not ones skipped a lot). */
   exploreMinBoost?: number;
+  /** How every viewer engages with each video, against the average (see `crowdBoost`). */
+  crowd?: Map<string, number>;
 };
+
+/** Whether this taste has learned how explicit the viewer likes their videos. */
+export function hasExplicitTaste(taste: Map<string, number>): boolean {
+  for (const f of taste.keys()) if (f.startsWith("x:")) return true;
+  return false;
+}
+
+/** Views' worth of "average" each video starts from in `crowdBoost`. */
+export const CROWD_PRIOR = 10;
+export const CROWD_MIN = 0.6;
+export const CROWD_MAX = 1.8;
+
+/**
+ * How well each video holds viewers, across every device: its engagement per viewer (a like 1, a
+ * full watch 0.4, half a watch 0.15; see engagementOf) against the average, between CROWD_MIN and
+ * CROWD_MAX. A video few have seen stays near 1. `views` maps a video to each viewer's best
+ * engagement with it (0 for a view or a skip).
+ */
+export function crowdBoost(views: Map<string, number[]>): Map<string, number> {
+  let shown = 0;
+  let engaged = 0;
+  for (const es of views.values()) {
+    shown += es.length;
+    for (const e of es) engaged += e;
+  }
+  const out = new Map<string, number>();
+  if (!shown) return out;
+  const overall = (engaged + 0.5) / (shown + 5);
+  for (const [id, es] of views) {
+    const sum = es.reduce((a, b) => a + b, 0);
+    const rate = (sum + CROWD_PRIOR * overall) / (es.length + CROWD_PRIOR);
+    out.set(id, Math.min(CROWD_MAX, Math.max(CROWD_MIN, rate / overall)));
+  }
+  return out;
+}
+
+/**
+ * Before a viewer has a taste, the more explicit videos lead (the site is explicit only): from 0.85
+ * for an unchecked or tame poster to 1.15 for a fully explicit one. Once their taste has an `x:`
+ * level, that learned preference takes over and this stays neutral.
+ */
+export function explicitPrior(explicit: number | undefined, taste: Map<string, number>): number {
+  if (hasExplicitTaste(taste)) return 1;
+  return 0.85 + 0.3 * Math.min(1, Math.max(0, explicit ?? 0));
+}
 
 /** The kind of a video for the viewer's mix: 18+, suggestive, other sensitive, or general. */
 export type Kind = "adult" | "suggestive" | "sensitive" | "general";
@@ -2407,6 +2481,7 @@ export function rankForYou(
   const pops = candidates.map((v) => Math.log10(1 + trendScore(v, o.nowMs, o.weights, o.gravity)));
   const top = Math.max(1e-9, ...pops);
   const scale = tasteScale(taste);
+  const learned = hasExplicitTaste(taste);
   const all = candidates.map((v, i) => {
     const pop = 0.15 + 0.85 * ((pops[i] ?? 0) / top);
     const hours = Math.max(0, (o.nowMs - Date.parse(v.createdAt)) / 3_600_000);
@@ -2426,7 +2501,12 @@ export function rankForYou(
       boost,
       peopleBoost,
       match,
-      score: pop * match * novelty,
+      score:
+        pop *
+        match *
+        novelty *
+        (o.crowd?.get(v.id) ?? 1) *
+        (learned ? 1 : explicitPrior(v.explicit, taste)),
     };
   });
   const scored = all.filter((s) => !blocked.has(s.handle));
