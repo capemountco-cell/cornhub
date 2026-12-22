@@ -101,22 +101,24 @@ function Ranking() {
 
   return (
     <AppShell
+      overlay
       headerLeft={
         <>
           <Link
             to="/settings"
             aria-label="Settings"
-            className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-foreground transition-colors hover:bg-secondary"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors max-md:drop-shadow md:border md:border-line md:bg-surface md:text-foreground md:hover:bg-secondary"
           >
             <SlidersIcon className="size-5" />
           </Link>
         </>
       }
     >
-      <section className="mx-auto max-w-6xl px-4 pt-4">
+      <section className="relative mx-auto max-w-6xl max-md:px-0 md:px-4 md:pt-4">
         {/* Not shown, but still the page's heading for search engines and screen readers. */}
         <h1 className="sr-only">{RANGE_TITLES[range]}</h1>
-        <div className="flex items-center justify-between gap-2">
+        {/* Phones: floats over the first row under the header, and scrolls away with the page. */}
+        <div className="flex items-center justify-between gap-2 max-md:absolute max-md:inset-x-0 max-md:top-[calc(env(safe-area-inset-top)+4rem)] max-md:z-20 max-md:px-3 [&>*]:max-md:rounded-xl [&>*]:max-md:bg-black/45 [&>*]:max-md:text-white [&>*]:max-md:backdrop-blur-md">
           <Segmented
             label="Time range"
             options={RANGE_OPTIONS}
@@ -135,7 +137,7 @@ function Ranking() {
         </div>
 
         {q.isPending ? (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-0.5 sm:gap-4 md:mt-4 md:grid-cols-3 lg:grid-cols-4 max-md:[&_.rounded-2xl]:rounded-none">
             {Array.from({ length: 15 }, (_, i) => (
               <TileSkeleton key={i} />
             ))}
@@ -182,7 +184,7 @@ function Ranking() {
           </StatusMessage>
         ) : (
           <>
-            <ol className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+            <ol className="max-md:[&>li:nth-child(-n+2)_.top-2]:top-[calc(env(safe-area-inset-top)+7.25rem)] grid grid-cols-2 gap-0.5 sm:gap-4 md:mt-4 md:grid-cols-3 lg:grid-cols-4 max-md:[&_.rounded-2xl]:rounded-none">
               {videos.map((v, i) => (
                 <li key={v.id}>
                   <VideoTile
