@@ -5,4 +5,4 @@ Disallow: /search
 Disallow: /saved
 Disallow: /settings
 
-Sitemap: https://cornhub.lovable.app/sitemap.xml
+Sitemap: https://cornhub-videos.lovable.app/sitemap.xml

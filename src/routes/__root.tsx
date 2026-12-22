@@ -16,10 +16,6 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { TopNotice } from "@/components/twitpic/TopNotice";
 import { installTv } from "@/lib/twitpic/tv";
-import { ADSENSE_CLIENT, useSafeModeAds } from "@/lib/twitpic/ads";
-
-/** Google Tag Manager container for cornhub.lovable.app. */
-const GTM_ID = "GTM-WXH8W88D";
 
 function NotFoundComponent() {
   return (
@@ -108,14 +104,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // per-element referrer setting, so the whole page sends none. API calls still send Origin.
       { name: "referrer", content: "no-referrer" },
       { property: "og:title", content: "Cornhub" },
-      { property: "og:description", content: "Trending videos on X, ranked and refreshed live." },
+      {
+        property: "og:description",
+        content: "Explicit videos from adult creators on X, ranked and refreshed live. 18+ only.",
+      },
       { property: "og:type", content: "website" },
       // The site's name for link previews and Google's site name (with the home page's WebSite data).
       { property: "og:site_name", content: "Cornhub" },
       { name: "application-name", content: "Cornhub" },
       { name: "twitter:card", content: "summary_large_image" },
-      // AdSense site ownership. The ad script itself loads only in safe mode (useSafeModeAds).
-      { name: "google-adsense-account", content: ADSENSE_CLIENT },
     ],
     links: [
       {
@@ -136,18 +133,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon.ico", sizes: "any" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-    ],
-    scripts: [
-      // Google Tag Manager (Google Analytics is set up inside the container). The data layer is
-      // ready first, so tags fire on "gtm.js"; in-app page changes reach GA4 as history changes.
-      {
-        children:
-          "window.dataLayer=window.dataLayer||[];" +
-          "function gtag(){dataLayer.push(arguments);}" +
-          "gtag('js',new Date());" +
-          "dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});",
-      },
-      { src: `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`, async: true },
     ],
   }),
   shellComponent: RootShell,
@@ -175,7 +160,6 @@ function RootComponent() {
   // On a smart-TV browser: remote navigation (arrows, OK, Back) and big focus rings.
   useEffect(() => installTv(), []);
   // Google ads, only while sensitive and 18+ videos are hidden.
-  useSafeModeAds();
 
   return (
     <QueryClientProvider client={queryClient}>
