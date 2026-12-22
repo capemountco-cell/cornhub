@@ -129,6 +129,9 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
   useWatchTracking(ref, video?.id ?? "", !!video);
   useWatchedHistory(ref, video, !!video);
   const [expanded, setExpanded] = useState(false);
+  // Each video opens with only the picture: the name, caption and counts stay hidden until the
+  // viewer touches, clicks or presses a key, then stay until the next video.
+  const [details, setDetails] = useState(false);
   const [rate, setRate] = useState(1);
   const swipe = useRef<number | null>(null);
 
@@ -137,6 +140,7 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
       recordView(video.id);
     }
     setExpanded(false);
+    setDetails(false);
   }, [video]);
 
   useEffect(() => {
@@ -155,6 +159,7 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
     if (index === null) return;
     // On the document, so it runs before TV remote navigation (on the window) and can claim a key.
     const onKey = (e: KeyboardEvent) => {
+      setDetails(true);
       if (e.key === "Escape") onIndex(null);
       else if (e.key === "ArrowRight" && index < videos.length - 1) onIndex(index + 1);
       else if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
@@ -225,6 +230,7 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
       <div
         className="relative h-dvh w-full max-w-[520px] touch-pan-x overflow-hidden bg-black text-white sm:h-[min(90dvh,900px)] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
+        onPointerDownCapture={() => setDetails(true)}
         style={
           pull > 0
             ? { transform: `translateY(${pull}px)`, opacity: 1 - Math.min(pull / 400, 0.5) }
@@ -333,7 +339,10 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
 
         <SideRail video={video} />
 
-        <div className="pointer-events-none absolute bottom-[calc(2.5rem+env(safe-area-inset-bottom))] left-4 right-[84px] space-y-1.5">
+        <div
+          aria-hidden={!details}
+          className={`pointer-events-none absolute bottom-[calc(2.5rem+env(safe-area-inset-bottom))] left-4 right-[84px] space-y-1.5 transition-opacity duration-200 ${details ? "opacity-100" : "opacity-0"}`}
+        >
           <div className="flex items-center gap-1.5 text-[16px] font-bold drop-shadow">
             <span className="truncate">{video.author.name}</span>
             {video.author.verified && <Verified />}
@@ -343,8 +352,9 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
             <button
               type="button"
               aria-expanded={expanded}
+              tabIndex={details ? 0 : -1}
               onClick={() => setExpanded((e) => !e)}
-              className={`pointer-events-auto block w-full whitespace-pre-line text-left text-[15px] leading-snug drop-shadow ${expanded ? "max-h-48 overflow-y-auto" : "line-clamp-2"}`}
+              className={`${details ? "pointer-events-auto" : ""} block w-full whitespace-pre-line text-left text-[15px] leading-snug drop-shadow ${expanded ? "max-h-48 overflow-y-auto" : "line-clamp-2"}`}
             >
               {video.text}
             </button>
