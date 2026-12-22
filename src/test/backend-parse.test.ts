@@ -35,6 +35,7 @@ import {
   harvestPlan,
   parseUserInfo,
   vetCreator,
+  discoveryQuery,
   creatorTopics,
   findPack,
   isAllowedOrigin,
@@ -1173,6 +1174,18 @@ describe("creator profiles", () => {
   it("finds a creator's main topics", () => {
     const vids = [{ tags: ["animals", "selfie"] }, { tags: ["animals", "sports"] }, { tags: [] }];
     expect(creatorTopics(vids)).toEqual(["animals", "sports"]);
+  });
+});
+
+describe("creator discovery (18+ build)", () => {
+  it("searches for video posts linking a creator platform", () => {
+    expect(discoveryQuery("onlyfans.com")).toBe(
+      "url:onlyfans.com filter:native_video min_faves:20 -filter:replies -filter:retweets",
+    );
+    expect(discoveryQuery("bad site")).toBeNull();
+    // Link pages and short links count only next to explicit words.
+    expect(discoveryQuery("linktr.ee")).toMatch(/^\(nsfw OR porn .*\) url:linktr\.ee /);
+    expect(discoveryQuery("bit.ly")).toContain("url:bit.ly");
   });
 });
 

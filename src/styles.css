@@ -293,3 +293,8 @@ html[data-tv] a:focus-visible img {
     font-size: 112.5%;
   }
 }
+
+/* Lovable injects an "Edit with Lovable" badge on the published site; on mobile it covers our buttons. */
+#lovable-badge {
+  display: none !important;
+}
