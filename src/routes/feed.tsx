@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
@@ -13,7 +13,14 @@ import {
   ShareIcon,
 } from "@/components/twitpic/icons";
 import { shareVideo, useLike } from "@/components/twitpic/VideoActions";
-import { fetchForYou, recordView, reportStart } from "@/lib/twitpic/api";
+import {
+  FULL_SOURCES,
+  fetchForYou,
+  fetchFull,
+  recordView,
+  reportStart,
+  type FullVideo,
+} from "@/lib/twitpic/api";
 import { compact } from "@/lib/twitpic/format";
 import { useWatchedHistory } from "@/lib/twitpic/watched";
 import { mergeFeed } from "@/lib/twitpic/merge";
@@ -21,6 +28,23 @@ import { contentKey, readSettings, updateSettings, useSettings } from "@/lib/twi
 import { flushEvents, track, useWatchTracking } from "@/lib/twitpic/taste";
 import type { Video } from "@/lib/twitpic/types";
 import { dropSnapshot, readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
+
+/** One full-length video (Eporner, Pornhub) comes after every this many of the feed's own. */
+const FEED_FULL_EVERY = 5;
+
+/** A slide of the feed: one of its own videos (with its place in the list), or a full video. */
+type Slide = { kind: "own"; video: Video; own: number } | { kind: "full"; video: FullVideo };
+
+/** The feed's own videos with a full video after every FEED_FULL_EVERY of them. */
+function buildSlides(list: Video[], full: FullVideo[]): Slide[] {
+  const out: Slide[] = [];
+  list.forEach((video, own) => {
+    out.push({ kind: "own", video, own });
+    const extra = (own + 1) % FEED_FULL_EVERY === 0 ? full[(own + 1) / FEED_FULL_EVERY - 1] : null;
+    if (extra) out.push({ kind: "full", video: extra });
+  });
+  return out;
+}
 
 /** Unreached For You videos older than this are not shown on the next visit. */
 const FORYOU_SNAPSHOT_MAX_AGE = 6 * 3_600_000;
@@ -75,8 +99,25 @@ function Feed() {
     setMuted(!on);
     updateSettings({ soundOnOpen: on });
   };
-  const [active, setActive] = useState(0);
+  // Full-length videos, loaded a page at a time as the feed grows (never the same one twice).
+  const [full, setFull] = useState<FullVideo[]>([]);
+  const fullPage = useRef(0);
+  const fullBusy = useRef(false);
+  const slides = useMemo(() => buildSlides(list, full), [list, full]);
+  const slidesRef = useRef<Slide[]>([]);
+  slidesRef.current = slides;
+  // The slide on screen, and the feed's own video at or before it (what paging and the saved
+  // list go by). On a full video no own video plays.
+  const [slide, setSlide] = useState(0);
+  const slideRef = useRef(0);
+  slideRef.current = slide;
+  const active =
+    slides
+      .slice(0, slide + 1)
+      .reverse()
+      .find((s): s is Extract<Slide, { kind: "own" }> => s.kind === "own")?.own ?? 0;
   activeRef.current = active;
+  const setActive = setSlide;
   const scroller = useRef<HTMLDivElement>(null);
   // Only the video shows; a tap on it brings the logo, buttons, caption and bars back (and hides them).
   const [chrome, setChrome] = useState(false);
@@ -148,6 +189,32 @@ function Feed() {
     if (ahead.length) saveSnapshot(`foryou:${content}`, ahead.slice(0, 12));
     else dropSnapshot(`foryou:${content}`);
   }, [list, active, content]);
+  // More full videos once the feed's own reach past what's loaded.
+  useEffect(() => {
+    const need = Math.floor(list.length / FEED_FULL_EVERY) + 1;
+    if (full.length >= need || fullBusy.current || fullPage.current >= 100) return;
+    fullBusy.current = true;
+    fetchFull({ q: "", order: "top-weekly", page: fullPage.current + 1 })
+      .then((r) => {
+        fullPage.current += 1;
+        setFull((cur) => {
+          const seen = new Set(cur.map((v) => v.id));
+          return [...cur, ...r.videos.filter((v) => !seen.has(v.id))];
+        });
+      })
+      .catch(() => {
+        fullPage.current = 100;
+      })
+      .finally(() => {
+        fullBusy.current = false;
+      });
+  }, [list.length, full.length]);
+  // A new 18+ or pairing choice starts the full videos over too.
+  useEffect(() => {
+    setFull([]);
+    fullPage.current = 0;
+  }, [content]);
+
   // Next page when the viewer is three videos from the end.
   useEffect(() => {
     if (list.length && !meta.done && active >= list.length - 3) void load();
@@ -171,7 +238,7 @@ function Feed() {
     );
     root.querySelectorAll("[data-index]").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [list.length]);
+  }, [slides.length]);
 
   // Keyboard and TV remote: down / up go to the next / previous video; left, right or OK bring the
   // buttons back so the remote can reach them. On the document, ahead of TV remote navigation.
@@ -182,14 +249,14 @@ function Feed() {
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
       const root = scroller.current;
-      if (!root || !listRef.current.length) return;
+      if (!root || !slidesRef.current.length) return;
       const go = (i: number) => {
         if (el instanceof HTMLElement && root.contains(el)) el.blur();
         root.scrollTo({ top: i * root.clientHeight, behavior: "smooth" });
       };
-      const at = activeRef.current;
+      const at = slideRef.current;
       if (e.key === "ArrowDown" || e.key === "PageDown") {
-        if (at < listRef.current.length - 1) go(at + 1);
+        if (at < slidesRef.current.length - 1) go(at + 1);
       } else if ((e.key === "ArrowUp" || e.key === "PageUp") && at > 0) {
         go(at - 1);
       } else if (
@@ -276,21 +343,32 @@ function Feed() {
             ref={scroller}
             className="no-scrollbar h-full snap-y snap-mandatory overflow-y-scroll"
           >
-            {list.map((v, i) => (
-              <FeedItem
-                key={`${i}:${v.id}`}
-                video={v}
-                index={i}
-                active={i === active}
-                near={Math.abs(i - active) <= 1}
-                next={i === active + 1}
-                muted={muted}
-                onSoundBlocked={() => setMuted(true)}
-                chrome={showChrome}
-                onToggleChrome={() => setChrome((c) => !c)}
-                onBroken={dropBroken}
-              />
-            ))}
+            {slides.map((s, i) =>
+              s.kind === "full" ? (
+                <FullSlide
+                  key={`${i}:${s.video.id}`}
+                  video={s.video}
+                  index={i}
+                  active={i === slide}
+                  chrome={showChrome}
+                />
+              ) : (
+                <FeedItem
+                  key={`${i}:${s.video.id}`}
+                  video={s.video}
+                  index={i}
+                  own={s.own}
+                  active={i === slide}
+                  near={Math.abs(i - slide) <= 1}
+                  next={i === slide + 1}
+                  muted={muted}
+                  onSoundBlocked={() => setMuted(true)}
+                  chrome={showChrome}
+                  onToggleChrome={() => setChrome((c) => !c)}
+                  onBroken={dropBroken}
+                />
+              ),
+            )}
           </div>
         )}
       </div>
@@ -298,9 +376,84 @@ function Feed() {
   );
 }
 
+/**
+ * A full-length video in the feed: its source's own player (unmodified, as their terms ask) in a
+ * widescreen band, loaded only while it is on screen so nothing plays after a swipe. The space
+ * above and below the player is where a swipe goes on (a swipe on the player stays in it).
+ */
+function FullSlide({
+  video: v,
+  index,
+  active,
+  chrome,
+}: {
+  video: FullVideo;
+  index: number;
+  active: boolean;
+  chrome: boolean;
+}) {
+  const source = FULL_SOURCES[v.source ?? "eporner"];
+  return (
+    <section
+      data-index={index}
+      aria-label={v.title}
+      className="relative flex h-dvh snap-start snap-always flex-col justify-center bg-black"
+    >
+      <div className="relative aspect-video w-full bg-black">
+        {active ? (
+          <iframe
+            src={v.embed}
+            title={v.title}
+            allowFullScreen
+            allow="autoplay; fullscreen; picture-in-picture"
+            referrerPolicy="origin"
+            className="size-full border-0"
+          />
+        ) : (
+          <img
+            src={v.thumb}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="size-full object-cover opacity-80"
+          />
+        )}
+      </div>
+      <div className="px-4 pt-4">
+        <p className="text-[12px] font-bold uppercase tracking-wide text-white/60">
+          Full video · {v.length}
+        </p>
+        <h2 className="mt-1 line-clamp-2 text-[17px] font-bold leading-snug">{v.title}</h2>
+        <p className="mt-1 text-[13px] text-white/70">
+          {compact(v.views)} views · Video from{" "}
+          <a
+            href={v.url}
+            target="_blank"
+            rel="noopener"
+            className="font-semibold text-white underline"
+          >
+            {source.name}
+          </a>
+        </p>
+        <Link
+          to="/e/$id"
+          params={{ id: v.id }}
+          className={`mt-3 inline-flex min-h-10 items-center rounded-full bg-white/12 px-4 text-[14px] font-semibold transition-opacity ${chrome ? "" : "opacity-80"}`}
+        >
+          More like this
+        </Link>
+      </div>
+      <p className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-[12px] text-white/40">
+        Swipe here for the next video
+      </p>
+    </section>
+  );
+}
+
 function FeedItem({
   video,
   index,
+  own,
   active,
   near,
   next,
@@ -311,7 +464,10 @@ function FeedItem({
   onBroken,
 }: {
   video: Video;
+  /** Its place among the slides (for the observer). */
   index: number;
+  /** Its place in the feed's own list (for dropping it if it won't play). */
+  own: number;
   active: boolean;
   near: boolean;
   /** The video after the one on screen: it downloads now, so a swipe starts it at once. */
@@ -440,7 +596,7 @@ function FeedItem({
           }}
           // The next video loads while this one plays, so one that won't load is gone before the
           // viewer gets to it (and the one on screen is replaced by the next).
-          onError={() => !unloaded.current && onBroken(video.id, index)}
+          onError={() => !unloaded.current && onBroken(video.id, own)}
           onPause={() => active && setPaused(true)}
         />
       ) : (
