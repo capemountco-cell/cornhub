@@ -1706,6 +1706,45 @@ async function fullThumbSafe(v: FullVideo): Promise<boolean> {
   }
 }
 
+/** Whether a Pornhub video plays in its embedded player, kept for the life of the instance. */
+const fullEmbedOk = new Map<string, boolean>();
+
+/**
+ * Whether a full video plays on our pages. Some owners (studios mostly) turn embedding off, and
+ * Pornhub's player then shows only "This video cannot be viewed here": its embed page says so.
+ * Read once per video, through Pornhub's queue. Eporner's always play. If the check fails, the
+ * video stays (it is only a question of playing, not of safety).
+ */
+async function fullEmbeds(v: FullVideo): Promise<boolean> {
+  if (v.source !== "pornhub") return true;
+  const known = fullEmbedOk.get(v.id);
+  if (known !== undefined) return known;
+  const turn = fullQueues.pornhub.then(async () => {
+    const res = await fetch(v.embed, {
+      headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "text/html" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`pornhub embed ${res.status}`);
+    return !/cannot be viewed here/i.test(await res.text());
+  });
+  fullQueues.pornhub = turn.catch(() => null);
+  try {
+    const ok = await turn;
+    fullEmbedOk.set(v.id, ok);
+    if (fullEmbedOk.size > 20_000) fullEmbedOk.delete(fullEmbedOk.keys().next().value!);
+    return ok;
+  } catch (e) {
+    console.error("full embed", String(e));
+    return true;
+  }
+}
+
+/** A full video is shown when its thumbnail is safe and it plays on our pages. */
+async function fullShowable(v: FullVideo): Promise<boolean> {
+  const [safe, plays] = await Promise.all([fullThumbSafe(v), fullEmbeds(v)]);
+  return safe && plays;
+}
+
 /** Which source an API address belongs to. */
 const sourceOf = (url: string): FullSource => (url.startsWith(PORNHUB_API) ? "pornhub" : "eporner");
 
@@ -1742,7 +1781,7 @@ async function fullOne(id: string): Promise<FullVideo | null> {
       );
       v = Array.isArray(body) ? null : toFullVideo(body);
     }
-    return v && (await fullThumbSafe(v)) ? v : null;
+    return v && (await fullShowable(v)) ? v : null;
   });
 }
 
@@ -1765,7 +1804,7 @@ async function fullPage(url: string): Promise<FullVideo[]> {
     const videos = (Array.isArray(body?.videos) ? body.videos : [])
       .map(parse)
       .filter((v): v is FullVideo => !!v);
-    const safe = await Promise.all(videos.map(fullThumbSafe));
+    const safe = await Promise.all(videos.map(fullShowable));
     return videos.filter((_, i) => safe[i]);
   });
 }
