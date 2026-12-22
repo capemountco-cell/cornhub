@@ -34,6 +34,7 @@ import {
   harvestQuery,
   harvestPlan,
   parseUserInfo,
+  vetCreator,
   creatorTopics,
   findPack,
   isAllowedOrigin,
@@ -577,11 +578,10 @@ describe("admin account", () => {
   });
 
   it("asks X for safe, sensitive-only or all videos", () => {
-    expect(parseSafety(null)).toBe("safe");
-    expect(parseSafety("1")).toBe("safe");
-    expect(parseSafety("0")).toBe("all");
-    expect(parseSafety(false)).toBe("all");
-    expect(parseSafety("only")).toBe("only");
+    // The 18+ build always pulls sensitive videos only, whatever the viewer sends.
+    expect(parseSafety(null)).toBe("only");
+    expect(parseSafety("1")).toBe("only");
+    expect(parseSafety("0")).toBe("only");
     expect(trendingQuery("live", 1_700_000_000_000, 300, DEFAULT_FEED, true)).toContain(
       "since_time:1699978400 -filter:safe",
     );
@@ -620,10 +620,9 @@ describe("trendNames", () => {
   });
 
   it("splits 18+ adult videos from other sensitive ones", () => {
-    expect(parseAdult("only")).toBe("only");
-    expect(parseAdult("show")).toBe("show");
-    expect(parseAdult(undefined)).toBe("hide");
-    expect(parseAdult("yes")).toBe("hide");
+    // The 18+ build shows confirmed adult videos only, whatever the viewer sends.
+    expect(parseAdult("show")).toBe("only");
+    expect(parseAdult(undefined)).toBe("only");
 
     expect(contentPlan("safe", "hide")).toEqual({ pull: "safe", where: "sensitive=eq.false" });
     expect(contentPlan("safe", "show").pull).toBe("all");
@@ -1125,10 +1124,10 @@ describe("GetXAPI retries", () => {
 });
 
 describe("daily harvest", () => {
-  it("searches popular, safe, original native videos", () => {
+  it("searches popular, sensitive, original native videos", () => {
     const q = harvestQuery("funny")!;
     expect(q).toContain("funny filter:native_video min_faves:300");
-    expect(q).toContain("-filter:replies -filter:retweets filter:safe");
+    expect(q).toContain("-filter:replies -filter:retweets -filter:safe");
     expect(harvestQuery("Christmas Day")).toMatch(/^"Christmas Day" /);
     expect(harvestQuery('  "()" ')).toBeNull();
   });
@@ -1174,5 +1173,45 @@ describe("creator profiles", () => {
   it("finds a creator's main topics", () => {
     const vids = [{ tags: ["animals", "selfie"] }, { tags: ["animals", "sports"] }, { tags: [] }];
     expect(creatorTopics(vids)).toEqual(["animals", "sports"]);
+  });
+});
+
+describe("creator vetting (18+ build)", () => {
+  const year = new Date(Date.now() - 400 * 86_400_000).toISOString();
+  const p = (over: Partial<Parameters<typeof vetCreator>[0]> = {}) => ({
+    handle: "jane",
+    name: "Jane",
+    bio: "Creator. New sets every week",
+    avatar: null,
+    banner: null,
+    website: "https://onlyfans.com/jane",
+    followers: 50_000,
+    verified: false,
+    joined: year,
+    ...over,
+  });
+  it("approves creators linking a platform that ID-checks them", () => {
+    expect(vetCreator(p()).ok).toBe(true);
+    expect(vetCreator(p({ website: null, bio: "fansly.com/jane 🔥" })).ok).toBe(true);
+    expect(vetCreator(p({ website: "https://linktr.ee/jane", bio: "my OnlyFans below" })).ok).toBe(
+      true,
+    );
+  });
+  it("turns away accounts without a platform, small or new ones", () => {
+    expect(vetCreator(p({ website: null })).ok).toBe(false);
+    expect(vetCreator(p({ website: "https://linktr.ee/jane", bio: "links" })).ok).toBe(false);
+    expect(vetCreator(p({ followers: 500 })).ok).toBe(false);
+    expect(vetCreator(p({ joined: new Date().toISOString() })).ok).toBe(false);
+  });
+  it("turns away leak and repost accounts", () => {
+    expect(vetCreator(p({ name: "OF Leaks Daily" })).ok).toBe(false);
+    expect(vetCreator(p({ bio: "best compilations, dm for removal" })).ok).toBe(false);
+    expect(vetCreator(p({ bio: "free onlyfans content" })).ok).toBe(false);
+  });
+  it("turns away anything suggesting minors or non-consent", () => {
+    expect(vetCreator(p({ bio: "teen model" })).ok).toBe(false);
+    expect(vetCreator(p({ bio: "17 yo" })).ok).toBe(false);
+    expect(vetCreator(p({ name: "Hidden cam clips" })).ok).toBe(false);
+    expect(vetCreator(p({ bio: "18+ only, eighteen and over" })).ok).toBe(true);
   });
 });

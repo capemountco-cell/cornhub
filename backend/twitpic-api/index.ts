@@ -43,6 +43,9 @@ import {
   harvestPlan,
   harvestQuery,
   parseUserInfo,
+  vetCreator,
+  ADULT_SITE,
+  ADULT_HARVEST_TERMS,
   creatorTopics,
   type CreatorProfile,
   findPack,
@@ -841,14 +844,24 @@ async function enrich(tweets: unknown[], deadline = Date.now() + 60_000): Promis
 
 /** Creators the admin removed (lower case), read from twitpic_creators at most once a minute. */
 let removedByAdmin = { at: 0, set: new Set<string>() };
+/** 18+ build: approved creators (lower case), the only accounts whose videos are stored or shown. */
+let approvedCreators = new Set<string>();
 
 async function loadRemoved(): Promise<void> {
   if (Date.now() - removedByAdmin.at < 60_000) return;
   removedByAdmin.at = Date.now();
-  const r = await db("twitpic_creators?removed=is.true&select=handle&limit=10000");
+  const [r, a] = await Promise.all([
+    db("twitpic_creators?removed=is.true&select=handle&limit=10000"),
+    ADULT_SITE
+      ? db("twitpic_creators?approved=is.true&removed=is.false&select=handle&limit=100000")
+      : null,
+  ]);
   if (r.ok) {
     const rows = (await r.json()) as { handle: string }[];
     removedByAdmin = { at: Date.now(), set: new Set(rows.map((x) => x.handle)) };
+  }
+  if (a?.ok) {
+    approvedCreators = new Set(((await a.json()) as { handle: string }[]).map((x) => x.handle));
   }
 }
 
@@ -857,13 +870,18 @@ async function loadRemoved(): Promise<void> {
  * Either way it has no page, none of its videos show anywhere and none are stored again.
  */
 function isRemoved(handle: string | null | undefined): boolean {
-  return isRemovedHandle(handle) || (!!handle && removedByAdmin.set.has(handle.toLowerCase()));
+  if (isRemovedHandle(handle)) return true;
+  if (!handle) return ADULT_SITE;
+  const h = handle.toLowerCase();
+  // 18+ build: an account that isn't an approved creator counts as off the site.
+  return removedByAdmin.set.has(h) || (ADULT_SITE && !approvedCreators.has(h));
 }
 
 // ---------- cache ----------
 
 /** Saves videos. `sensitive` marks them as X-sensitive (they came from a "-filter:safe" search). */
 async function upsertVideos(all: Video[], sensitive = false): Promise<void> {
+  if (ADULT_SITE) await addCandidates(all, sensitive);
   const videos = all.filter((v) => !isRemoved(v.author.handle));
   if (!videos.length) return;
   const now = new Date().toISOString();
@@ -1657,8 +1675,12 @@ async function feedBody(
   // Serve the videos of the last successful pull (refreshes are daily, so a clock-based window would
   // empty out); fall back to the time window before the first pull.
   const fresh = states[0] ?? null;
-  const ids = [...new Set(states.flatMap((s) => s?.tweet_ids ?? []))];
-  const since = new Date(Date.now() - cfg.hours * 3600_000).toISOString();
+  // The 18+ build ranks its own library (approved creators only) over the last month: the window
+  // pulls search all of X and mostly find accounts still to be vetted.
+  const ids = ADULT_SITE ? [] : [...new Set(states.flatMap((s) => s?.tweet_ids ?? []))];
+  const since = new Date(
+    Date.now() - (ADULT_SITE ? Math.max(cfg.hours, 30 * 24) : cfg.hours) * 3600_000,
+  ).toISOString();
   const filter = [
     ids.length
       ? `tweet_id=in.(${ids.map((i) => `"${i}"`).join(",")})`
@@ -3455,8 +3477,23 @@ async function admin(req: Request, action: string): Promise<Response> {
       await db("twitpic_admin_sessions?token_hash=neq.x", { method: "DELETE" });
       return json({ token: await startSession() });
     }
-    case "admin_creators":
-      return json({ creators: await adminCreators() });
+    case "admin_creators": {
+      // 18+ build: how vetting is going (approved, waiting, turned away).
+      const count = async (q: string) => {
+        const r = await db(`twitpic_creators?${q}&select=handle&limit=1`, {
+          headers: { Prefer: "count=exact" },
+        });
+        return Number(r.headers.get("content-range")?.split("/")[1]) || 0;
+      };
+      const vetting = ADULT_SITE
+        ? {
+            approved: await count("approved=is.true&removed=is.false"),
+            waiting: await count("approved=is.false&removed=is.false&vetted_at=is.null"),
+            turnedAway: await count("approved=is.false&removed=is.false&vetted_at=not.is.null"),
+          }
+        : null;
+      return json({ creators: await adminCreators(), vetting });
+    }
     case "admin_creator_add":
       return await addCreator(body["handle"]);
     case "admin_creator_remove":
@@ -3757,6 +3794,8 @@ function readTrends(f: Fetch | null): SearchTrend[] {
  * search X for one queued trend at a time (as a viewer with safe settings, never charged).
  */
 async function trendStep(): Promise<void> {
+  // The 18+ build has no news trends.
+  if (ADULT_SITE) return;
   if (await claim(GT_LIST, GT_REFRESH_MIN)) {
     try {
       const r = await fetch("https://trends.google.com/trending/rss?geo=US", {
@@ -3902,6 +3941,108 @@ type CreatorRow = {
   refreshed_at: string;
 };
 
+// ---------- creator vetting (18+ build) ----------
+
+/** Accounts vetted per step (one $0.001 profile read each). */
+const VET_PER_STEP = 15;
+const VET_LOCK = "vet:lock";
+
+/**
+ * The accounts behind sensitive videos that aren't known yet become candidates, vetted by vetStep.
+ * Nothing of theirs is stored until they are approved.
+ */
+async function addCandidates(videos: Video[], sensitive: boolean): Promise<void> {
+  const seen = new Map<string, string>();
+  for (const v of videos) {
+    const h = v.author.handle;
+    if (!h || !(sensitive || v.sensitive)) continue;
+    const k = h.toLowerCase();
+    if (approvedCreators.has(k) || removedByAdmin.set.has(k) || isRemovedHandle(h)) continue;
+    seen.set(k, h);
+  }
+  if (!seen.size) return;
+  await db("twitpic_creators?on_conflict=handle", {
+    method: "POST",
+    headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: JSON.stringify(
+      [...seen].map(([handle, screen_name]) => ({
+        handle,
+        screen_name,
+        refreshed_at: "1970-01-01T00:00:00Z",
+      })),
+    ),
+  }).catch(() => null);
+}
+
+/**
+ * Reads the X profiles of candidate accounts and approves the ones that pass vetCreator; the rest
+ * are kept with the reason, and checked again after a month (a creator may add their link later).
+ */
+async function vetStep(): Promise<void> {
+  if (!ADULT_SITE || !API_KEY) return;
+  const lim = await getLimits();
+  if (lim.paused || (await creditsToday()) >= lim.dailyCreditCap) return;
+  if (!(await claim(VET_LOCK, 2))) return;
+  try {
+    const retry = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const r = await db(
+      "twitpic_creators?approved=is.false&removed=is.false" +
+        `&or=(vetted_at.is.null,vetted_at.lt.${encodeURIComponent(retry)})` +
+        `&select=handle,screen_name&order=vetted_at.asc.nullsfirst&limit=${VET_PER_STEP}`,
+    );
+    if (!r.ok) return;
+    const due = (await r.json()) as { handle: string; screen_name: string }[];
+    const deadline = Date.now() + 40_000;
+    let approved = 0;
+    for (const c of due) {
+      if (deadline - Date.now() < 5000) break;
+      const body = await twitterGet("/twitter/user/info", { userName: c.screen_name }, deadline);
+      if (!body) continue;
+      await addCredits(CALL_CREDITS);
+      const p = parseUserInfo(body, c.screen_name);
+      const verdict = p ? vetCreator(p) : { ok: false, note: "account gone" };
+      if (verdict.ok) approved++;
+      await setCreator(c.handle, {
+        ...(p
+          ? {
+              screen_name: p.handle,
+              name: p.name,
+              bio: p.bio,
+              avatar: p.avatar,
+              banner: p.banner,
+              website: p.website,
+              followers: p.followers,
+              verified: p.verified,
+              refreshed_at: new Date().toISOString(),
+            }
+          : {}),
+        unavailable: !p,
+        approved: verdict.ok,
+        vetted_at: new Date().toISOString(),
+        vet_note: verdict.note,
+      });
+      if (verdict.ok) approvedCreators.add(c.handle);
+    }
+    if (due.length) console.log(`vet: ${due.length} read, ${approved} approved`);
+  } finally {
+    await db(`twitpic_fetches?fetch_key=eq.${encodeURIComponent(VET_LOCK)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ fetched_at: "1970-01-01T00:00:00Z" }),
+    }).catch(() => null);
+  }
+}
+
+/** All approved creators, most followed first (the 18+ build harvests each of them daily). */
+async function approvedList(): Promise<string[]> {
+  const r = await db(
+    "twitpic_creators?approved=is.true&removed=is.false&unavailable=is.false" +
+      "&select=screen_name&order=followers.desc&limit=5000",
+  );
+  if (!r.ok) return [];
+  return ((await r.json()) as { screen_name: string }[]).map((x) => x.screen_name);
+}
+
 /** Creators the admin added: always harvested daily and their profiles kept fresh. */
 async function pinnedCreators(): Promise<string[]> {
   const r = await db(
@@ -3982,10 +4123,13 @@ async function addCreator(raw: unknown): Promise<Response> {
       pinned: true,
       removed: false,
       added_at: now,
+      // The admin vouches for the accounts they add.
+      ...(ADULT_SITE ? { approved: true, vetted_at: now, vet_note: "added by admin" } : {}),
     },
     p.handle,
   );
   removedByAdmin.set.delete(p.handle.toLowerCase());
+  if (ADULT_SITE) approvedCreators.add(p.handle.toLowerCase());
   let videos: Video[] = [];
   const body = await twitterGet("/twitter/user/tweets", { userName: p.handle }, deadline);
   if (body) {
@@ -4119,9 +4263,9 @@ const HARVEST_EVERY_MIN = 24 * 60;
 /** Search pages read per term (about 20 posts a page, $0.001 a page). */
 const HARVEST_PAGES = 5;
 /** Accounts whose latest posts are read each day (one page each), most indexable videos first. */
-const HARVEST_ACCOUNTS = 200;
+const HARVEST_ACCOUNTS = ADULT_SITE ? 5000 : 200;
 /** Queue items worked per visit; one visit's background work must end well inside a minute. */
-const HARVEST_PER_STEP = 2;
+const HARVEST_PER_STEP = ADULT_SITE ? 6 : 2;
 const HARVEST_STEP_MS = 40_000;
 
 /** Today's harvest list: topics, X's and Google's trends, then the best accounts' timelines. */
@@ -4136,6 +4280,10 @@ async function harvestList(): Promise<string[]> {
     ...(xTrends?.tweet_ids ?? []),
     ...readTrends(google).map((t) => t.q),
   ];
+  if (ADULT_SITE) {
+    // Every approved creator's newest posts, and the discovery searches that find new creators.
+    return harvestPlan(ADULT_HARVEST_TERMS, await approvedList(), HARVEST_ACCOUNTS);
+  }
   const handles = [...(await pinnedCreators()), ...(map?.creators ?? [])].filter(
     (h) => !isRemoved(h),
   );
@@ -4202,6 +4350,8 @@ async function harvestStep(): Promise<void> {
 
 /** A few performers whose account is due: find it (once), then read its latest posts. */
 async function starStep(): Promise<void> {
+  // The 18+ build finds performers through vetting (vetStep) instead.
+  if (ADULT_SITE) return;
   const lim = await getLimits();
   if (!API_KEY || lim.paused || (await creditsToday()) >= lim.dailyCreditCap) return;
   if (!(await claim(STAR_LOCK, 5))) return;
@@ -4528,12 +4678,11 @@ Deno.serve(async (req) => {
       case "tick": {
         // Called every two minutes by a pg_cron job, so the background work runs day and night and
         // not only when someone visits. Each job has its own lock and the daily credit cap.
-        const jobs = await Promise.allSettled([
-          harvestStep(),
-          profileStep(),
-          trendStep(),
-          starStep(),
-        ]);
+        const jobs = await Promise.allSettled(
+          ADULT_SITE
+            ? [harvestStep(), profileStep(), vetStep()]
+            : [harvestStep(), profileStep(), trendStep(), starStep()],
+        );
         return json({
           ok: true,
           failed: jobs.filter((j) => j.status === "rejected").length,

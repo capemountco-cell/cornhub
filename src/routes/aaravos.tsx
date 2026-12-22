@@ -596,7 +596,11 @@ function Creators({ adminKey }: { adminKey: string }) {
   const qc = useQueryClient();
   const list = useQuery({
     queryKey: ["admin-creators"],
-    queryFn: () => adminCall<{ creators: AdminCreator[] }>(adminKey, "admin_creators"),
+    queryFn: () =>
+      adminCall<{
+        creators: AdminCreator[];
+        vetting: { approved: number; waiting: number; turnedAway: number } | null;
+      }>(adminKey, "admin_creators"),
   });
   const [handle, setHandle] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -631,8 +635,25 @@ function Creators({ adminKey }: { adminKey: string }) {
   }
 
   const creators = list.data?.creators ?? [];
+  const vetting = list.data?.vetting;
   return (
     <div className="grid gap-4 lg:grid-cols-3">
+      {vetting && (
+        <Card title="Automatic vetting" className="lg:col-span-3">
+          <div className="grid grid-cols-3 gap-3">
+            <Stat label="Approved creators" value={compact(vetting.approved)} />
+            <Stat label="Waiting to be checked" value={compact(vetting.waiting)} />
+            <Stat label="Turned away" value={compact(vetting.turnedAway)} />
+          </div>
+          <p className="mt-3 text-[12px] leading-5 text-muted-foreground">
+            Accounts behind sensitive videos on X are checked automatically. Approved: links a
+            platform that ID-checks creators (OnlyFans, Fansly, ManyVids…), 2,000+ followers, 3+
+            months old, and nothing suggesting leaks, reposts, minors or non-consent. Only approved
+            creators&apos; videos are stored or shown. Turned-away accounts are checked again after
+            a month.
+          </p>
+        </Card>
+      )}
       <Card title="Add or remove a creator">
         <form
           onSubmit={(e) => {

@@ -1,6 +1,12 @@
 // twitpic: pure helpers for turning GetXAPI search results into feed videos.
 // No I/O here so they can be unit-tested with Vitest (src/test/backend-parse.test.ts).
 
+/**
+ * This is the 18+ build. Explicit videos only, always shown (no safe mode), and only from approved
+ * creators: accounts tied to a platform that ID-checks them, or added by the admin. See vetCreator.
+ */
+export const ADULT_SITE = true;
+
 export type Video = {
   id: string;
   url: string;
@@ -303,6 +309,7 @@ export type Sort = "trending" | "likes" | "views" | "latest";
 export type Safety = "safe" | "all" | "only";
 
 export function parseSafety(v: unknown): Safety {
+  if (ADULT_SITE) return "only";
   if (v === "only") return "only";
   return v === "0" || v === false || v === "false" || v === "all" ? "all" : "safe";
 }
@@ -381,6 +388,7 @@ export function topicCost(lim: Pick<Limits, "topicFilterCost" | "violenceFilterC
 }
 
 export function parseAdult(v: unknown): Adult {
+  if (ADULT_SITE) return "only";
   return v === "show" || v === "only" ? v : "hide";
 }
 
@@ -711,7 +719,7 @@ export function harvestQuery(term: string, feed: FeedConfig = DEFAULT_FEED): str
     .slice(0, 60);
   if (!t) return null;
   const phrase = t.includes(" ") ? `"${t}"` : t;
-  return `${phrase} filter:native_video min_faves:${HARVEST_MIN_FAVES} -filter:replies -filter:retweets${safetyFilter("safe")}${exclusions(feed)}`;
+  return `${phrase} filter:native_video min_faves:${HARVEST_MIN_FAVES} -filter:replies -filter:retweets${safetyFilter(ADULT_SITE ? "only" : "safe")}${exclusions(feed)}`;
 }
 
 /**
@@ -2895,6 +2903,8 @@ export function seoIndexable(v: Video): boolean {
 
 /** seoIndexable without the reach: safe to show on a page search engines read. */
 export function seoSafe(v: Video): boolean {
+  // The 18+ build lists confirmed adult videos (the feed's own rule: X-sensitive, checked adult).
+  if (ADULT_SITE) return v.sensitive && v.adult === true;
   if (v.sensitive || v.adult || v.suggestive) return false;
   return !v.tags?.some((t) => SEO_BLOCKED_TAGS.has(t));
 }
@@ -2913,7 +2923,9 @@ export const SEO_BLOCKED_TAGS: ReadonlySet<string> = new Set([
  * The part of seoIndexable a query can do (PostgREST syntax); seoIndexable then checks the rest
  * (suggestive posters, tags) on the rows that come back.
  */
-export const SEO_WHERE = `hidden=is.false&sensitive=is.false&adult=not.is.true&like_count=gte.${SEO_MIN_LIKES}`;
+export const SEO_WHERE = ADULT_SITE
+  ? `hidden=is.false&sensitive=is.true&adult=is.true&like_count=gte.${SEO_MIN_LIKES}`
+  : `hidden=is.false&sensitive=is.false&adult=not.is.true&like_count=gte.${SEO_MIN_LIKES}`;
 
 /** A creator handle as an address segment (X handles: letters, digits, underscore). */
 /**
@@ -3181,6 +3193,8 @@ export type CreatorProfile = {
   website: string | null;
   followers: number;
   verified: boolean;
+  /** When the X account was made (ISO), if X said. */
+  joined?: string | null;
 };
 
 const cleanLine = (v: unknown, max: number): string =>
@@ -3226,8 +3240,128 @@ export function parseUserInfo(body: unknown, handle: string): CreatorProfile | n
     website: outsideLink(entities?.url?.urls?.[0]?.expanded_url) ?? outsideLink(d["url"]),
     followers: Math.max(0, Math.floor(Number(d["followers"]) || 0)),
     verified: d["isBlueVerified"] === true || d["isVerified"] === true,
+    joined: parseTwitterDate(d["createdAt"]) || null,
   };
 }
+
+// ---------- creator vetting (18+ build) ----------
+
+/** Platforms that check a creator's ID and age before they can sell. Lower-case hosts. */
+export const CREATOR_PLATFORMS = [
+  "onlyfans.com",
+  "fansly.com",
+  "manyvids.com",
+  "chaturbate.com",
+  "stripchat.com",
+  "clips4sale.com",
+  "justfor.fans",
+  "loyalfans.com",
+  "fancentro.com",
+  "iwantclips.com",
+  "fanvue.com",
+  "pornhub.com",
+];
+/** Link-in-bio pages: accepted when the bio also names one of the platforms. */
+const LINK_PAGES = [
+  "linktr.ee",
+  "allmylinks.com",
+  "beacons.ai",
+  "linkin.bio",
+  "solo.to",
+  "link.me",
+  "hoo.be",
+  "bio.link",
+  "lnk.bio",
+  "campsite.bio",
+  "fans.ly",
+  "onlyfans.link",
+];
+const PLATFORM_WORDS =
+  /onlyfans|only fans|\bOF\b|fansly|manyvids|chaturbate|stripchat|clips4sale|fanvue|loyalfans|justforfans/i;
+/** Repost, leak and compilation accounts: where stolen videos come from. */
+const REPOST_WORDS =
+  /\bleak|\bfree ?(of|onlyfans)\b|compil|re-?post|re-?upload|archive|\bvault\b|\bmega\b|telegram|daily ?(nsfw|porn|clips)|best of|not (the )?(model|creator|owner)|fan ?page|credit to|all credits|dm for (removal|credit)|no copyright/i;
+/** Anything suggesting minors or non-consent. Accounts that use these words never get in. */
+const DANGER_WORDS =
+  /\bteen|\b1[0-7] ?(yo|y\/o|years?)\b|\byoung\b|barely|schoolgirl|school ?girl|high ?school|jailbait|under ?age|\bminor|\bloli|shota|preteen|\bchild|\bkid\b|\brape|forced|non-?con|hidden ?cam|spy ?cam|upskirt|creep ?shot|voyeur|drunk|asleep|sleeping|incest|revenge/i;
+
+/** Creators need this many followers and an account this old to be approved automatically. */
+export const VET_MIN_FOLLOWERS = 2000;
+export const VET_MIN_AGE_DAYS = 90;
+
+const hostOf = (url: string | null | undefined): string | null => {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+};
+const onHost = (host: string | null, hosts: string[]) =>
+  !!host && hosts.some((h) => host === h || host.endsWith("." + h));
+
+/**
+ * Whether an account looks like a real adult creator posting their own videos, from its X profile:
+ * it links to a platform that ID-checks creators (directly, in the bio, or through a link-in-bio page
+ * the bio says leads to one), it is old enough and followed enough, and nothing in its name or bio
+ * suggests a repost or leak account, minors or non-consent. Returns why, either way.
+ */
+export function vetCreator(p: CreatorProfile, nowMs = Date.now()): { ok: boolean; note: string } {
+  const words = `${p.handle} ${p.name} ${p.bio}`;
+  if (DANGER_WORDS.test(words)) return { ok: false, note: "unsafe words in profile" };
+  if (REPOST_WORDS.test(words)) return { ok: false, note: "repost or leak account" };
+  if (p.followers < VET_MIN_FOLLOWERS)
+    return { ok: false, note: `under ${VET_MIN_FOLLOWERS} followers` };
+  const joined = p.joined ? Date.parse(p.joined) : NaN;
+  if (Number.isFinite(joined) && nowMs - joined < VET_MIN_AGE_DAYS * 86_400_000) {
+    return { ok: false, note: "account too new" };
+  }
+  const host = hostOf(p.website);
+  if (onHost(host, CREATOR_PLATFORMS)) return { ok: true, note: `links ${host}` };
+  const named = CREATOR_PLATFORMS.find((h) => p.bio.toLowerCase().includes(h));
+  if (named) return { ok: true, note: `bio names ${named}` };
+  if (onHost(host, LINK_PAGES) && PLATFORM_WORDS.test(p.bio)) {
+    return { ok: true, note: `link page ${host}, bio names a platform` };
+  }
+  return { ok: false, note: "no creator platform link" };
+}
+
+/**
+ * The 18+ build's daily discovery searches: popular adult videos on X by category. They find new
+ * accounts to vet; only approved creators' videos are ever stored or shown.
+ */
+export const ADULT_HARVEST_TERMS = [
+  "onlyfans",
+  "fansly",
+  "nsfw",
+  "porn",
+  "amateur",
+  "milf",
+  "cosplay",
+  "asian",
+  "latina",
+  "ebony",
+  "blonde",
+  "redhead",
+  "petite",
+  "curvy",
+  "thick",
+  "busty",
+  "booty",
+  "lingerie",
+  "shower",
+  "solo",
+  "couple",
+  "lesbian",
+  "gay",
+  "trans",
+  "femboy",
+  "bdsm",
+  "fitness",
+  "tattoo",
+  "goth",
+  "outdoor",
+];
 
 /** The topic tags a creator posts most, most used first (for related creators and topic links). */
 export function creatorTopics(videos: { tags?: string[] }[], max = 3): string[] {
