@@ -7,7 +7,14 @@ import { AppShell } from "@/components/twitpic/AppShell";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage } from "@/components/twitpic/StatusMessage";
 import { TileSkeleton, VideoTile } from "@/components/twitpic/VideoTile";
-import { fetchTopics, searchVideos } from "@/lib/twitpic/api";
+import {
+  fetchFull,
+  fetchTopics,
+  searchVideos,
+  type FullOrder,
+  type FullVideo,
+} from "@/lib/twitpic/api";
+import { FullTile } from "@/components/twitpic/SeoPage";
 import { SuggestionList, useSuggestions } from "@/components/twitpic/Suggestions";
 import { contentKey, readSettings, useSettings } from "@/lib/twitpic/settings";
 import { SEARCH_SORTS, sortSearchResults, type SearchSort, type Video } from "@/lib/twitpic/types";
@@ -53,6 +60,32 @@ export const Route = createFileRoute("/search")({
   component: SearchPage,
 });
 
+/** The full videos' order for each way of sorting the results. */
+const FULL_ORDER: Record<SearchSort, FullOrder> = {
+  relevant: "most-popular",
+  likes: "top-rated",
+  views: "most-popular",
+  newest: "latest",
+};
+
+/** One full-length video after every this many search results from X. */
+const SEARCH_FULL_EVERY = 3;
+
+type Result = { kind: "own"; video: Video; index: number } | { kind: "full"; video: FullVideo };
+
+/** The results from X with a full video after every SEARCH_FULL_EVERY; the rest come last. */
+function mixResults(own: Video[], full: FullVideo[]): Result[] {
+  const out: Result[] = [];
+  let f = 0;
+  own.forEach((video, index) => {
+    out.push({ kind: "own", video, index });
+    if ((index + 1) % SEARCH_FULL_EVERY === 0 && f < full.length)
+      out.push({ kind: "full", video: full[f++]! });
+  });
+  for (; f < full.length; f++) out.push({ kind: "full", video: full[f]! });
+  return out;
+}
+
 function SearchPage() {
   const { q = "", go: typedNow } = Route.useSearch();
   const navigate = useNavigate({ from: "/search" });
@@ -61,7 +94,8 @@ function SearchPage() {
   const [focused, setFocused] = useState(false);
   const [sort, setSort] = useState<SearchSort>("relevant");
   const suggestions = useSuggestions(text, focused);
-  const { sensitive, adult } = useSettings();
+  const settings = useSettings();
+  const { sensitive, adult } = settings;
   const content = { sensitive, adult };
   // What's trending on X right now; the server pulls it hourly, so this costs no search.
   const trends = useQuery({
@@ -83,6 +117,16 @@ function SearchPage() {
     refetchOnWindowFocus: false,
     retry: false,
   });
+  // Full-length videos (Eporner, Pornhub) for the same words, by the viewer's 18+ and pairing.
+  const fullRes = useQuery({
+    queryKey: ["search-full", q.toLowerCase(), FULL_ORDER[sort], contentKey(settings)],
+    queryFn: ({ signal }) => fetchFull({ q, order: FULL_ORDER[sort], page: 1 }, signal),
+    enabled: q.trim().length > 0,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+  const fullVideos = fullRes.data?.videos ?? [];
   const go = (value: string) => {
     const v = value.trim();
     if (!v) {
@@ -101,6 +145,7 @@ function SearchPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typedNow, q]);
   const videos = sortSearchResults(res.data ?? [], sort);
+  const results = mixResults(videos, fullVideos);
   // A new search starts over in relevance order.
   useEffect(() => setSort("relevant"), [q]);
 
@@ -186,15 +231,15 @@ function SearchPage() {
               ))}
             </div>
           </div>
-        ) : res.isPending ? (
+        ) : res.isPending && !fullVideos.length ? (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {Array.from({ length: 10 }, (_, i) => (
               <TileSkeleton key={i} />
             ))}
           </div>
-        ) : res.isError ? (
+        ) : res.isError && !fullVideos.length ? (
           <StatusMessage title="Search didn't work">{res.error.message}</StatusMessage>
-        ) : videos.length === 0 ? (
+        ) : results.length === 0 ? (
           <StatusMessage title={`No videos for “${q}”`}>
             Try a different word or a broader topic.
           </StatusMessage>
@@ -204,7 +249,7 @@ function SearchPage() {
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-[24px] font-extrabold leading-tight">{q}</h1>
                 <p className="text-[14px] text-muted-foreground">
-                  {videos.length} video{videos.length === 1 ? "" : "s"} ·{" "}
+                  {results.length} video{results.length === 1 ? "" : "s"} ·{" "}
                   {SEARCH_SORTS.find((x) => x.id === sort)?.heading}
                 </p>
               </div>
@@ -231,9 +276,13 @@ function SearchPage() {
               ))}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-              {videos.map((v, i) => (
-                <VideoTile key={v.id} video={v} onOpen={() => setOpen(i)} />
-              ))}
+              {results.map((r) =>
+                r.kind === "own" ? (
+                  <VideoTile key={r.video.id} video={r.video} onOpen={() => setOpen(r.index)} />
+                ) : (
+                  <FullTile key={`e:${r.video.id}`} video={r.video} tall />
+                ),
+              )}
             </div>
           </>
         )}
