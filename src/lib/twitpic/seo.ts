@@ -23,7 +23,7 @@ import type { Star } from "../../../backend/twitpic-api/parse.ts";
 
 /** The one address search engines should list; every other host points (or redirects) here. */
 /** The site's address. A placeholder until the domain is chosen. */
-export const SITE = "https://cornhub.lovable.app";
+export const SITE = "https://cornhub-videos.lovable.app";
 
 /** The name search engines should show for the site (instead of the domain's registrar). */
 export const SITE_NAME = BRAND;
@@ -37,7 +37,7 @@ export function webSite() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_NAME,
-    alternateName: ["Cornhub", "cornhub.lovable.app"],
+    alternateName: ["Cornhub", "cornhub-videos.lovable.app"],
     url: `${SITE}/`,
   };
 }

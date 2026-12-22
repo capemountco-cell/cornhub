@@ -768,7 +768,7 @@ export function getxRequest(
 
 /** Web origins Stripe may send buyers back to: Lovable hosting, local dev, or ones listed in `extra`. */
 /** The site's own domains, allowed as checkout return addresses. */
-const SITE_HOSTS: ReadonlySet<string> = new Set(["cornhub.lovable.app"]);
+const SITE_HOSTS: ReadonlySet<string> = new Set(["cornhub-videos.lovable.app"]);
 
 export function isAllowedOrigin(origin: string | null | undefined, extra: string[] = []): boolean {
   if (!origin) return false;

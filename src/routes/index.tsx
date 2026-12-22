@@ -34,16 +34,16 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "Cornhub — trending videos on X, ranked live" },
+      { title: "Cornhub — explicit videos from adult creators, ranked live" },
       {
         name: "description",
         content:
-          "The most-liked videos on X right now, ranked and refreshed live. Watch them in one feed.",
+          "The hottest explicit videos from adult creators on X, ranked and refreshed live. 18+ only.",
       },
-      { property: "og:title", content: "Cornhub — trending videos on X" },
+      { property: "og:title", content: "Cornhub — explicit videos from adult creators" },
       {
         property: "og:description",
-        content: "The most-liked videos on X right now, ranked and refreshed live.",
+        content: "The hottest explicit videos from adult creators on X, ranked live. 18+ only.",
       },
     ],
     // ?range= and ?sort= views are the same page to search engines.

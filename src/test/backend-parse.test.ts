@@ -335,8 +335,8 @@ describe("coins and credit guard", () => {
   });
   it("only sends buyers back to known sites", () => {
     expect(isAllowedOrigin("https://twitpic.lovable.app")).toBe(true);
-    expect(isAllowedOrigin("https://cornhub.lovable.app")).toBe(true);
-    expect(isAllowedOrigin("https://cornhub.lovable.app.evil.com")).toBe(false);
+    expect(isAllowedOrigin("https://cornhub-videos.lovable.app")).toBe(true);
+    expect(isAllowedOrigin("https://cornhub-videos.lovable.app.evil.com")).toBe(false);
     expect(isAllowedOrigin("http://localhost:5173")).toBe(true);
     expect(isAllowedOrigin("https://evil.com")).toBe(false);
     expect(isAllowedOrigin("https://lovable.app.evil.com")).toBe(false);
