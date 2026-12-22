@@ -350,7 +350,7 @@ export function topicHeading(t: SeoTopic): string {
   return `Viral ${t.name} videos on X`;
 }
 
-// ---- full videos (Eporner) ----
+// ---- full videos (Eporner, Pornhub) ----
 
 export type { FullVideo } from "./api";
 import type { FullVideo } from "./api";
@@ -374,7 +374,7 @@ export async function fetchFullVideos(
   return (await getJSON<{ videos: FullVideo[] }>(u.toString())).videos ?? [];
 }
 
-/** One full video for its watch page; null once Eporner removed it (or it isn't safe to show). */
+/** One full video for its watch page; null once its source removed it (or it isn't safe to show). */
 export async function fetchFullVideo(id: string): Promise<FullVideo | null> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "full_one");
@@ -391,7 +391,7 @@ function addedIso(added: string): string | undefined {
   return m ? `${m[1]}T${m[2]}+01:00` : undefined;
 }
 
-/** schema.org VideoObject for a full video's watch page: it plays from Eporner's embed. */
+/** schema.org VideoObject for a full video's watch page: it plays from its source's embed. */
 export function fullVideoObject(v: FullVideo) {
   const upload = addedIso(v.added);
   return {

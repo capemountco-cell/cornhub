@@ -17,7 +17,7 @@ import { Explore, FullTile } from "@/components/twitpic/SeoPage";
 import { canonical, jsonLd, webSite } from "@/lib/twitpic/seo";
 import { parseRange, parseSort } from "../../backend/twitpic-api/parse.ts";
 
-/** One full-length video (from Eporner) is placed after every this many of the ranking's. */
+/** One full-length video (from Eporner or Pornhub) is placed after every this many of the ranking's. */
 const FULL_EVERY = 6;
 
 /** A saved ranking older than this is not shown while the live one loads. */
@@ -101,7 +101,7 @@ function Ranking() {
   // "Portrait Only": just the vertical ones.
   const videos = useMemo(() => (tallOnly ? all.filter((v) => isTall(v)) : all), [all, tallOnly]);
   const first = q.data?.pages[0];
-  // Full-length videos from Eporner, one after every FULL_EVERY of the ranking's (newest for New).
+  // Full-length videos (Eporner, Pornhub), one after every FULL_EVERY of the ranking's (newest for New).
   const full = useQuery({
     queryKey: ["full-home", sort, contentKey(content)],
     queryFn: ({ signal }) =>

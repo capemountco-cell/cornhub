@@ -46,11 +46,19 @@ import {
   vetCreator,
   captionTags,
   epornerSearchUrl,
+  fullIdParts,
+  interleaveFull,
+  pornhubSearchUrl,
+  toPornhubVideo,
+  PORNHUB_API,
   fullQueryFor,
   toFullVideo,
   fullFitsPairing,
   parseEpornerOrder,
   type FullVideo,
+  type Pairing,
+  type FullSource,
+  type EpornerOrder,
   needsPairCheck,
   parsePairAnswer,
   applyPair,
@@ -1666,10 +1674,13 @@ async function pairOf(img: string): Promise<PairAnswer | null> {
   }
 }
 
-// ---------- full videos (Eporner) ----------
+// ---------- full videos (Eporner, Pornhub) ----------
 
-/** Eporner asks for one request at a time: each search waits for the one before it. */
-let epornerQueue: Promise<unknown> = Promise.resolve();
+/** One request at a time to each source (Eporner asks for it): each waits for the one before. */
+const fullQueues: Record<FullSource, Promise<unknown>> = {
+  eporner: Promise.resolve(),
+  pornhub: Promise.resolve(),
+};
 /** A thumbnail's verdict, kept for the life of the instance: true = safe to show. */
 const fullThumbOk = new Map<string, boolean>();
 
@@ -1695,28 +1706,42 @@ async function fullThumbSafe(v: FullVideo): Promise<boolean> {
   }
 }
 
-/** One GET to Eporner's API, after the request before it has finished. */
-async function epornerGet(url: string): Promise<unknown> {
-  const turn = epornerQueue.then(async () => {
+/** Which source an API address belongs to. */
+const sourceOf = (url: string): FullSource => (url.startsWith(PORNHUB_API) ? "pornhub" : "eporner");
+
+/** One GET to a source's API, after that source's request before it has finished. */
+async function fullGet(url: string): Promise<unknown> {
+  const source = sourceOf(url);
+  const turn = fullQueues[source].then(async () => {
     const res = await fetch(url, {
       headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "application/json" },
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) throw new Error(`eporner ${res.status}`);
+    if (!res.ok) throw new Error(`${source} ${res.status}`);
     return (await res.json()) as unknown;
   });
-  epornerQueue = turn.catch(() => null);
+  fullQueues[source] = turn.catch(() => null);
   return await turn;
 }
 
-/** One full video by its Eporner id, checked; null if it was removed or isn't safe to show. */
+/** One full video by our id (either source), checked; null if removed or not safe to show. */
 async function fullOne(id: string): Promise<FullVideo | null> {
-  if (!/^[A-Za-z0-9]{6,20}$/.test(id)) return null;
+  const parts = fullIdParts(id);
+  if (!parts) return null;
+  const [source, key] = parts;
   return await cached(`full1|${id}`, 60_000, 60_000, async () => {
-    const body = await epornerGet(
-      `https://www.eporner.com/api/v2/video/id/?id=${id}&thumbsize=big&format=json`,
-    );
-    const v = Array.isArray(body) ? null : toFullVideo(body);
+    let v: FullVideo | null;
+    if (source === "pornhub") {
+      const body = (await fullGet(`${PORNHUB_API}video_by_id?id=${key}&thumbsize=large_hd`)) as {
+        video?: unknown;
+      };
+      v = toPornhubVideo(body?.video);
+    } else {
+      const body = await fullGet(
+        `https://www.eporner.com/api/v2/video/id/?id=${key}&thumbsize=big&format=json`,
+      );
+      v = Array.isArray(body) ? null : toFullVideo(body);
+    }
     return v && (await fullThumbSafe(v)) ? v : null;
   });
 }
@@ -1732,17 +1757,41 @@ async function fullVideo(p: URLSearchParams): Promise<Response> {
   }
 }
 
-/** One page of Eporner's search, checked, for 5 minutes (as Eporner asks results to be kept). */
+/** One page of a source's search, checked, for 5 minutes (as Eporner asks results to be kept). */
 async function fullPage(url: string): Promise<FullVideo[]> {
   return await cached(`full|${url}`, 5 * 60_000, 5 * 60_000, async () => {
-    const body = (await epornerGet(url)) as { videos?: unknown[] };
-    const videos = (body.videos ?? []).map(toFullVideo).filter((v): v is FullVideo => !!v);
+    const body = (await fullGet(url)) as { videos?: unknown[] };
+    const parse = sourceOf(url) === "pornhub" ? toPornhubVideo : toFullVideo;
+    const videos = (Array.isArray(body?.videos) ? body.videos : [])
+      .map(parse)
+      .filter((v): v is FullVideo => !!v);
     const safe = await Promise.all(videos.map(fullThumbSafe));
     return videos.filter((_, i) => safe[i]);
   });
 }
 
-/** Pages of Eporner's most popular videos (every topic aside) listed in the sitemap. */
+/**
+ * A page of full videos from both sources, one from each in turn, fitting the pairing. Fails only
+ * if both sources do.
+ */
+async function fullBoth(
+  q: string,
+  pair: Pairing,
+  order: EpornerOrder,
+  page: number,
+): Promise<FullVideo[]> {
+  const [ep, ph] = await Promise.allSettled([
+    fullPage(epornerSearchUrl(q, pair, order, page)),
+    fullPage(pornhubSearchUrl(q, pair, order, page)),
+  ]);
+  if (ep.status === "rejected" && ph.status === "rejected") throw ep.reason;
+  if (ph.status === "rejected") console.error("full pornhub", String(ph.reason));
+  const fits = (r: PromiseSettledResult<FullVideo[]>) =>
+    r.status === "fulfilled" ? r.value.filter((v) => fullFitsPairing(v, pair)) : [];
+  return interleaveFull(fits(ep), fits(ph));
+}
+
+/** Pages of the most popular full videos (every topic aside) listed in the sitemap. */
 const FULL_SITEMAP_PAGES = 5;
 
 /**
@@ -1755,16 +1804,12 @@ async function fullSitemap(): Promise<{ ids: string[]; topics: string[] }> {
   const topics: string[] = [];
   for (const t of SEO_TOPICS) {
     const { q, pair } = fullQueryFor(t);
-    const vs = await fullPage(epornerSearchUrl(q, pair, "most-popular", 1))
-      .then((list) => list.filter((v) => fullFitsPairing(v, pair)))
-      .catch(() => [] as FullVideo[]);
+    const vs = await fullBoth(q, pair, "most-popular", 1).catch(() => [] as FullVideo[]);
     for (const v of vs) ids.add(v.id);
     if (vs.length >= 4) topics.push(t.slug);
   }
   for (let page = 1; page <= FULL_SITEMAP_PAGES; page++) {
-    const vs = await fullPage(epornerSearchUrl("", "straight", "most-popular", page)).catch(
-      () => [] as FullVideo[],
-    );
+    const vs = await fullBoth("", "straight", "most-popular", page).catch(() => [] as FullVideo[]);
     for (const v of vs) ids.add(v.id);
   }
   return { ids: [...ids], topics };
@@ -1787,9 +1832,8 @@ async function fullVideos(p: URLSearchParams): Promise<Response> {
   if (p.get("adult") === "hide") return json({ videos: [], page: 1, more: false });
   const pair = parsePairing(p.get("pair"));
   const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 100));
-  const url = epornerSearchUrl(p.get("q") ?? "", pair, parseEpornerOrder(p.get("order")), page);
   try {
-    const videos = (await fullPage(url)).filter((v) => fullFitsPairing(v, pair));
+    const videos = await fullBoth(p.get("q") ?? "", pair, parseEpornerOrder(p.get("order")), page);
     return json({ videos, page, more: page < 100 }, 200, 60);
   } catch (e) {
     console.error("full", String(e));
@@ -4047,8 +4091,10 @@ async function seoSitemap() {
   const ok = rows.filter(
     (r) =>
       !isRemoved(r.author_handle) &&
-      (r.adult_score ?? 0) < SUGGESTIVE_SCORE &&
-      !(r.visual_tags ?? []).some((t) => SEO_BLOCKED_TAGS.has(t)),
+      // The 18+ build's pages are its explicit videos (SEO_WHERE already asks for them).
+      (ADULT_SITE ||
+        ((r.adult_score ?? 0) < SUGGESTIVE_SCORE &&
+          !(r.visual_tags ?? []).some((t) => SEO_BLOCKED_TAGS.has(t)))),
   );
   // A clip re-uploaded by other accounts is listed once, as its most liked copy (rows are most
   // liked first): near-identical pages are what Google leaves out, and they cost crawl time.

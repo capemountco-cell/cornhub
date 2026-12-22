@@ -10,7 +10,7 @@ import {
   type TrendingPeriod,
 } from "@/lib/twitpic/seo";
 import type { Video } from "@/lib/twitpic/types";
-import type { FullVideo } from "@/lib/twitpic/api";
+import { FULL_SOURCES, type FullVideo } from "@/lib/twitpic/api";
 
 /**
  * A page written for search engines as much as for people: a heading, a line on what it is, and
@@ -106,7 +106,7 @@ export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
 }
 
 /**
- * A full-length video (from Eporner) as a link to its watch page: a widescreen thumbnail with its
+ * A full-length video (from Eporner or Pornhub) as a link to its watch page: a widescreen thumbnail with its
  * length, or a tall crop of it (`tall`) to sit in the home grid.
  */
 export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: boolean }) {
@@ -145,9 +145,10 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
   );
 }
 
-/** A section of full videos (from Eporner) on an SEO page, with the credit their terms ask for. */
+/** A section of full videos on an SEO page, with the credit their sources' terms ask for. */
 export function FullSection({ heading, videos }: { heading: string; videos: FullVideo[] }) {
   if (!videos.length) return null;
+  const sources = [...new Set(videos.map((v) => v.source ?? "eporner"))];
   return (
     <section className="mt-10">
       <h2 className="text-[20px] font-bold">{heading}</h2>
@@ -160,14 +161,19 @@ export function FullSection({ heading, videos }: { heading: string; videos: Full
       </ol>
       <p className="mt-3 text-[13px] text-muted-foreground">
         Full videos from{" "}
-        <a
-          href="https://www.eporner.com/"
-          target="_blank"
-          rel="noopener"
-          className="font-semibold underline"
-        >
-          eporner.com
-        </a>
+        {sources.map((src, i) => (
+          <span key={src}>
+            {i > 0 && " and "}
+            <a
+              href={FULL_SOURCES[src].home}
+              target="_blank"
+              rel="noopener"
+              className="font-semibold underline"
+            >
+              {FULL_SOURCES[src].name}
+            </a>
+          </span>
+        ))}
       </p>
     </section>
   );
