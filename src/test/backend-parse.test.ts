@@ -36,6 +36,10 @@ import {
   parseUserInfo,
   vetCreator,
   captionTags,
+  epornerSearchUrl,
+  toFullVideo,
+  fullFitsPairing,
+  parseEpornerOrder,
   pairingHides,
   applyPair,
   needsPairCheck,
@@ -1299,5 +1303,42 @@ describe("gay scenes under Straight", () => {
     expect(parsePairAnswer('{"pair":"mm"}')).toBe("mm");
     expect(parsePairAnswer('{"pair":"x"}')).toBeNull();
     expect(parsePairAnswer("nope")).toBeNull();
+  });
+});
+
+describe("full videos (Eporner)", () => {
+  const raw = (over: Record<string, unknown> = {}) => ({
+    id: "LVCZU3IqAOV",
+    title: "Hot couple",
+    keywords: "blowjob, brunette, pov",
+    views: 10,
+    length_sec: 600,
+    length_min: "10:00",
+    url: "https://www.eporner.com/video-LVCZU3IqAOV/hot-couple/",
+    embed: "https://www.eporner.com/embed/LVCZU3IqAOV/",
+    default_thumb: { src: "https://static-ca-cdn.eporner.com/thumbs/1_240.jpg" },
+    added: "2026-11-17 21:41:44",
+    ...over,
+  });
+  it("follows the pairing in the search", () => {
+    expect(epornerSearchUrl("", "straight", "latest", 2)).toContain("gay=0");
+    expect(epornerSearchUrl("", "straight", "latest", 2)).toContain("query=all");
+    expect(epornerSearchUrl("bj", "gay", "latest", 1)).toContain("gay=2");
+    expect(epornerSearchUrl("bj", "all", "latest", 1)).toContain("gay=1");
+    expect(epornerSearchUrl("", "lesbian", "latest", 1)).toContain("query=lesbian");
+    expect(parseEpornerOrder("nope")).toBe("most-popular");
+  });
+  it("keeps complete videos and drops any whose words may point to minors", () => {
+    expect(toFullVideo(raw())).toMatchObject({ id: "LVCZU3IqAOV", length: "10:00" });
+    expect(toFullVideo(raw({ keywords: "teen, blowjob" }))).toBeNull();
+    expect(toFullVideo(raw({ keywords: "students, asian" }))).toBeNull();
+    expect(toFullVideo(raw({ embed: "https://evil.example/embed/x" }))).toBeNull();
+    expect(toFullVideo(null)).toBeNull();
+  });
+  it("keeps trans and gay videos off Straight", () => {
+    const v = toFullVideo(raw({ keywords: "shemale, anal" }))!;
+    expect(fullFitsPairing(v, "straight")).toBe(false);
+    expect(fullFitsPairing(v, "all")).toBe(true);
+    expect(fullFitsPairing(toFullVideo(raw())!, "straight")).toBe(true);
   });
 });

@@ -283,3 +283,33 @@ export function reportStart(video: Video, seconds: number, left = false): void {
     // Reporting is best effort.
   }
 }
+
+/** One full-length video from Eporner; it plays only in Eporner's own player (its embed URL). */
+export type FullVideo = {
+  id: string;
+  title: string;
+  keywords: string[];
+  views: number;
+  lengthSec: number;
+  length: string;
+  thumb: string;
+  embed: string;
+  url: string;
+  added: string;
+};
+
+export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly";
+
+/** A page of full videos from Eporner, following the viewer's 18+ and pairing settings. */
+export async function fetchFull(
+  p: { q: string; order: FullOrder; page: number },
+  signal?: AbortSignal,
+): Promise<{ videos: FullVideo[]; page: number; more: boolean }> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "full");
+  if (p.q) u.searchParams.set("q", p.q);
+  u.searchParams.set("order", p.order);
+  u.searchParams.set("page", String(p.page));
+  withContent(u);
+  return await get(u.toString(), signal);
+}
