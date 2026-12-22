@@ -104,6 +104,12 @@ describe("feed", () => {
     expect(list[1]!.stats.likes).toBe(99);
     expect(added).toBe(1);
   });
+  it("lets a video seen long ago come back rather than stop the feed", () => {
+    const long = Array.from({ length: 301 }, (_, k) => v(String(k)));
+    expect(mergeFeed(long, [v("0")]).added).toBe(1);
+    expect(mergeFeed(long, [v("300")]).added).toBe(0);
+  });
+
   it("builds feed URLs", () => {
     const safe = { sensitive: "hide", adult: "hide" } as const;
     const u = new URL(feedURL({ range: "3d", sort: "views", offset: 30, content: safe }));

@@ -95,7 +95,11 @@ function Feed() {
       });
       if (mine !== gen.current) return;
       const fresh = page.videos.filter((v) => !broken.current.has(v.id));
-      setList((cur) => (reset ? fresh : mergeFeed(cur, fresh).list));
+      const merged = reset
+        ? { list: fresh, added: fresh.length }
+        : mergeFeed(listRef.current, fresh);
+      listRef.current = merged.list;
+      setList(merged.list);
       if (reset) {
         scroller.current?.scrollTo({ top: 0 });
         setActive(0);
@@ -105,11 +109,19 @@ function Feed() {
         error: null,
         sourceError: page.error,
         refreshedAt: page.refreshedAt,
-        done: page.videos.length === 0,
+        // Nothing new reached the list (an empty page, or only videos it already holds): wait and ask
+        // again, or the viewer would be stuck on the last video.
+        done: merged.added === 0,
       });
     } catch (e) {
       if (mine !== gen.current) return;
-      setMeta((m) => ({ ...m, loading: false, error: e instanceof Error ? e.message : "Error" }));
+      setMeta((m) => ({
+        ...m,
+        loading: false,
+        error: e instanceof Error ? e.message : "Error",
+        // Try again shortly rather than leave the viewer at the end of the list.
+        done: true,
+      }));
     } finally {
       if (mine === gen.current) busy.current = false;
     }
@@ -143,7 +155,7 @@ function Feed() {
   // An empty page means the server is fetching more: ask again a little later.
   useEffect(() => {
     if (!meta.done) return;
-    const t = setTimeout(() => setMeta((m) => ({ ...m, done: false })), 20_000);
+    const t = setTimeout(() => setMeta((m) => ({ ...m, done: false })), 4_000);
     return () => clearTimeout(t);
   }, [meta.done]);
 
@@ -266,7 +278,7 @@ function Feed() {
           >
             {list.map((v, i) => (
               <FeedItem
-                key={v.id}
+                key={`${i}:${v.id}`}
                 video={v}
                 index={i}
                 active={i === active}
