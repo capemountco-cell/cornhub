@@ -1342,3 +1342,17 @@ describe("full videos (Eporner)", () => {
     expect(fullFitsPairing(toFullVideo(raw())!, "straight")).toBe(true);
   });
 });
+
+describe("full videos: minor-themed titles", () => {
+  it("drops daughter, step-sibling and babysitter themes", () => {
+    const base = {
+      id: "LVCZU3IqAOV",
+      embed: "https://www.eporner.com/embed/LVCZU3IqAOV/",
+      default_thumb: { src: "https://x.example/1.jpg" },
+    };
+    expect(toFullVideo({ ...base, title: "Knocked Up By My Daughters Friend" })).toBeNull();
+    expect(toFullVideo({ ...base, title: "Stepsister caught" })).toBeNull();
+    expect(toFullVideo({ ...base, title: "The babysitter" })).toBeNull();
+    expect(toFullVideo({ ...base, title: "Deep throat compilation" })).not.toBeNull();
+  });
+});

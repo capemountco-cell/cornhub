@@ -1,4 +1,4 @@
-import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -8,14 +8,17 @@ import { Segmented } from "@/components/twitpic/Segmented";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, pillButton } from "@/components/twitpic/StatusMessage";
 import { TileSkeleton, VideoTile } from "@/components/twitpic/VideoTile";
-import { fetchFeed } from "@/lib/twitpic/api";
+import { fetchFeed, fetchFull } from "@/lib/twitpic/api";
 import { readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 import { SortMenu } from "@/components/twitpic/SortMenu";
 import { contentKey, updateSettings, useSettings } from "@/lib/twitpic/settings";
 import { RANGE_OPTIONS, isTall, type FeedPage, type Range, type Sort } from "@/lib/twitpic/types";
-import { Explore } from "@/components/twitpic/SeoPage";
+import { Explore, FullTile } from "@/components/twitpic/SeoPage";
 import { canonical, jsonLd, webSite } from "@/lib/twitpic/seo";
 import { parseRange, parseSort } from "../../backend/twitpic-api/parse.ts";
+
+/** One full-length video (from Eporner) is placed after every this many of the ranking's. */
+const FULL_EVERY = 6;
 
 /** A saved ranking older than this is not shown while the live one loads. */
 const SNAPSHOT_MAX_AGE = 3 * 86_400_000;
@@ -98,6 +101,14 @@ function Ranking() {
   // "Portrait Only": just the vertical ones.
   const videos = useMemo(() => (tallOnly ? all.filter((v) => isTall(v)) : all), [all, tallOnly]);
   const first = q.data?.pages[0];
+  // Full-length videos from Eporner, one after every FULL_EVERY of the ranking's (newest for New).
+  const full = useQuery({
+    queryKey: ["full-home", sort, contentKey(content)],
+    queryFn: ({ signal }) =>
+      fetchFull({ q: "", order: sort === "latest" ? "latest" : "most-popular", page: 1 }, signal),
+    staleTime: 5 * 60_000,
+  });
+  const fullVideos = full.data?.videos ?? [];
 
   return (
     <AppShell
@@ -185,15 +196,24 @@ function Ranking() {
         ) : (
           <>
             <ol className="max-md:[&>li:nth-child(-n+2)_.top-2]:top-[calc(env(safe-area-inset-top)+7.25rem)] grid grid-cols-2 gap-0.5 sm:gap-4 md:mt-4 md:grid-cols-3 lg:grid-cols-4 max-md:[&_.rounded-2xl]:rounded-none">
-              {videos.map((v, i) => (
-                <li key={v.id}>
-                  <VideoTile
-                    video={v}
-                    rank={sort === "latest" ? undefined : i + 1}
-                    onOpen={() => setOpen(i)}
-                  />
-                </li>
-              ))}
+              {videos.map((v, i) => {
+                const extra =
+                  (i + 1) % FULL_EVERY === 0 ? fullVideos[(i + 1) / FULL_EVERY - 1] : null;
+                return [
+                  <li key={v.id}>
+                    <VideoTile
+                      video={v}
+                      rank={sort === "latest" ? undefined : i + 1}
+                      onOpen={() => setOpen(i)}
+                    />
+                  </li>,
+                  extra && (
+                    <li key={`e:${extra.id}`}>
+                      <FullTile video={extra} tall />
+                    </li>
+                  ),
+                ];
+              })}
             </ol>
             {q.hasNextPage && !q.isPlaceholderData && (
               <LoadMore

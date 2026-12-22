@@ -1694,19 +1694,47 @@ async function fullThumbSafe(v: FullVideo): Promise<boolean> {
   }
 }
 
+/** One GET to Eporner's API, after the request before it has finished. */
+async function epornerGet(url: string): Promise<unknown> {
+  const turn = epornerQueue.then(async () => {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new Error(`eporner ${res.status}`);
+    return (await res.json()) as unknown;
+  });
+  epornerQueue = turn.catch(() => null);
+  return await turn;
+}
+
+/** One full video by its Eporner id, checked; null if it was removed or isn't safe to show. */
+async function fullOne(id: string): Promise<FullVideo | null> {
+  if (!/^[A-Za-z0-9]{6,20}$/.test(id)) return null;
+  return await cached(`full1|${id}`, 60_000, 60_000, async () => {
+    const body = await epornerGet(
+      `https://www.eporner.com/api/v2/video/id/?id=${id}&thumbsize=big&format=json`,
+    );
+    const v = Array.isArray(body) ? null : toFullVideo(body);
+    return v && (await fullThumbSafe(v)) ? v : null;
+  });
+}
+
+/** GET ?action=full_one&id=: one full video for its watch page (404 once Eporner removes it). */
+async function fullVideo(p: URLSearchParams): Promise<Response> {
+  try {
+    const v = await fullOne(p.get("id") ?? "");
+    return v ? json({ video: v }, 200, 60) : json({ error: "Video not found" }, 404);
+  } catch (e) {
+    console.error("full_one", String(e));
+    return json({ error: "Unavailable right now" }, 502);
+  }
+}
+
 /** One page of Eporner's search, checked, for 5 minutes (as Eporner asks results to be kept). */
 async function fullPage(url: string): Promise<FullVideo[]> {
   return await cached(`full|${url}`, 5 * 60_000, 5 * 60_000, async () => {
-    const turn = epornerQueue.then(async () => {
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "application/json" },
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!res.ok) throw new Error(`eporner ${res.status}`);
-      return (await res.json()) as { videos?: unknown[] };
-    });
-    epornerQueue = turn.catch(() => null);
-    const body = await turn;
+    const body = (await epornerGet(url)) as { videos?: unknown[] };
     const videos = (body.videos ?? []).map(toFullVideo).filter((v): v is FullVideo => !!v);
     const safe = await Promise.all(videos.map(fullThumbSafe));
     return videos.filter((_, i) => safe[i]);
@@ -5137,6 +5165,8 @@ Deno.serve(async (req) => {
         return await wallet(req);
       case "full":
         return await fullVideos(p);
+      case "full_one":
+        return await fullVideo(p);
       case "foryou":
         // Any visit can start the daily warm-up; it runs after the answer is sent.
         {

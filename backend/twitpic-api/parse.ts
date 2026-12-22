@@ -3736,8 +3736,9 @@ export function epornerSearchUrl(
   return u.toString();
 }
 
-/** Words that may point to minors, beyond DANGER_WORDS: Eporner tags "students" and "school". */
-const FULL_DANGER = /\bstudents?\b|\bschool|\bcollege girl|\bstep ?(sis|daughter)/i;
+/** Words that may point to minors or family role-play, beyond DANGER_WORDS (Eporner tags "students"). */
+const FULL_DANGER =
+  /\bstudents?\b|\bschool|\bcollege girl|daughter|\bstep ?(sis|sister|bro|brother)|\blil ?sis|little (sis|sister)|babysit|\bpetite teen|\bfamily|\bdad\b|\bmom\b|\bvirgin/i;
 
 /** A video from Eporner's reply, or null if it is incomplete or its words may point to minors. */
 export function toFullVideo(raw: unknown): FullVideo | null {

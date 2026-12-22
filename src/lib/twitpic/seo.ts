@@ -347,3 +347,101 @@ export function topicsOf(v: Video): SeoTopic[] {
 export function topicHeading(t: SeoTopic): string {
   return `Viral ${t.name} videos on X`;
 }
+
+// ---- full videos (Eporner) ----
+
+export type { FullVideo } from "./api";
+import type { FullVideo } from "./api";
+
+type FullPair = "straight" | "gay" | "lesbian" | "all";
+
+/**
+ * Eporner's search for a topic page: its words, and the pairing whose videos it holds ("straight"
+ * is every non-gay video; the gay, lesbian and trans pages get their own).
+ */
+export function fullQueryFor(topic: SeoTopic): { q: string; pair: FullPair } {
+  switch (topic.slug) {
+    case "straight":
+      return { q: "", pair: "straight" };
+    case "gay":
+      return { q: "", pair: "gay" };
+    case "lesbian":
+      return { q: "", pair: "lesbian" };
+    case "trans":
+      return { q: "shemale", pair: "all" };
+    default:
+      return { q: topic.name, pair: "straight" };
+  }
+}
+
+/** Full videos for a server-rendered page (the default Straight filter unless a pairing is given). */
+export async function fetchFullVideos(
+  q: string,
+  page = 1,
+  pair: FullPair = "straight",
+): Promise<FullVideo[]> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "full");
+  if (q) u.searchParams.set("q", q);
+  u.searchParams.set("order", "most-popular");
+  u.searchParams.set("page", String(page));
+  u.searchParams.set("adult", "show");
+  u.searchParams.set("pair", pair);
+  return (await getJSON<{ videos: FullVideo[] }>(u.toString())).videos ?? [];
+}
+
+/** One full video for its watch page; null once Eporner removed it (or it isn't safe to show). */
+export async function fetchFullVideo(id: string): Promise<FullVideo | null> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "full_one");
+  u.searchParams.set("id", id);
+  const res = await fetch(u.toString(), { signal: AbortSignal.timeout(8000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return ((await res.json()) as { video: FullVideo }).video;
+}
+
+/** Eporner's "added" time (Central European, no offset) as ISO 8601. */
+function addedIso(added: string): string | undefined {
+  const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/.exec(added);
+  return m ? `${m[1]}T${m[2]}+01:00` : undefined;
+}
+
+/** schema.org VideoObject for a full video's watch page: it plays from Eporner's embed. */
+export function fullVideoObject(v: FullVideo) {
+  const upload = addedIso(v.added);
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: v.title,
+    description: v.keywords.length
+      ? `${v.title}. ${v.keywords.slice(0, 12).join(", ")}.`
+      : `${v.title}. A full-length video.`,
+    thumbnailUrl: [v.thumb],
+    ...(upload ? { uploadDate: upload } : {}),
+    ...(v.lengthSec > 0 ? { duration: isoDuration(v.lengthSec * 1000) } : {}),
+    embedUrl: v.embed,
+    url: `${SITE}/e/${v.id}`,
+    interactionStatistic: {
+      "@type": "InteractionCounter",
+      interactionType: { "@type": "WatchAction" },
+      userInteractionCount: v.views,
+    },
+  };
+}
+
+/** schema.org ItemList of full-video watch pages. */
+export function fullItemList(name: string, path: string, videos: FullVideo[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name,
+    url: `${SITE}${path}`,
+    itemListElement: videos.map((v, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${SITE}/e/${v.id}`,
+      name: v.title,
+    })),
+  };
+}

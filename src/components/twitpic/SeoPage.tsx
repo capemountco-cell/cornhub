@@ -10,6 +10,7 @@ import {
   type TrendingPeriod,
 } from "@/lib/twitpic/seo";
 import type { Video } from "@/lib/twitpic/types";
+import type { FullVideo } from "@/lib/twitpic/api";
 
 /**
  * A page written for search engines as much as for people: a heading, a line on what it is, and
@@ -101,6 +102,74 @@ export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
         · {compactCount(v.stats.likes)} likes
       </p>
     </article>
+  );
+}
+
+/**
+ * A full-length video (from Eporner) as a link to its watch page: a widescreen thumbnail with its
+ * length, or a tall crop of it (`tall`) to sit in the home grid.
+ */
+export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: boolean }) {
+  return (
+    <article>
+      <Link
+        to="/e/$id"
+        params={{ id: v.id }}
+        className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <div
+          className={`relative w-full overflow-hidden rounded-2xl bg-surface ${tall ? "aspect-[9/16]" : "aspect-video"}`}
+        >
+          <img
+            src={v.thumb}
+            alt={v.title}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          />
+          <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-white">
+            {v.length}
+          </span>
+          <span className="absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+            Full video
+          </span>
+        </div>
+        {!tall && (
+          <h3 className="mt-2 line-clamp-2 text-[14px] font-semibold leading-5">{v.title}</h3>
+        )}
+      </Link>
+      {!tall && (
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{compactCount(v.views)} views</p>
+      )}
+    </article>
+  );
+}
+
+/** A section of full videos (from Eporner) on an SEO page, with the credit their terms ask for. */
+export function FullSection({ heading, videos }: { heading: string; videos: FullVideo[] }) {
+  if (!videos.length) return null;
+  return (
+    <section className="mt-10">
+      <h2 className="text-[20px] font-bold">{heading}</h2>
+      <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {videos.map((v) => (
+          <li key={v.id}>
+            <FullTile video={v} />
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[13px] text-muted-foreground">
+        Full videos from{" "}
+        <a
+          href="https://www.eporner.com/"
+          target="_blank"
+          rel="noopener"
+          className="font-semibold underline"
+        >
+          eporner.com
+        </a>
+      </p>
+    </section>
   );
 }
 

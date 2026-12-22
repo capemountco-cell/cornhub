@@ -23,6 +23,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ArticlesIndexRouteImport } from './routes/articles/index'
 import { Route as ArticlesWeekRouteImport } from './routes/articles/$week'
 import { Route as CreatorHandleRouteImport } from './routes/creator/$handle'
+import { Route as EIdRouteImport } from './routes/e/$id'
 import { Route as SCodeRouteImport } from './routes/s/$code'
 import { Route as StarSlugRouteImport } from './routes/star/$slug'
 import { Route as StarsIndexRouteImport } from './routes/stars/index'
@@ -103,6 +104,11 @@ const CreatorHandleRoute = CreatorHandleRouteImport.update({
   path: '/creator/$handle',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EIdRoute = EIdRouteImport.update({
+  id: '/e/$id',
+  path: '/e/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SCodeRoute = SCodeRouteImport.update({
   id: '/s/$code',
   path: '/s/$code',
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/creator/$handle': typeof CreatorHandleRoute
+  '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
   '/topic/$slug': typeof TopicSlugRoute
@@ -188,6 +195,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/creator/$handle': typeof CreatorHandleRoute
+  '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
   '/topic/$slug': typeof TopicSlugRoute
@@ -214,6 +222,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/creator/$handle': typeof CreatorHandleRoute
+  '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
   '/topic/$slug': typeof TopicSlugRoute
@@ -241,6 +250,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/articles/$week'
     | '/creator/$handle'
+    | '/e/$id'
     | '/s/$code'
     | '/star/$slug'
     | '/topic/$slug'
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/articles/$week'
     | '/creator/$handle'
+    | '/e/$id'
     | '/s/$code'
     | '/star/$slug'
     | '/topic/$slug'
@@ -291,6 +302,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/articles/$week'
     | '/creator/$handle'
+    | '/e/$id'
     | '/s/$code'
     | '/star/$slug'
     | '/topic/$slug'
@@ -317,6 +329,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ArticlesWeekRoute: typeof ArticlesWeekRoute
   CreatorHandleRoute: typeof CreatorHandleRoute
+  EIdRoute: typeof EIdRoute
   SCodeRoute: typeof SCodeRoute
   StarSlugRoute: typeof StarSlugRoute
   TopicSlugRoute: typeof TopicSlugRoute
@@ -429,6 +442,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreatorHandleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/e/$id': {
+      id: '/e/$id'
+      path: '/e/$id'
+      fullPath: '/e/$id'
+      preLoaderRoute: typeof EIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$code': {
       id: '/s/$code'
       path: '/s/$code'
@@ -509,6 +529,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ArticlesWeekRoute: ArticlesWeekRoute,
   CreatorHandleRoute: CreatorHandleRoute,
+  EIdRoute: EIdRoute,
   SCodeRoute: SCodeRoute,
   StarSlugRoute: StarSlugRoute,
   TopicSlugRoute: TopicSlugRoute,
