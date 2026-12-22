@@ -37,6 +37,9 @@ import {
   vetCreator,
   captionTags,
   pairingHides,
+  applyPair,
+  needsPairCheck,
+  parsePairAnswer,
   discoveryQuery,
   creatorTopics,
   findPack,
@@ -1025,10 +1028,10 @@ describe("couples filter", () => {
     expect(parsePairing("gay")).toBe("gay");
     expect(topicWhere({}, "all")).toBe("");
     expect(topicWhere({}, "straight")).toBe(
-      "and=(or(visual_tags.is.null,visual_tags.not.ov.{pair-mm,pair-ff,trans}),or(people.is.null,people.neq.male,and(or(adult.is.null,adult.is.false),or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless},visual_tags.cs.{solo}))))",
+      "and=(or(visual_tags.is.null,visual_tags.not.ov.{pair-mm,pair-ff,trans,femboy}),or(people.is.null,people.neq.male,and(or(adult.is.null,adult.is.false),or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless},visual_tags.cs.{solo}))))",
     );
     expect(topicWhere({ memes: "hide" }, "lesbian")).toBe(
-      "and=(or(visual_tags.is.null,visual_tags.not.cs.{meme}),or(visual_tags.is.null,visual_tags.not.ov.{pair-mf,pair-mm,trans}),or(people.is.null,people.neq.male,and(or(adult.is.null,adult.is.false),or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless},visual_tags.cs.{solo}))))",
+      "and=(or(visual_tags.is.null,visual_tags.not.cs.{meme}),or(visual_tags.is.null,visual_tags.not.ov.{pair-mf,pair-mm,trans,femboy}),or(people.is.null,people.neq.male,and(or(adult.is.null,adult.is.false),or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless},visual_tags.cs.{solo}))))",
     );
     // Gay viewers keep 18+ videos of men; only mixed and women-only pairings are hidden.
     expect(topicWhere({}, "gay")).toBe(
@@ -1268,5 +1271,33 @@ describe("trans tag", () => {
     for (const p of ["straight", "gay", "lesbian"] as const)
       expect(pairingHides(p)).toContain("trans");
     expect(pairingHides("all")).toEqual([]);
+  });
+});
+
+describe("gay scenes under Straight", () => {
+  it("tags gay and femboy captions", () => {
+    expect(captionTags("FEMBOYS MAKE YOU GAY PT2 #Femboy")).toEqual(["pair-mm", "femboy"]);
+    expect(captionTags("twink gets it #gay")).toEqual(["pair-mm"]);
+    expect(captionTags("Come play with me daddy")).toEqual([]);
+  });
+  it("keeps femboy videos off Straight and Lesbian only", () => {
+    expect(pairingHides("straight")).toContain("femboy");
+    expect(pairingHides("lesbian")).toContain("femboy");
+    expect(pairingHides("gay")).not.toContain("femboy");
+  });
+  it("takes a closer look at paired or nude scenes", () => {
+    expect(needsPairCheck("mixed", ["pair-mf", "nude"])).toBe(true);
+    expect(needsPairCheck("female", ["nude", "solo"])).toBe(true);
+    expect(needsPairCheck("none", ["car"])).toBe(false);
+    expect(needsPairCheck("female", ["bikini", "beach"])).toBe(false);
+  });
+  it("follows the closer look", () => {
+    const look = { people: "mixed" as const, tags: ["pair-mf", "nude"], scene: [] };
+    expect(applyPair(look, "mm")).toMatchObject({ people: "male", tags: ["nude", "pair-mm"] });
+    expect(applyPair(look, "trans").tags).toEqual(["pair-mf", "nude", "trans"]);
+    expect(applyPair(look, "unsure")).toBe(look);
+    expect(parsePairAnswer('{"pair":"mm"}')).toBe("mm");
+    expect(parsePairAnswer('{"pair":"x"}')).toBeNull();
+    expect(parsePairAnswer("nope")).toBeNull();
   });
 });

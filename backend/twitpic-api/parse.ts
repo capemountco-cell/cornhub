@@ -356,16 +356,73 @@ export const TRANS_TAG = "trans";
 /** The tags a viewer's pairing choice hides: the other pairings, and trans performers. */
 export function pairingHides(p: Pairing): string[] {
   if (p === "all") return [];
-  return [...Object.values(PAIR_TAGS).filter((t) => t !== PAIR_TAGS[p]), TRANS_TAG];
+  const hides = [...Object.values(PAIR_TAGS).filter((t) => t !== PAIR_TAGS[p]), TRANS_TAG];
+  // Femboy videos belong under Gay (and All), not Straight or Lesbian.
+  return p === "gay" ? hides : [...hides, FEMBOY_TAG];
 }
+
+/** What the close look at a sex scene found (see pairOf in index.ts). */
+export type PairAnswer = "mf" | "mm" | "ff" | "trans" | "solo" | "unsure";
+
+/** A scene the quick look paired, or a mixed one with nudity: worth a closer look. */
+export function needsPairCheck(people: People, tags: string[]): boolean {
+  if (tags.some((t) => t.startsWith("pair-"))) return true;
+  return people !== "none" && tags.some((t) => t === "nude" || t === "topless" || t === "couple");
+}
+
+export function parsePairAnswer(text: unknown): PairAnswer | null {
+  if (typeof text !== "string") return null;
+  try {
+    const p = (JSON.parse(text) as { pair?: unknown })?.pair;
+    return p === "mf" || p === "mm" || p === "ff" || p === "trans" || p === "solo" || p === "unsure"
+      ? p
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The look after the close look: its pair tag (and who is shown) follow the closer answer. */
+export function applyPair<L extends { people: People; tags: string[] }>(
+  look: L,
+  pair: PairAnswer,
+): L {
+  if (pair === "unsure") return look;
+  const others = look.tags.filter((t) => !t.startsWith("pair-") && t !== TRANS_TAG);
+  switch (pair) {
+    case "mm":
+      return { ...look, people: "male", tags: [...others, "pair-mm"] };
+    case "ff":
+      return { ...look, people: "female", tags: [...others, "pair-ff"] };
+    case "mf":
+      return { ...look, people: "mixed", tags: [...others, "pair-mf"] };
+    case "trans":
+      return { ...look, tags: [...look.tags.filter((t) => t !== TRANS_TAG), TRANS_TAG] };
+    case "solo":
+      return { ...look, tags: others.includes("solo") ? others : [...others, "solo"] };
+  }
+}
+
+/** Words captions use for gay scenes: they tag the video "pair-mm". */
+const GAY_CAPTION =
+  /(^|[^\p{L}])(gay|gays|gaysex|gayporn|gayxxx|twinks?|m4m|men4men|mansex|gaybear|gay ?daddy|bareback ?gay|str8 ?bait|jock ?strap|dilf ?gay)(?![\p{L}])/iu;
+/** Femboy content: hidden from Straight and Lesbian like the other tags in pairingHides. */
+const FEMBOY_CAPTION =
+  /(^|[^\p{L}])(femboys?|femboi|sissy|sissies|crossdress(er|ing)?)(?![\p{L}])/iu;
+export const FEMBOY_TAG = "femboy";
 
 /** Words captions use for trans performers (whole words, hashtags included). */
 const TRANS_CAPTION =
   /(^|[^\p{L}])(trans|transgender|transgirls?|transwom[ae]n|tgirls?|t-girls?|tgurls?|ts ?girls?|ts ?escorts?|shemales?|ladyboys?|trans-?sexual|tranny|trannies|girlcock|gurlcock|#ts|#tscum|#tsbabe)(?![\p{L}])/iu;
 
-/** Tags the caption alone can tell: "trans" when it names a trans performer. */
+/** Tags the caption alone can tell: a trans performer, a gay scene, femboy content. */
 export function captionTags(text: string | null | undefined): string[] {
-  return text && TRANS_CAPTION.test(text) ? [TRANS_TAG] : [];
+  if (!text) return [];
+  const out: string[] = [];
+  if (TRANS_CAPTION.test(text)) out.push(TRANS_TAG);
+  if (GAY_CAPTION.test(text)) out.push(PAIR_TAGS.gay);
+  if (FEMBOY_CAPTION.test(text)) out.push(FEMBOY_TAG);
+  return out;
 }
 
 /** Hide / Show / Only for each topic from the request (anything else is "show"). */

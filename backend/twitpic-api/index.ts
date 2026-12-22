@@ -45,6 +45,10 @@ import {
   parseUserInfo,
   vetCreator,
   captionTags,
+  needsPairCheck,
+  parsePairAnswer,
+  applyPair,
+  type PairAnswer,
   ADULT_SITE,
   ADULT_HARVEST_TERMS,
   COINS,
@@ -1372,8 +1376,8 @@ const peopleReady = () => !!adultKey() && Date.now() >= peoplePausedUntil;
  * Videos tagged before this time get one more look, for what the look has gained since (the meme
  * and violence tags, then the scene description used to find other recordings of a moment).
  */
-// "look:trans": everything stored gets one more look for the trans tag.
-const RELOOK_KEY = "look:trans";
+// "look:pairs2": everything stored gets one more look (the trans tag, the second look at pairs).
+const RELOOK_KEY = "look:pairs2";
 const TOPIC_TAGS_SINCE = "2026-12-31T00:00:00Z";
 let relookRunning = false;
 
@@ -1600,9 +1604,58 @@ async function lookOf(poster: string): Promise<Look | null> {
     const look = parseLookAnswer(out.choices?.[0]?.message?.content);
     // A refusal or an empty answer: leave it for a later try rather than store nothing.
     if (!look.people) return null;
-    return { people: look.people, tags: look.tags, scene: look.scene };
+    const first = { people: look.people, tags: look.tags, scene: look.scene };
+    // The quick look calls nearly every sex scene "a man and a woman", two men included: any scene
+    // it pairs (or any mixed, nude one) gets a second, closer look at full detail.
+    if (!needsPairCheck(first.people, first.tags)) return first;
+    const pair = await pairOf(img);
+    return pair ? applyPair(first, pair) : first;
   } catch (e) {
     console.error("look", String(e));
+    return null;
+  }
+}
+
+/**
+ * A close look (full detail) at who is in an intimate or sexual scene: "mf", "mm", "ff", "trans"
+ * (a trans performer is in it), "solo" or "unsure". Null if it couldn't answer.
+ */
+async function pairOf(img: string): Promise<PairAnswer | null> {
+  try {
+    const res = await fetch(PEOPLE_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adultKey()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: PEOPLE_MODEL,
+        max_tokens: 20,
+        temperature: 0,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              "You check who is in an adult video's thumbnail, for a viewer's Straight / Gay / " +
+              'Lesbian filter. Answer JSON {"pair": X}. Look closely at every body part shown ' +
+              "(chest, genitals, body hair, hands, faces) and do not assume a sex scene includes " +
+              'a woman. X is "trans" if any performer is trans (for example a feminine-presenting ' +
+              'person with a penis); else "mm" if everyone shown is male (two men, or a man ' +
+              'with another man\'s body parts in view); "ff" if everyone is female; "mf" only if ' +
+              'a woman and a man are both clearly there; "solo" if one person; "unsure" if you ' +
+              "can't tell.",
+          },
+          {
+            role: "user",
+            content: [{ type: "image_url", image_url: { url: img, detail: "high" } }],
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) return null;
+    const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    return parsePairAnswer(out.choices?.[0]?.message?.content);
+  } catch (e) {
+    console.error("pair", String(e));
     return null;
   }
 }
