@@ -1,3 +1,5 @@
+import { ADULT_SITE } from "@/lib/twitpic/config";
+import { LegalLinks } from "./LegalLinks";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -64,6 +66,11 @@ export function AppShell({
         className={bare ? "" : "pb-[calc(117px+max(0px,env(safe-area-inset-bottom)-8px))] md:pb-10"}
       >
         {children}
+        {ADULT_SITE && !bare && (
+          <footer className="mx-auto max-w-6xl px-4">
+            <LegalLinks />
+          </footer>
+        )}
       </main>
       <CoinsDialog />
       <AgeGate />

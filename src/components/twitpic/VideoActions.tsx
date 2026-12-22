@@ -1,3 +1,4 @@
+import { Flag } from "lucide-react";
 import { HeartIcon, OpenIcon, ShareIcon } from "./icons";
 import { vote } from "@/lib/twitpic/api";
 import { compact } from "@/lib/twitpic/format";
@@ -81,6 +82,14 @@ export function VideoActions({
       <button type="button" aria-label="Share" className={round} onClick={() => shareVideo(video)}>
         <ShareIcon className="size-5" />
       </button>
+      <a
+        className={round}
+        href={`/report?v=${video.id}`}
+        aria-label="Report this video"
+        title="Report this video"
+      >
+        <Flag className="size-5" />
+      </a>
       {showOnX && (
         <a
           className={round}

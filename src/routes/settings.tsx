@@ -10,6 +10,7 @@ import {
   RecommendationSettings,
 } from "@/components/twitpic/PlaybackSettings";
 import { openCoins, useWallet } from "@/lib/twitpic/coins";
+import { ADULT_SITE } from "@/lib/twitpic/config";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -55,7 +56,7 @@ function SettingsPage() {
             Get more
           </button>
         </div>
-        <ContentSettings />
+        {!ADULT_SITE && <ContentSettings />}
         <TopicSettings />
         <PairingSettings />
         <PeopleSettings />

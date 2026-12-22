@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ageChoice, updateSettings, useSettings } from "@/lib/twitpic/settings";
+import { ADULT_SITE, BRAND } from "@/lib/twitpic/config";
 
 /**
  * First visit: asks once per browser whether the viewer is 18 or older. Adults get sensitive and
@@ -24,7 +25,13 @@ export function AgeGate() {
 
   if (!open) return null;
   const choose = (a: "adult" | "minor") => {
+    if (ADULT_SITE && a === "minor") {
+      // There is nothing here for under-18s: send them away.
+      window.location.replace("https://www.google.com/");
+      return;
+    }
     updateSettings(ageChoice(a));
+    if (ADULT_SITE) return;
     if (a === "adult")
       toast("Everything is on", {
         description:
@@ -51,24 +58,36 @@ export function AgeGate() {
         <h1 id="age-gate-title" className="text-[28px] font-extrabold leading-tight tracking-tight">
           Before you watch
         </h1>
-        <p id="age-gate-text" className="text-[16px] leading-normal text-[#3b4651]">
-          Some videos on Cornhub are age-restricted: nudity, sexual content, violence and shocking
-          footage. By entering you confirm you are 18 or older, or the age of majority where you
-          live.
-        </p>
+        {ADULT_SITE ? (
+          <p id="age-gate-text" className="text-[16px] leading-normal text-[#3b4651]">
+            {BRAND} is an adult website with sexually explicit videos. Enter only if you are 18 or
+            older (or the age of majority where you live) and viewing adult material is legal for
+            you. By entering you agree to the{" "}
+            <a href="/terms" className="font-semibold underline">
+              Terms
+            </a>
+            .
+          </p>
+        ) : (
+          <p id="age-gate-text" className="text-[16px] leading-normal text-[#3b4651]">
+            Some videos on {BRAND} are age-restricted: nudity, sexual content, violence and shocking
+            footage. By entering you confirm you are 18 or older, or the age of majority where you
+            live.
+          </p>
+        )}
         <button
           type="button"
           onClick={() => choose("adult")}
           className="mt-3.5 h-14 w-full rounded-full bg-[#1d9bf0] text-[17px] font-bold text-white outline-none transition-colors hover:bg-[#1a8cd8] focus-visible:ring-2 focus-visible:ring-[#1d9bf0] focus-visible:ring-offset-2"
         >
-          I'm 18 or older
+          {ADULT_SITE ? "I'm 18 or older: enter" : "I'm 18 or older"}
         </button>
         <button
           type="button"
           onClick={() => choose("minor")}
           className="h-11 rounded-full px-4 text-[16px] font-semibold text-[#1d78bf] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#1d9bf0]"
         >
-          I'm under 18: safe videos only
+          {ADULT_SITE ? "I'm under 18: leave" : "I'm under 18: safe videos only"}
         </button>
       </div>
     </div>

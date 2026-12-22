@@ -3,6 +3,8 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { UPSTREAM_DOWN_HEADER } from "./lib/twitpic/upstream";
+import { ADULT_SITE, BRAND } from "./lib/twitpic/config";
+import { regionBlocked } from "./lib/twitpic/regions";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -62,8 +64,29 @@ function retryLaterIfUpstreamDown(response: Response): Response {
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
+/** Where the visitor is, as the hosting edge (Cloudflare) sees it. */
+function visitorRegion(request: Request): { country: string | null; region: string | null } {
+  const cf = (request as Request & { cf?: { country?: string; regionCode?: string } }).cf;
+  return {
+    country: cf?.country ?? request.headers.get("cf-ipcountry"),
+    region: cf?.regionCode ?? null,
+  };
+}
+
+function notAvailableHere(): Response {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Not available in your region</title></head><body style="font-family:system-ui,sans-serif;background:#000;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center"><div style="max-width:480px"><h1>${BRAND} isn't available where you are</h1><p style="color:#aaa;line-height:1.5">The law where you live requires adult sites to verify every visitor's age with ID. We don't offer that yet, so the site is closed in your region.</p></div></body></html>`;
+  return new Response(html, {
+    status: 451,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    if (ADULT_SITE) {
+      const { country, region } = visitorRegion(request);
+      if (regionBlocked(country, region)) return notAvailableHere();
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

@@ -10,12 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as R2257RouteImport } from './routes/2257'
 import { Route as AaravosRouteImport } from './routes/aaravos'
+import { Route as DmcaRouteImport } from './routes/dmca'
 import { Route as FeedRouteImport } from './routes/feed'
+import { Route as ReportRouteImport } from './routes/report'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ArticlesIndexRouteImport } from './routes/articles/index'
 import { Route as ArticlesWeekRouteImport } from './routes/articles/$week'
 import { Route as CreatorHandleRouteImport } from './routes/creator/$handle'
@@ -34,14 +38,29 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const R2257Route = R2257RouteImport.update({
+  id: '/2257',
+  path: '/2257',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AaravosRoute = AaravosRouteImport.update({
   id: '/aaravos',
   path: '/aaravos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DmcaRoute = DmcaRouteImport.update({
+  id: '/dmca',
+  path: '/dmca',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeedRoute = FeedRouteImport.update({
   id: '/feed',
   path: '/feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SavedRoute = SavedRouteImport.update({
@@ -62,6 +81,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArticlesIndexRoute = ArticlesIndexRouteImport.update({
@@ -127,12 +151,16 @@ const VIdRoute = VIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/2257': typeof R2257Route
   '/aaravos': typeof AaravosRoute
+  '/dmca': typeof DmcaRoute
   '/feed': typeof FeedRoute
+  '/report': typeof ReportRoute
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/creator/$handle': typeof CreatorHandleRoute
   '/s/$code': typeof SCodeRoute
@@ -148,12 +176,16 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/2257': typeof R2257Route
   '/aaravos': typeof AaravosRoute
+  '/dmca': typeof DmcaRoute
   '/feed': typeof FeedRoute
+  '/report': typeof ReportRoute
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/creator/$handle': typeof CreatorHandleRoute
   '/s/$code': typeof SCodeRoute
@@ -170,12 +202,16 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/2257': typeof R2257Route
   '/aaravos': typeof AaravosRoute
+  '/dmca': typeof DmcaRoute
   '/feed': typeof FeedRoute
+  '/report': typeof ReportRoute
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/creator/$handle': typeof CreatorHandleRoute
   '/s/$code': typeof SCodeRoute
@@ -193,12 +229,16 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/2257'
     | '/aaravos'
+    | '/dmca'
     | '/feed'
+    | '/report'
     | '/saved'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
+    | '/terms'
     | '/articles/$week'
     | '/creator/$handle'
     | '/s/$code'
@@ -214,12 +254,16 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/2257'
     | '/aaravos'
+    | '/dmca'
     | '/feed'
+    | '/report'
     | '/saved'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
+    | '/terms'
     | '/articles/$week'
     | '/creator/$handle'
     | '/s/$code'
@@ -235,12 +279,16 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/2257'
     | '/aaravos'
+    | '/dmca'
     | '/feed'
+    | '/report'
     | '/saved'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
+    | '/terms'
     | '/articles/$week'
     | '/creator/$handle'
     | '/s/$code'
@@ -257,12 +305,16 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  R2257Route: typeof R2257Route
   AaravosRoute: typeof AaravosRoute
+  DmcaRoute: typeof DmcaRoute
   FeedRoute: typeof FeedRoute
+  ReportRoute: typeof ReportRoute
   SavedRoute: typeof SavedRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsRoute: typeof TermsRoute
   ArticlesWeekRoute: typeof ArticlesWeekRoute
   CreatorHandleRoute: typeof CreatorHandleRoute
   SCodeRoute: typeof SCodeRoute
@@ -286,6 +338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/2257': {
+      id: '/2257'
+      path: '/2257'
+      fullPath: '/2257'
+      preLoaderRoute: typeof R2257RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/aaravos': {
       id: '/aaravos'
       path: '/aaravos'
@@ -293,11 +352,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AaravosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dmca': {
+      id: '/dmca'
+      path: '/dmca'
+      fullPath: '/dmca'
+      preLoaderRoute: typeof DmcaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/feed': {
       id: '/feed'
       path: '/feed'
       fullPath: '/feed'
       preLoaderRoute: typeof FeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/saved': {
@@ -326,6 +399,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/articles/': {
@@ -417,12 +497,16 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  R2257Route: R2257Route,
   AaravosRoute: AaravosRoute,
+  DmcaRoute: DmcaRoute,
   FeedRoute: FeedRoute,
+  ReportRoute: ReportRoute,
   SavedRoute: SavedRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermsRoute: TermsRoute,
   ArticlesWeekRoute: ArticlesWeekRoute,
   CreatorHandleRoute: CreatorHandleRoute,
   SCodeRoute: SCodeRoute,

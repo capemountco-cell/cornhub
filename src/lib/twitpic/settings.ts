@@ -1,3 +1,4 @@
+import { ADULT_SITE } from "./config";
 // Playback settings, persisted in localStorage.
 import { useSyncExternalStore } from "react";
 
@@ -74,8 +75,8 @@ export const DEFAULT_SETTINGS: Settings = {
   soundOnOpen: false,
   tallOnly: false,
   showOnX: false,
-  sensitive: "hide",
-  adult: "hide",
+  sensitive: ADULT_SITE ? "only" : "hide",
+  adult: ADULT_SITE ? "only" : "hide",
   age: "unasked",
   people: "all",
   memes: "show",
@@ -86,6 +87,12 @@ export const DEFAULT_SETTINGS: Settings = {
 const KEY = "twitpic.settings.v1";
 
 export function parseSettings(raw: string | null): Settings {
+  const s = parseStored(raw);
+  // The 18+ build shows explicit videos only, always.
+  return ADULT_SITE ? { ...s, sensitive: "only", adult: "only" } : s;
+}
+
+function parseStored(raw: string | null): Settings {
   if (!raw) return DEFAULT_SETTINGS;
   try {
     const v = JSON.parse(raw) as Partial<Settings>;

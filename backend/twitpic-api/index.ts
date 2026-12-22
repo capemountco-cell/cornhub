@@ -3514,6 +3514,48 @@ async function admin(req: Request, action: string): Promise<Response> {
       memo.delete("seo|sitemap");
       return json({ creators: await adminCreators() });
     }
+    case "admin_reports":
+      return json({ reports: await openReports() });
+    case "admin_report_resolve": {
+      // "remove_creator": the account is taken off the site; "remove_video": the video stays hidden;
+      // "keep": the video is shown again.
+      const rid = Number(body["id"]);
+      const how = body["how"];
+      if (
+        !Number.isInteger(rid) ||
+        !["remove_creator", "remove_video", "keep"].includes(how as string)
+      ) {
+        return json({ error: "Bad request" }, 400);
+      }
+      const rr = await db(`twitpic_reports?id=eq.${rid}&select=tweet_id,author_handle`);
+      const rep = rr.ok
+        ? ((await rr.json()) as { tweet_id: string | null; author_handle: string | null }[])[0]
+        : null;
+      if (!rep) return json({ error: "No such report" }, 404);
+      if (rep.tweet_id) {
+        await db(`twitpic_videos?tweet_id=eq.${rep.tweet_id}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ hidden: how !== "keep" }),
+        });
+      }
+      if (how === "remove_creator" && rep.author_handle) {
+        await setCreator(rep.author_handle, {
+          removed: true,
+          pinned: false,
+          approved: false,
+          added_at: new Date().toISOString(),
+        });
+        removedByAdmin.set.add(rep.author_handle.toLowerCase());
+        approvedCreators.delete(rep.author_handle.toLowerCase());
+      }
+      await db(`twitpic_reports?id=eq.${rid}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ status: how === "keep" ? "dismissed" : "removed" }),
+      });
+      return json({ reports: await openReports() });
+    }
     case "admin_grant": {
       const device = typeof body["device"] === "string" ? body["device"].trim().toLowerCase() : "";
       const coins = Math.round(Number(body["coins"]));
@@ -4563,6 +4605,66 @@ async function video(p: URLSearchParams): Promise<Response> {
   }
 }
 
+// ---------- reports (removal requests) ----------
+
+const REPORT_REASONS = ["minor", "consent", "copyright", "other"] as const;
+
+/**
+ * A visitor's report about a video or an account. One about a possible minor or missing consent
+ * hides the video for everyone at once, before anyone reviews it; the admin then takes the creator
+ * off the site, removes the video, or puts it back.
+ */
+async function report(req: Request): Promise<Response> {
+  const body = await readBody(req);
+  const reason = REPORT_REASONS.find((r) => r === body["reason"]);
+  const id = typeof body["id"] === "string" && /^\d{1,25}$/.test(body["id"]) ? body["id"] : null;
+  const rawHandle = typeof body["handle"] === "string" ? body["handle"].replace(/^@/, "") : "";
+  const handle = seoHandle(rawHandle);
+  const text = (k: string, max: number) =>
+    typeof body[k] === "string" ? (body[k] as string).trim().slice(0, max) : "";
+  if (!reason) return json({ error: "Pick a reason" }, 400);
+  if (!id && !handle) return json({ error: "Say which video or account" }, 400);
+  let author = handle;
+  if (id) {
+    const r = await db(`twitpic_videos?tweet_id=eq.${id}&select=author_handle`);
+    author =
+      (r.ok ? ((await r.json()) as { author_handle: string }[])[0]?.author_handle : null) ?? author;
+    if (reason === "minor" || reason === "consent") {
+      await db(`twitpic_videos?tweet_id=eq.${id}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ hidden: true }),
+      });
+    }
+  }
+  const device =
+    typeof body["device"] === "string" && isVoterId(body["device"]) ? body["device"] : null;
+  const r = await db("twitpic_reports", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      tweet_id: id,
+      author_handle: author,
+      reason,
+      details: text("details", 2000),
+      contact: text("contact", 200) || null,
+      device_id: device,
+    }),
+  });
+  if (!r.ok) return json({ error: "Couldn't send the report. Try again." }, 500);
+  return json({ ok: true, hidden: !!id && (reason === "minor" || reason === "consent") });
+}
+
+/** Open reports for the admin, newest first. */
+async function openReports(): Promise<unknown[]> {
+  const r = await db(
+    "twitpic_reports?status=eq.open&select=id,tweet_id,author_handle,reason,details,contact,created_at" +
+      "&order=created_at.desc&limit=200",
+  );
+  if (!r.ok) throw new Error(`reports ${r.status}`);
+  return await r.json();
+}
+
 async function vote(req: Request): Promise<Response> {
   const body = (await req.json().catch(() => null)) as {
     id?: unknown;
@@ -4595,6 +4697,8 @@ Deno.serve(async (req) => {
   if (req.method === "POST") {
     try {
       switch (action) {
+        case "report":
+          return await report(req);
         case "vote":
           return await vote(req);
         case "search":
@@ -4629,6 +4733,8 @@ Deno.serve(async (req) => {
         case "admin_creator_add":
         case "admin_creator_remove":
         case "admin_creator_restore":
+        case "admin_reports":
+        case "admin_report_resolve":
           return await admin(req, action);
         default:
           return json({ error: "Unknown action" }, 400);

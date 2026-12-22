@@ -5,5 +5,5 @@ export const API_BASE = "https://tbwbcxacblsasjcxqwqh.supabase.co/functions/v1/t
 /** The site's name everywhere it is shown. A placeholder until the brand is chosen. */
 export const BRAND = "Cornhub";
 
-/** This is the 18+ build: explicit videos only, always shown, from approved creators. */
-export const ADULT_SITE = true;
+/** The 18+ build switch (explicit videos only, from approved creators), shared with the backend. */
+export { ADULT_SITE } from "../../../backend/twitpic-api/parse.ts";

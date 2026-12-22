@@ -6,7 +6,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
  * src/server.ts turns such a response into a 503 with Retry-After, so search engines come back
  * later instead of reading a half-empty page, and never drop it from the index as "noindex".
  */
-export const UPSTREAM_DOWN_HEADER = "x-Cornhub-upstream-down";
+export const UPSTREAM_DOWN_HEADER = "x-site-upstream-down";
 
 const mark = createServerOnlyFn(() => setResponseHeader(UPSTREAM_DOWN_HEADER, "1"));
 

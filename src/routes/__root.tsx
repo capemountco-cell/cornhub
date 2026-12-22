@@ -1,3 +1,4 @@
+import { ADULT_SITE } from "@/lib/twitpic/config";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -89,8 +90,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Cornhub" },
-      { name: "description", content: "Trending videos on X, ranked and refreshed live." },
+      {
+        name: "description",
+        content: ADULT_SITE
+          ? "Explicit videos from adult creators on X, ranked and refreshed live. 18+ only."
+          : "Trending videos on X, ranked and refreshed live.",
+      },
       { name: "theme-color", content: "#000000" },
+      // Adult-content labels: parental filters (RTA) and Google SafeSearch read these.
+      ...(ADULT_SITE
+        ? [
+            { name: "rating", content: "adult" },
+            { name: "RATING", content: "RTA-5042-1996-1400-1577-RTA" },
+          ]
+        : []),
       // X's video server refuses any request whose Referer is another site (403), and <video> has no
       // per-element referrer setting, so the whole page sends none. API calls still send Origin.
       { name: "referrer", content: "no-referrer" },

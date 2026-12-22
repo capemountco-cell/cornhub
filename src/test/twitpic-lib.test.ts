@@ -132,8 +132,9 @@ describe("playback settings", () => {
       soundOnOpen: false,
       tallOnly: false,
       showOnX: false,
-      sensitive: "hide",
-      adult: "hide",
+      // The 18+ build: explicit only, always.
+      sensitive: "only",
+      adult: "only",
       age: "unasked",
       people: "all",
       memes: "show",
@@ -147,8 +148,8 @@ describe("playback settings", () => {
       soundOnOpen: false,
       tallOnly: false,
       showOnX: false,
-      sensitive: "hide",
-      adult: "hide",
+      sensitive: "only",
+      adult: "only",
       age: "unasked",
       people: "all",
       memes: "show",
@@ -162,7 +163,8 @@ describe("playback settings", () => {
 describe("content settings and age gate", () => {
   it("reads stored choices and ignores bad ones", () => {
     const s = parseSettings(JSON.stringify({ sensitive: "only", adult: "nope", age: "minor" }));
-    expect([s.sensitive, s.adult, s.age]).toEqual(["only", "hide", "minor"]);
+    // The 18+ build overrides the stored content levels: explicit only, always.
+    expect([s.sensitive, s.adult, s.age]).toEqual(["only", "only", "minor"]);
   });
   it("turns everything on for adults and keeps safe videos only otherwise", () => {
     expect(ageChoice("adult")).toEqual({ age: "adult", sensitive: "show", adult: "show" });

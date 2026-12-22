@@ -278,6 +278,9 @@ function Dashboard({
                 <TabsTrigger value="rankings" className={tab}>
                   Rankings
                 </TabsTrigger>
+                <TabsTrigger value="reports" className={tab}>
+                  Reports
+                </TabsTrigger>
                 <TabsTrigger value="creators" className={tab}>
                   Creators
                 </TabsTrigger>
@@ -322,6 +325,9 @@ function Dashboard({
               </TabsContent>
               <TabsContent value="account">
                 <Account adminKey={adminKey} onToken={onToken} />
+              </TabsContent>
+              <TabsContent value="reports">
+                <Reports adminKey={adminKey} />
               </TabsContent>
               <TabsContent value="creators">
                 <Creators adminKey={adminKey} />
@@ -584,6 +590,126 @@ function SearchTable({ data }: { data: AdminStats }) {
           </table>
         </div>
       )}
+    </Card>
+  );
+}
+
+type Report = {
+  id: number;
+  tweet_id: string | null;
+  author_handle: string | null;
+  reason: "minor" | "consent" | "copyright" | "other";
+  details: string;
+  contact: string | null;
+  created_at: string;
+};
+const REASON_LABEL: Record<Report["reason"], string> = {
+  minor: "May show someone under 18",
+  consent: "No consent",
+  copyright: "Copyright",
+  other: "Other",
+};
+
+/**
+ * Visitors' reports. Reports about a possible minor or missing consent hid their video already;
+ * each one is resolved by taking the creator off the site, removing the video, or keeping it.
+ */
+function Reports({ adminKey }: { adminKey: string }) {
+  const qc = useQueryClient();
+  const list = useQuery({
+    queryKey: ["admin-reports"],
+    queryFn: () => adminCall<{ reports: Report[] }>(adminKey, "admin_reports"),
+    refetchInterval: 60_000,
+  });
+  const [busy, setBusy] = useState<number | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function resolve(id: number, how: "remove_creator" | "remove_video" | "keep") {
+    setBusy(id);
+    setMsg(null);
+    try {
+      await adminCall(adminKey, "admin_report_resolve", { id, how });
+      await qc.invalidateQueries({ queryKey: ["admin-reports"] });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "That didn't work");
+    } finally {
+      setBusy(null);
+    }
+  }
+  const reports = list.data?.reports ?? [];
+  return (
+    <Card title={`Open reports (${reports.length})`}>
+      {msg && <p className="mb-2 text-[13px] text-destructive">{msg}</p>}
+      {list.isPending ? (
+        <p className="text-[14px] text-muted-foreground">Loading…</p>
+      ) : list.isError ? (
+        <p className="text-[14px] text-destructive">{list.error.message}</p>
+      ) : !reports.length ? (
+        <p className="text-[14px] text-muted-foreground">No open reports.</p>
+      ) : (
+        <ul className="divide-y">
+          {reports.map((r) => (
+            <li key={r.id} className="space-y-2 py-3 text-[14px]">
+              <p>
+                <span
+                  className={`mr-2 rounded px-1.5 py-0.5 text-[12px] font-bold ${
+                    r.reason === "minor" || r.reason === "consent"
+                      ? "bg-destructive text-white"
+                      : "bg-secondary"
+                  }`}
+                >
+                  {REASON_LABEL[r.reason]}
+                </span>
+                {r.author_handle ? `@${r.author_handle}` : ""}{" "}
+                {r.tweet_id && (
+                  <a
+                    href={`/v/${r.tweet_id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    video
+                  </a>
+                )}{" "}
+                <span className="text-muted-foreground">
+                  {new Date(r.created_at).toLocaleString()}
+                  {r.reason === "minor" || r.reason === "consent" ? " · hidden already" : ""}
+                </span>
+              </p>
+              {r.details && <p className="whitespace-pre-line">{r.details}</p>}
+              {r.contact && <p className="text-muted-foreground">Contact: {r.contact}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={busy !== null || !r.author_handle}
+                  onClick={() => void resolve(r.id, "remove_creator")}
+                >
+                  Remove creator
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy !== null || !r.tweet_id}
+                  onClick={() => void resolve(r.id, "remove_video")}
+                >
+                  Remove video
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy !== null}
+                  onClick={() => void resolve(r.id, "keep")}
+                >
+                  Keep it up
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-[12px] leading-5 text-muted-foreground">
+        Anything showing a minor must be removed and reported to NCMEC (CyberTipline) in the US.
+      </p>
     </Card>
   );
 }
