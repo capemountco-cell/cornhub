@@ -94,7 +94,7 @@ export function AgeGate() {
   );
 }
 
-/** Cornhub's play tile with a coin, peeking over the top of the sheet. */
+/** Cornhub's play tile, peeking over the top of the sheet. */
 function PlayMascot({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 150 150" className={className} aria-hidden>
@@ -103,9 +103,6 @@ function PlayMascot({ className }: { className?: string }) {
         d="M60 60c0-5 5.4-8.1 9.7-5.6l35 20.3c4.3 2.5 4.3 8.7 0 11.2l-35 20.3C65.4 108.7 60 105.6 60 100.6z"
         fill="#fff"
       />
-      <circle cx="126" cy="30" r="16" fill="#FFC247" />
-      <circle cx="126" cy="30" r="11" fill="none" stroke="#E0A020" strokeWidth="2" />
-      <path d="M123 24.5v11l9-5.5z" fill="#7A4E00" />
     </svg>
   );
 }

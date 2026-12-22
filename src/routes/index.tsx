@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { SlidersIcon } from "@/components/twitpic/icons";
 import { Segmented } from "@/components/twitpic/Segmented";
-import { PaidRefresh } from "@/components/twitpic/Coins";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, pillButton } from "@/components/twitpic/StatusMessage";
 import { TileSkeleton, VideoTile } from "@/components/twitpic/VideoTile";
@@ -111,12 +110,6 @@ function Ranking() {
           >
             <SlidersIcon className="size-5" />
           </Link>
-          <PaidRefresh
-            range={range}
-            refreshedAt={first?.refreshedAt}
-            onDone={() => q.refetch()}
-            iconOnly
-          />
         </>
       }
     >

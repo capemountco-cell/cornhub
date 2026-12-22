@@ -6,4 +6,4 @@ export const API_BASE = "https://tbwbcxacblsasjcxqwqh.supabase.co/functions/v1/t
 export const BRAND = "Cornhub";
 
 /** The 18+ build switch (explicit videos only, from approved creators), shared with the backend. */
-export { ADULT_SITE } from "../../../backend/twitpic-api/parse.ts";
+export { ADULT_SITE, COINS } from "../../../backend/twitpic-api/parse.ts";

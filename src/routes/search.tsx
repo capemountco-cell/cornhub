@@ -2,21 +2,17 @@ import { track } from "@/lib/twitpic/taste";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search as SearchIcon, X } from "lucide-react";
-import { CoinIcon } from "@/components/twitpic/icons";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage } from "@/components/twitpic/StatusMessage";
 import { TileSkeleton, VideoTile } from "@/components/twitpic/VideoTile";
-import { pillButton } from "@/components/twitpic/StatusMessage";
-import { ApiError, fetchTopics, searchVideos } from "@/lib/twitpic/api";
+import { fetchTopics, searchVideos } from "@/lib/twitpic/api";
 import { SuggestionList, useSuggestions } from "@/components/twitpic/Suggestions";
-import { useQueryClient } from "@tanstack/react-query";
-import { openCoins, setSearchResult, useWallet } from "@/lib/twitpic/coins";
 import { contentKey, readSettings, useSettings } from "@/lib/twitpic/settings";
 import { SEARCH_SORTS, sortSearchResults, type SearchSort, type Video } from "@/lib/twitpic/types";
 
-// Paid results are kept for this browser session, so going back or reloading doesn't charge again.
+// Results are kept for this browser session, so going back or reloading is instant.
 const CACHE = "twitpic.searches.v1";
 /** Results are cached per query and content choice, so a safe search never shows 18+ results. */
 const cacheKey = (q: string) => `${q.toLowerCase()}|${contentKey(readSettings())}`;
@@ -41,7 +37,7 @@ function writeCache(q: string, videos: Video[]) {
 }
 
 export const Route = createFileRoute("/search")({
-  // go=1 means the search was typed in the bottom bar just now, so it runs (and may cost a coin).
+  // go=1 means the search was typed in the bottom bar just now.
   validateSearch: (s: Record<string, unknown>): { q?: string; go?: 1 } =>
     typeof s["q"] === "string" && s["q"]
       ? { q: s["q"].slice(0, 100), ...(String(s["go"]) === "1" ? { go: 1 as const } : {}) }
@@ -65,32 +61,24 @@ function SearchPage() {
   const [focused, setFocused] = useState(false);
   const [sort, setSort] = useState<SearchSort>("relevant");
   const suggestions = useSuggestions(text, focused);
-  // Only searches the user asked for in this session spend a coin; a shared ?q= link waits for a tap.
-  const [requested, setRequested] = useState<string | null>(null);
-  const wallet = useWallet();
   const { sensitive, adult } = useSettings();
   const content = { sensitive, adult };
-  const qc = useQueryClient();
   // What's trending on X right now; the server pulls it hourly, so this costs no search.
   const trends = useQuery({
     queryKey: ["topics"],
     queryFn: ({ signal }) => fetchTopics(signal),
     staleTime: 10 * 60_000,
   });
-  const cost = wallet.data?.costs.search ?? 1;
-  const freeLeft = wallet.data?.freeSearchesLeft ?? 0;
-  const cached = q ? readCache(q) : null;
   const res = useQuery({
     queryKey: ["search", q.toLowerCase(), contentKey(content)],
     queryFn: async ({ signal }) => {
       const hit = readCache(q);
       if (hit) return hit;
       const r = await searchVideos(q, signal);
-      setSearchResult(qc, r.balance, r.freeSearchesLeft);
       writeCache(q, r.videos);
       return r.videos;
     },
-    enabled: q.trim().length > 0 && (!!cached || requested === q),
+    enabled: q.trim().length > 0,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     retry: false,
@@ -101,11 +89,6 @@ function SearchPage() {
       void navigate({ search: {} });
       return;
     }
-    if (!readCache(v) && wallet.data && freeLeft <= 0 && wallet.data.balance < cost) {
-      openCoins(`Each search costs ${cost} coin. Buy coins to search X for videos.`, cost);
-      return;
-    }
-    setRequested(v);
     track({ kind: "search", q: v });
     void navigate({ search: { q: v } });
   };
@@ -120,7 +103,6 @@ function SearchPage() {
   const videos = sortSearchResults(res.data ?? [], sort);
   // A new search starts over in relevance order.
   useEffect(() => setSort("relevant"), [q]);
-  const coinError = res.error instanceof ApiError && res.error.code === "coins";
 
   return (
     <AppShell>
@@ -160,18 +142,6 @@ function SearchPage() {
             maxLength={100}
             className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
           />
-          {!text && (
-            <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground">
-              {freeLeft > 0 ? (
-                "Free"
-              ) : (
-                <>
-                  <CoinIcon className="size-4" />
-                  {cost}
-                </>
-              )}
-            </span>
-          )}
           {text && (
             <button
               type="button"
@@ -216,19 +186,6 @@ function SearchPage() {
               ))}
             </div>
           </div>
-        ) : !cached && requested !== q && !res.data ? (
-          <StatusMessage
-            title={`Search “${q}”?`}
-            action={
-              <button type="button" className={pillButton} onClick={() => go(q)}>
-                {freeLeft > 0 ? "Search free" : `Search · ${cost} coin`}
-              </button>
-            }
-          >
-            {freeLeft > 0
-              ? `${freeLeft} free searches left today.`
-              : `Searching X costs ${cost} coin.`}
-          </StatusMessage>
         ) : res.isPending ? (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {Array.from({ length: 10 }, (_, i) => (
@@ -236,20 +193,7 @@ function SearchPage() {
             ))}
           </div>
         ) : res.isError ? (
-          <StatusMessage
-            title={coinError ? "You're out of coins" : "Search didn't work"}
-            action={
-              coinError ? (
-                <button type="button" className={pillButton} onClick={() => openCoins()}>
-                  Buy coins
-                </button>
-              ) : undefined
-            }
-          >
-            {coinError
-              ? `Today's free searches are used up. Each search costs ${cost} coin.`
-              : res.error.message}
-          </StatusMessage>
+          <StatusMessage title="Search didn't work">{res.error.message}</StatusMessage>
         ) : videos.length === 0 ? (
           <StatusMessage title={`No videos for “${q}”`}>
             Try a different word or a broader topic.

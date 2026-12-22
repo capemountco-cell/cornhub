@@ -12,7 +12,6 @@ import {
   AdminError,
   adminCall,
   creditsToDollars,
-  money,
   type AdminCreator,
   type AdminStats,
   type FeedConfig,
@@ -272,9 +271,6 @@ function Dashboard({
                 <TabsTrigger value="searches" className={tab}>
                   Searches
                 </TabsTrigger>
-                <TabsTrigger value="money" className={tab}>
-                  Coins & sales
-                </TabsTrigger>
                 <TabsTrigger value="rankings" className={tab}>
                   Rankings
                 </TabsTrigger>
@@ -316,9 +312,6 @@ function Dashboard({
               </TabsContent>
               <TabsContent value="searches">
                 <SearchTable data={q.data} />
-              </TabsContent>
-              <TabsContent value="money">
-                <Money data={q.data} adminKey={adminKey} />
               </TabsContent>
               <TabsContent value="rankings">
                 <Rankings data={q.data} adminKey={adminKey} onDone={reload} />
@@ -396,41 +389,18 @@ function Overview({ data }: { data: AdminStats }) {
           sub={`${pct}% of the daily cap · ${creditsToDollars(data.creditsToday)}`}
         />
         <Stat
-          label="Free searches left today"
-          value={`${data.freeSearchesLeft} / ${data.limits.freeSearchesPerDay}`}
-          sub="Shared by everyone"
-        />
-        <Stat
           label={`Visitors, ${period}`}
           value={compact(data.stats.totals.visitors)}
           sub={`${compact(sum(d, (r) => r.views))} video views`}
         />
-        <Stat
-          label={`Revenue, ${period}`}
-          value={money(sum(d, (r) => r.revenue_cents))}
-          sub={`${money(data.stats.totals.revenue_cents)} all time`}
-        />
-        <Stat
-          label={`Searches, ${period}`}
-          value={compact(sum(d, (r) => r.searches))}
-          sub={`${compact(sum(d, (r) => r.free_searches))} free`}
-        />
-        <Stat label={`Paid refreshes, ${period}`} value={compact(sum(d, (r) => r.refreshes))} />
+        <Stat label={`Searches, ${period}`} value={compact(sum(d, (r) => r.searches))} />
         <Stat
           label={`Credits spent, ${period}`}
           value={compact(sum(d, (r) => r.credits))}
           sub={creditsToDollars(sum(d, (r) => r.credits))}
         />
-        <Stat
-          label="Coins held by users"
-          value={compact(data.stats.totals.coins_outstanding)}
-          sub={`${data.stats.totals.wallets} wallets`}
-        />
       </div>
-      <p className="text-[12px] text-muted-foreground">
-        Days are UTC. Payments:{" "}
-        {data.payments ? `Stripe (${data.stripeMode ?? "unknown"} mode)` : "Stripe key not set"}.
-      </p>
+      <p className="text-[12px] text-muted-foreground">Days are UTC.</p>
     </div>
   );
 }
@@ -457,18 +427,7 @@ function DailyTable({ data }: { data: AdminStats }) {
         <table className="w-full text-[14px]">
           <thead className="border-b">
             <tr>
-              {[
-                "Day",
-                "Visitors",
-                "Views",
-                "Searches",
-                "Free",
-                "Refreshes",
-                "Coins spent",
-                "Coins sold",
-                "Revenue",
-                "Credits",
-              ].map((h) => (
+              {["Day", "Visitors", "Views", "Searches", "Credits"].map((h) => (
                 <th key={h} className={th}>
                   {h}
                 </th>
@@ -482,11 +441,6 @@ function DailyTable({ data }: { data: AdminStats }) {
                 <td className={td}>{r.visitors}</td>
                 <td className={td}>{r.views}</td>
                 <td className={td}>{r.searches}</td>
-                <td className={td}>{r.free_searches}</td>
-                <td className={td}>{r.refreshes}</td>
-                <td className={td}>{r.coins_spent}</td>
-                <td className={td}>{r.coins_sold}</td>
-                <td className={td}>{money(r.revenue_cents)}</td>
                 <td className={td}>
                   {compact(r.credits)}
                   <span className="text-muted-foreground"> · {creditsToDollars(r.credits)}</span>
@@ -573,7 +527,6 @@ function SearchTable({ data }: { data: AdminStats }) {
               <tr>
                 <th className={th}>Search</th>
                 <th className={th}>Times</th>
-                <th className={th}>Free</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -583,7 +536,6 @@ function SearchTable({ data }: { data: AdminStats }) {
                     {r.query}
                   </td>
                   <td className={td}>{r.searches}</td>
-                  <td className={td}>{r.free}</td>
                 </tr>
               ))}
             </tbody>
@@ -892,103 +844,6 @@ function Creators({ adminKey }: { adminKey: string }) {
   );
 }
 
-function Money({ data, adminKey }: { data: AdminStats; adminKey: string }) {
-  const [device, setDevice] = useState("");
-  const [coins, setCoins] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function grant(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setMsg(null);
-    try {
-      const r = await adminCall<{ balance: number }>(adminKey, "admin_grant", {
-        device,
-        coins: Number(coins),
-      });
-      setMsg(`Done. That device now has ${r.balance} coins.`);
-      setCoins("");
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Couldn't change coins");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const t = data.stats.totals;
-  return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Recent purchases" className="lg:col-span-2">
-        {!data.stats.purchases.length ? (
-          <p className="text-[14px] text-muted-foreground">No purchases yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[14px]">
-              <thead className="border-b">
-                <tr>
-                  <th className={th}>When</th>
-                  <th className={th}>Coins</th>
-                  <th className={th}>Paid</th>
-                  <th className={th}>Device</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {data.stats.purchases.map((p) => (
-                  <tr key={p.created_at + p.device_id}>
-                    <td className={td}>{new Date(p.created_at).toLocaleString()}</td>
-                    <td className={td}>{p.coins}</td>
-                    <td className={td}>{p.cents == null ? "—" : money(p.cents)}</td>
-                    <td className="px-3 py-2 font-mono text-[12px]">
-                      <button
-                        type="button"
-                        className="hover:underline"
-                        onClick={() => setDevice(p.device_id)}
-                      >
-                        {p.device_id}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="mt-3 text-[13px] text-muted-foreground">
-          {t.purchases} purchases · {money(t.revenue_cents)} all time. Refunds are handled in your
-          Stripe dashboard.
-        </p>
-      </Card>
-      <Card title="Give or remove coins">
-        <form onSubmit={grant} className="space-y-3">
-          <label className="block space-y-1 text-[13px] font-semibold">
-            Device id
-            <Input
-              value={device}
-              onChange={(e) => setDevice(e.target.value)}
-              placeholder="Click one in the purchases list"
-              className="font-mono text-[12px]"
-            />
-          </label>
-          <label className="block space-y-1 text-[13px] font-semibold">
-            Coins (negative removes)
-            <Input
-              type="number"
-              inputMode="numeric"
-              value={coins}
-              onChange={(e) => setCoins(e.target.value)}
-            />
-          </label>
-          <Button type="submit" disabled={busy || !device || !coins} className="w-full">
-            {busy ? "Saving…" : "Apply"}
-          </Button>
-          {msg && <p className="text-[13px]">{msg}</p>}
-        </form>
-      </Card>
-    </div>
-  );
-}
-
 function Rankings({
   data,
   adminKey,
@@ -1161,8 +1016,6 @@ function LimitsForm({
     setForm((f) => ({ ...f, feed: { ...f.feed, weights: { ...f.feed.weights, [k]: v } } }));
   // Re-mounts the word lists when the form is reset from outside them.
   const [listKey, setListKey] = useState(0);
-  const setPack = (i: number, k: "coins" | "cents" | "id", v: string | number) =>
-    setForm((f) => ({ ...f, packs: f.packs.map((p, j) => (j === i ? { ...p, [k]: v } : p)) }));
 
   // Daily credits if every ranking refreshes on schedule (about 300 credits a page).
   const scheduled = RANGES.reduce(
@@ -1234,54 +1087,8 @@ function LimitsForm({
         </div>
         <p className="mt-3 text-[13px] text-muted-foreground">
           Scheduled ranking pulls use about {compact(Math.round(scheduled))} credits a day (
-          {creditsToDollars(scheduled)}), before searches and paid refreshes.
+          {creditsToDollars(scheduled)}), before searches.
         </p>
-      </Card>
-
-      <Card title="Searches and refreshes">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <NumberField
-            label="Free searches per day"
-            value={form.freeSearchesPerDay}
-            onChange={(n) => set("freeSearchesPerDay", n)}
-            help="Shared by everyone, resets at midnight UTC. 0 = every search costs coins."
-          />
-          <NumberField
-            label="Search cost"
-            value={form.searchCost}
-            onChange={(n) => set("searchCost", n)}
-            suffix="coins"
-            help="After the free searches run out. 0 = searches are always free."
-          />
-          <NumberField
-            label="Refresh cost"
-            value={form.refreshCost}
-            onChange={(n) => set("refreshCost", n)}
-            suffix="coins"
-            help="For the visible “refresh now” button. 0 = free."
-          />
-          <NumberField
-            label="Free refreshes"
-            value={form.freeRefreshesPerDay ?? 3}
-            onChange={(n) => set("freeRefreshesPerDay", n)}
-            suffix="per day"
-            help="Each device's refreshes before one costs coins. Resets at midnight UTC."
-          />
-          <NumberField
-            label="People filter unlock"
-            value={form.peopleFilterCost ?? 1000}
-            onChange={(n) => set("peopleFilterCost", n)}
-            suffix="coins"
-            help="One-time price to show only women or only men. 0 = free for everyone."
-          />
-          <NumberField
-            label="Refresh cooldown"
-            value={form.refreshCooldownMin}
-            onChange={(n) => set("refreshCooldownMin", n)}
-            suffix="minutes"
-            help="Nobody can refresh the same ranking again for this long."
-          />
-        </div>
       </Card>
 
       <Card title="Rankings">
@@ -1445,70 +1252,6 @@ function LimitsForm({
               onChange={(v) => setFeed("blockedHandles", v)}
             />
           </div>
-        </div>
-      </Card>
-
-      <Card title="Coin packs (Stripe)">
-        <div className="space-y-2">
-          {form.packs.map((p, i) => (
-            <div key={i} className="flex flex-wrap items-end gap-2">
-              <label className="space-y-1 text-[12px] font-semibold">
-                Name
-                <Input
-                  value={p.id}
-                  onChange={(e) => setPack(i, "id", e.target.value)}
-                  className="h-9 w-28"
-                />
-              </label>
-              <label className="space-y-1 text-[12px] font-semibold">
-                Coins
-                <Input
-                  type="number"
-                  value={Number.isFinite(p.coins) ? p.coins : ""}
-                  onChange={(e) => setPack(i, "coins", Number(e.target.value))}
-                  className="h-9 w-28"
-                />
-              </label>
-              <label className="space-y-1 text-[12px] font-semibold">
-                Price (USD)
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={Number.isFinite(p.cents) ? p.cents / 100 : ""}
-                  onChange={(e) => setPack(i, "cents", Math.round(Number(e.target.value) * 100))}
-                  className="h-9 w-28"
-                />
-              </label>
-              <Button
-                variant="ghost"
-                disabled={form.packs.length <= 1}
-                onClick={() =>
-                  set(
-                    "packs",
-                    form.packs.filter((_, j) => j !== i),
-                  )
-                }
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
-          {form.packs.length < 6 && (
-            <Button
-              variant="outline"
-              onClick={() =>
-                set("packs", [
-                  ...form.packs,
-                  { id: `pack${form.packs.length + 1}`, coins: 100, cents: 199 },
-                ])
-              }
-            >
-              Add pack
-            </Button>
-          )}
-          <p className="text-[12px] text-muted-foreground">
-            Minimum price $0.50. Names: lowercase letters, numbers, - or _.
-          </p>
         </div>
       </Card>
 

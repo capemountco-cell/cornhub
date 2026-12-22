@@ -46,6 +46,7 @@ import {
   vetCreator,
   ADULT_SITE,
   ADULT_HARVEST_TERMS,
+  COINS,
   ADULT_DISCOVERY_SITES,
   discoveryQuery,
   creatorTopics,
@@ -200,6 +201,18 @@ async function getLimits(): Promise<Limits> {
     if (r.ok) value = parseLimits(((await r.json()) as { limits: unknown }[])[0]?.limits ?? {});
   } catch (e) {
     console.error("limits", e);
+  }
+  // Cornhub has no coins: searches and filters cost nothing, and there are no packs to sell.
+  if (!COINS) {
+    value = {
+      ...value,
+      searchCost: 0,
+      refreshCost: 0,
+      peopleFilterCost: 0,
+      topicFilterCost: 0,
+      violenceFilterCost: 0,
+      packs: [],
+    };
   }
   limitsCache = { at: Date.now(), value };
   return value;
@@ -4710,6 +4723,15 @@ Deno.serve(async (req) => {
   const p = new URL(req.url).searchParams;
   const action = p.get("action") ?? "feed";
   await loadRemoved().catch(() => {});
+  // Cornhub has no coins: nothing to buy, refresh, unlock or grant.
+  if (
+    !COINS &&
+    ["refresh", "unlock", "checkout", "claim", "admin_grant", "wallet", "checkout_done"].includes(
+      action,
+    )
+  ) {
+    return json({ error: "Not available" }, 410);
+  }
   if (req.method === "POST") {
     try {
       switch (action) {
