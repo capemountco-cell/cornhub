@@ -206,43 +206,39 @@
   }
 }
 
-/* Player seek bar: a thin line while playing, a fatter one with a thumb while paused. */
+/* Player seek bar: a 4px line inside a tall (40px) touch area, with a thumb to drag. */
 input[type="range"].seek {
   appearance: none;
   background: transparent;
 }
 input[type="range"].seek::-webkit-slider-runnable-track {
-  height: 3px;
-  border-radius: 3px;
+  height: 4px;
+  border-radius: 4px;
   background: linear-gradient(to right, #fff var(--p, 0%), rgb(255 255 255 / 0.3) var(--p, 0%));
 }
 input[type="range"].seek::-moz-range-track {
-  height: 3px;
-  border-radius: 3px;
+  height: 4px;
+  border-radius: 4px;
   background: linear-gradient(to right, #fff var(--p, 0%), rgb(255 255 255 / 0.3) var(--p, 0%));
 }
 input[type="range"].seek::-webkit-slider-thumb {
   appearance: none;
-  width: 0;
-  height: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 4px rgb(0 0 0 / 0.4);
 }
 input[type="range"].seek::-moz-range-thumb {
-  width: 0;
-  height: 0;
+  width: 16px;
+  height: 16px;
   border: 0;
-}
-input[type="range"].seek-paused::-webkit-slider-thumb {
-  width: 12px;
-  height: 12px;
-  margin-top: -4.5px;
   border-radius: 50%;
   background: #fff;
 }
-input[type="range"].seek-paused::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
+input[type="range"].seek:active::-webkit-slider-thumb {
+  transform: scale(1.3);
 }
 
 /* Safari draws its own play triangle over a video it won't start (Low Power Mode, autoplay off).
