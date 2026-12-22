@@ -21,6 +21,11 @@ import {
   videoFeatures,
   type Video,
   STORY_GAP,
+  crowdBoost,
+  explicitLevel,
+  explicitPrior,
+  CROWD_MAX,
+  CROWD_MIN,
 } from "../../backend/twitpic-api/parse.ts";
 
 const NOW = Date.parse("2026-12-08T12:00:00Z");
@@ -513,5 +518,65 @@ describe("segments (kind × who is shown)", () => {
     expect(matchScore(["p:female"], big, tasteScale(big))).toBeGreaterThan(
       matchScore(["p:female"], new Map([["p:female", 20]]), tasteScale(big)),
     );
+  });
+});
+
+describe("explicitness and the crowd", () => {
+  it("steps the explicit score into levels the taste learns", () => {
+    expect(explicitLevel(undefined)).toBeUndefined();
+    expect(explicitLevel(0.2)).toBe("tease");
+    expect(explicitLevel(0.6)).toBe("explicit");
+    expect(explicitLevel(0.95)).toBe("full");
+    const f = videoFeatures({
+      text: "hi",
+      author: { handle: "A" },
+      explicit: 0.97,
+      scene: ["bed", "lingerie"],
+      tags: ["solo"],
+    });
+    expect(f).toEqual(expect.arrayContaining(["x:full", "s:bed", "s:lingerie", "v:solo"]));
+  });
+
+  it("learns a viewer's level from what they watch", () => {
+    const d = tasteDeltas([{ kind: "like", id: "1", value: null, q: null }], () => [
+      "x:full",
+      "s:bed",
+    ]);
+    expect(d.get("x:full")!).toBeGreaterThan(d.get("s:bed")!);
+    expect(d.get("s:bed")!).toBeGreaterThan(0);
+  });
+
+  it("leads with explicit videos only until the taste has a level", () => {
+    expect(explicitPrior(1, new Map())).toBeGreaterThan(explicitPrior(0.1, new Map()));
+    expect(explicitPrior(1, new Map([["x:tease", 2]]))).toBe(1);
+    expect(explicitPrior(0.1, new Map([["x:tease", 2]]))).toBe(1);
+  });
+
+  it("boosts videos that hold viewers and stays near neutral with little evidence", () => {
+    const views = new Map<string, number[]>([
+      ["held", [1, 1, 0.4, 1, 0.4, 1, 1, 0.4, 1, 1, 1, 1]],
+      ["skipped", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+      ["new", [1]],
+    ]);
+    const b = crowdBoost(views);
+    expect(b.get("held")!).toBeGreaterThan(1.2);
+    expect(b.get("skipped")!).toBeLessThan(0.8);
+    expect(Math.abs(b.get("new")! - 1)).toBeLessThan(0.25);
+    for (const v of b.values()) {
+      expect(v).toBeGreaterThanOrEqual(CROWD_MIN);
+      expect(v).toBeLessThanOrEqual(CROWD_MAX);
+    }
+    expect(crowdBoost(new Map()).size).toBe(0);
+  });
+
+  it("ranks by crowd and explicitness for a new viewer", () => {
+    const a = { ...vid("1", "a", "x"), explicit: 0.1 };
+    const b = { ...vid("2", "b", "x"), explicit: 0.99 };
+    expect(rankForYou([a, b], new Map(), { nowMs: NOW, limit: 2 })[0]!.id).toBe("2");
+    const crowd = new Map([
+      ["1", CROWD_MAX],
+      ["2", CROWD_MIN],
+    ]);
+    expect(rankForYou([a, b], new Map(), { nowMs: NOW, limit: 2, crowd })[0]!.id).toBe("1");
   });
 });

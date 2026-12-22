@@ -165,6 +165,7 @@ import {
   kindOf,
   type Kind,
   rankForYou,
+  crowdBoost,
   relatedCount,
   spacedOutAuthors,
   type Limits,
@@ -892,6 +893,35 @@ function isRemoved(handle: string | null | undefined): boolean {
   return removedByAdmin.set.has(h) || (ADULT_SITE && !approvedCreators.has(h));
 }
 
+/** vet_note prefix of a creator put on hold; automatic vetting never approves one again. */
+const HELD_NOTE = "held:";
+
+/**
+ * Puts a creator on hold when one of their videos may show a minor (the 18+ check, or a visitor's
+ * report): they lose their approval, so none of their videos shows anywhere and none are fetched,
+ * until the admin reviews them and adds them again in Creators.
+ */
+async function holdCreator(
+  handle: string | null | undefined,
+  tweetId: string | null,
+  why: string,
+): Promise<void> {
+  if (!ADULT_SITE || !handle) return;
+  const h = handle.toLowerCase();
+  approvedCreators.delete(h);
+  const r = await db(`twitpic_creators?handle=eq.${encodeURIComponent(h)}&approved=is.true`, {
+    method: "PATCH",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({
+      approved: false,
+      pinned: false,
+      vetted_at: new Date().toISOString(),
+      vet_note: `${HELD_NOTE} ${why}${tweetId ? ` (video ${tweetId})` : ""}`,
+    }),
+  }).catch(() => null);
+  if (r?.ok && ((await r.json()) as unknown[]).length) console.log(`held creator ${h}: ${why}`);
+}
+
 // ---------- cache ----------
 
 /** Saves videos. `sensitive` marks them as X-sensitive (they came from a "-filter:safe" search). */
@@ -1192,6 +1222,7 @@ const adultReady = () => !!adultKey() && Date.now() >= adultPausedUntil;
 
 type AdultRow = {
   tweet_id: string;
+  author_handle?: string | null;
   poster_url: string | null;
   text: string;
   author_name: string;
@@ -1229,7 +1260,7 @@ async function checkAdult(ids: string[]): Promise<Set<string>> {
   const adult = new Set<string>();
   if (!ids.length || !adultReady()) return adult;
   const r = await db(
-    `twitpic_videos?select=tweet_id,poster_url,text,author_name,people,visual_tags&adult=is.null&tweet_id=in.(${ids
+    `twitpic_videos?select=tweet_id,author_handle,poster_url,text,author_name,people,visual_tags&adult=is.null&tweet_id=in.(${ids
       .map((i) => `"${i}"`)
       .join(",")})`,
   );
@@ -1247,6 +1278,7 @@ async function checkAdult(ids: string[]): Promise<Set<string>> {
           ? false
           : result.verdict;
       if (verdict) adult.add(row.tweet_id);
+      if (verdict === "minor") await holdCreator(row.author_handle, row.tweet_id, "possible minor");
       const scores = { adult_score: result.sexual, minor_score: result.minors };
       await db(`twitpic_videos?tweet_id=eq.${row.tweet_id}`, {
         method: "PATCH",
@@ -2947,6 +2979,55 @@ function favouriteAuthors(taste: Map<string, number>): string[] {
     .map(([f]) => f.slice(2));
 }
 
+/**
+ * For you is stricter than the 18+ check: a video whose minor score reaches even half of
+ * MINOR_SCORE, or that has not been checked yet, never appears there.
+ */
+const FORYOU_MINOR_MAX = MINOR_SCORE / 2;
+
+/** Videos with a report the admin hasn't dismissed: For you leaves them out. */
+function reportedIds(): Promise<Set<string>> {
+  return cached("reported", 60_000, 10 * 60_000, async () => {
+    const rows = await dbAll<{ tweet_id: string | null }>(
+      "twitpic_reports?select=tweet_id&tweet_id=not.is.null&status=neq.dismissed",
+      20_000,
+    );
+    return new Set(rows.flatMap((x) => (x.tweet_id ? [x.tweet_id] : [])));
+  });
+}
+
+/** How every device engaged with each video in the last 30 days (see crowdBoost), from memory. */
+function crowdOf(): Promise<Map<string, number>> {
+  return cached("crowd", 10 * 60_000, 60 * 60_000, async () => {
+    const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+    const rows = await dbAll<{
+      device_id: string;
+      tweet_id: string | null;
+      kind: string;
+      value: number | null;
+    }>(
+      "twitpic_events?select=device_id,tweet_id,kind,value&kind=in.(view,watch,skip,like)" +
+        `&created_at=gte.${encodeURIComponent(since)}`,
+      100_000,
+    );
+    // Each device's best engagement with each video.
+    const best = new Map<string, Map<string, number>>();
+    for (const x of rows) {
+      if (!x.tweet_id) continue;
+      const per = best.get(x.tweet_id) ?? new Map<string, number>();
+      const e =
+        x.kind === "like"
+          ? engagementOf(true, undefined)
+          : x.kind === "watch"
+            ? engagementOf(false, x.value ?? 0)
+            : 0;
+      per.set(x.device_id, Math.max(per.get(x.device_id) ?? 0, e));
+      best.set(x.tweet_id, per);
+    }
+    return crowdBoost(new Map([...best].map(([id, per]) => [id, [...per.values()]])));
+  });
+}
+
 /** The device's "For you" page: stored videos it hasn't watched, ranked by its taste. */
 async function forYou(req: Request, p: URLSearchParams, retried = false): Promise<Response> {
   const device = deviceOf(req);
@@ -2978,6 +3059,8 @@ async function forYou(req: Request, p: URLSearchParams, retried = false): Promis
   // Videos of any age: the viewer decides when they're done, not a date.
   const filter = [
     plan.where,
+    // Checked by the 18+ check and well clear of its minor cut-off (see FORYOU_MINOR_MAX).
+    `minor_score=lt.${FORYOU_MINOR_MAX}`,
     people === "all" ? "" : `people=eq.${people}`,
     topicWhere(topics, parsePairing(p.get("pair"))),
   ]
@@ -3010,6 +3093,8 @@ async function forYou(req: Request, p: URLSearchParams, retried = false): Promis
     })
     .catch(() => [] as Video[]);
   background(byAuthorsP);
+  const reportedP = reportedIds().catch(() => new Set<string>());
+  const crowdP = crowdOf().catch(() => new Map<string, number>());
   const [general, adultRows, newest, longTaste, seen, acted] = await Promise.all([
     timed("general", shared(`select=*&${filter}&order=like_count.desc&limit=1000`)),
     // With 18+ on "show" (on "only" every row is 18+ already).
@@ -3100,6 +3185,9 @@ async function forYou(req: Request, p: URLSearchParams, retried = false): Promis
     ),
   );
   for (const more of segRows) rows = mergeUnique(rows, more);
+  // Anything reported (and not dismissed by the admin) stays off For you.
+  const [reported, crowd] = await timed("crowd", Promise.all([reportedP, crowdP]));
+  if (reported.size) rows = rows.filter((v) => !reported.has(v.id));
   for (const v of rows) byId.set(v.id, v);
   // The admin's blocked words/handles, duration limits and de-duplication apply here too. Liked
   // videos never come back: they live on the Likes page. De-duplication runs over the unseen videos
@@ -3147,6 +3235,7 @@ async function forYou(req: Request, p: URLSearchParams, retried = false): Promis
     gravity: lim.feed.gravity,
     kindBoost,
     segmentBoost,
+    crowd,
   };
   // Unseen videos first, always; a video already seen comes back only once nothing unseen is left.
   // Ranked three deep, then spread so clips of one story (fan re-cuts of the same moment) don't
@@ -4048,7 +4137,9 @@ async function vetStep(): Promise<void> {
     const retry = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const r = await db(
       "twitpic_creators?approved=is.false&removed=is.false" +
-        `&or=(vetted_at.is.null,vetted_at.lt.${encodeURIComponent(retry)})` +
+        // A held creator (see holdCreator) waits for the admin, never for a re-vet.
+        `&and=(or(vetted_at.is.null,vetted_at.lt.${encodeURIComponent(retry)}),` +
+        `or(vet_note.is.null,vet_note.not.like.${encodeURIComponent(HELD_NOTE)}*))` +
         `&select=handle,screen_name&order=vetted_at.asc.nullsfirst&limit=${VET_PER_STEP}`,
     );
     if (!r.ok) return;
@@ -4666,6 +4757,8 @@ async function report(req: Request): Promise<Response> {
       });
     }
   }
+  // A report of a possible minor puts the whole account on hold, as the 18+ check does.
+  if (reason === "minor") await holdCreator(author, id, "reported: possible minor");
   const device =
     typeof body["device"] === "string" && isVoterId(body["device"]) ? body["device"] : null;
   const r = await db("twitpic_reports", {
