@@ -29,8 +29,8 @@ import { flushEvents, track, useWatchTracking } from "@/lib/twitpic/taste";
 import type { Video } from "@/lib/twitpic/types";
 import { dropSnapshot, readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 
-/** One full-length video (Eporner, Pornhub) comes after every this many of the feed's own. */
-const FEED_FULL_EVERY = 5;
+/** One full-length video (Eporner, Pornhub) comes after every this many of the feed's own: every 3rd slide. */
+const FEED_FULL_EVERY = 2;
 
 /** A slide of the feed: one of its own videos (with its place in the list), or a full video. */
 type Slide = { kind: "own"; video: Video; own: number } | { kind: "full"; video: FullVideo };
