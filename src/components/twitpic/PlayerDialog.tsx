@@ -334,14 +334,6 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                aria-label={`Playback speed ${rate}x`}
-                className="pointer-events-auto grid h-11 min-w-11 place-items-center text-[15px] font-bold drop-shadow"
-                onClick={() => setRate((r) => SPEEDS[(SPEEDS.indexOf(r) + 1) % SPEEDS.length]!)}
-              >
-                {rate}x
-              </button>
-              <button
-                type="button"
                 aria-label={playback.muted ? "Unmute" : "Mute"}
                 className="pointer-events-auto grid size-11 place-items-center"
                 onClick={toggleSound}
@@ -355,7 +347,11 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
             </div>
           </div>
 
-          <SideRail video={video} />
+          <SideRail
+            video={video}
+            rate={rate}
+            onRate={() => setRate((r) => SPEEDS[(SPEEDS.indexOf(r) + 1) % SPEEDS.length]!)}
+          />
 
           <div className="pointer-events-none absolute bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-4 right-[84px] space-y-1.5">
             <div className="flex items-center gap-1.5 text-[16px] font-bold drop-shadow">
@@ -406,14 +402,22 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
   );
 }
 
-/** TikTok-style column on the right: like (with count), share, open on X. */
-function SideRail({ video }: { video: Video }) {
+/** TikTok-style column on the right: playback speed, like (with count), share, open on X. */
+function SideRail({ video, rate, onRate }: { video: Video; rate: number; onRate: () => void }) {
   const { liked, toggle } = useLike(video);
   const { showOnX } = useSettings();
   const item =
     "pointer-events-auto flex w-14 flex-col items-center gap-0.5 text-[13px] font-bold drop-shadow";
   return (
     <div className="pointer-events-none absolute bottom-[calc(7rem+env(safe-area-inset-bottom))] right-2 flex flex-col items-center gap-[18px]">
+      <button
+        type="button"
+        aria-label={`Playback speed ${rate}x`}
+        className={`${item} min-h-11 justify-center text-[17px]`}
+        onClick={onRate}
+      >
+        {rate}x
+      </button>
       <button
         type="button"
         aria-label={liked ? "Unlike" : "Like"}
