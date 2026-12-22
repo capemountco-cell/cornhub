@@ -6,6 +6,7 @@ import {
   Eye,
   Heart,
   MessageCircle,
+  Pause,
   Play,
   Repeat2,
   Share,
@@ -129,8 +130,8 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
   useWatchTracking(ref, video?.id ?? "", !!video);
   useWatchedHistory(ref, video, !!video);
   const [expanded, setExpanded] = useState(false);
-  // Each video opens with only the picture: the name, caption and counts stay hidden until the
-  // viewer touches, clicks or presses a key, then stay until the next video.
+  // Each video opens with only the picture, as in For you: a tap on it brings everything else
+  // (buttons, name, caption, counts, seek bar) and a center play/pause button; another tap hides it.
   const [details, setDetails] = useState(false);
   const [rate, setRate] = useState(1);
   const swipe = useRef<number | null>(null);
@@ -230,7 +231,6 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
       <div
         className="relative h-dvh w-full max-w-[520px] touch-pan-x overflow-hidden bg-black text-white sm:h-[min(90dvh,900px)] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
-        onPointerDownCapture={() => setDetails(true)}
         style={
           pull > 0
             ? { transform: `translateY(${pull}px)`, opacity: 1 - Math.min(pull / 400, 0.5) }
@@ -282,107 +282,124 @@ export function PlayerDialog({ videos, index, onIndex }: Props) {
         <TapLayer
           key={`tap-${video.id}`}
           video={video}
-          label={playback.playing ? "Pause" : "Play"}
-          onTap={togglePlay}
+          label={details ? "Hide controls" : "Show controls"}
+          onTap={() => setDetails((d) => !d)}
         />
 
-        {!playback.playing && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/40"
+        {details ? (
+          <button
+            type="button"
+            aria-label={playback.playing ? "Pause" : "Play"}
+            onClick={togglePlay}
+            className="absolute left-1/2 top-1/2 z-10 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/40"
           >
-            <Play className="size-9 translate-x-0.5 fill-white text-white" />
-          </div>
+            {playback.playing ? (
+              <Pause className="size-9 fill-white text-white" />
+            ) : (
+              <Play className="size-9 translate-x-0.5 fill-white text-white" />
+            )}
+          </button>
+        ) : (
+          !playback.playing && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/40"
+            >
+              <Play className="size-9 translate-x-0.5 fill-white text-white" />
+            </div>
+          )
         )}
 
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/50 to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-black/75 to-transparent"
-        />
-
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-          <button
-            type="button"
-            aria-label="Close"
-            className="pointer-events-auto grid size-11 place-items-center"
-            onClick={() => onIndex(null)}
-          >
-            <ChevronDown className="size-7 drop-shadow" />
-          </button>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label={`Playback speed ${rate}x`}
-              className="pointer-events-auto grid h-11 min-w-11 place-items-center text-[15px] font-bold drop-shadow"
-              onClick={() => setRate((r) => SPEEDS[(SPEEDS.indexOf(r) + 1) % SPEEDS.length]!)}
-            >
-              {rate}x
-            </button>
-            <button
-              type="button"
-              aria-label={playback.muted ? "Unmute" : "Mute"}
-              className="pointer-events-auto grid size-11 place-items-center"
-              onClick={toggleSound}
-            >
-              {playback.muted ? (
-                <VolumeX className="size-6 drop-shadow" />
-              ) : (
-                <Volume2 className="size-6 drop-shadow" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <SideRail video={video} />
-
-        <div
-          aria-hidden={!details}
-          className={`pointer-events-none absolute bottom-[calc(2.5rem+env(safe-area-inset-bottom))] left-4 right-[84px] space-y-1.5 transition-opacity duration-200 ${details ? "opacity-100" : "opacity-0"}`}
+          className={`transition-opacity duration-200 ${details ? "opacity-100" : "pointer-events-none invisible opacity-0"}`}
         >
-          <div className="flex items-center gap-1.5 text-[16px] font-bold drop-shadow">
-            <span className="truncate">{video.author.name}</span>
-            {video.author.verified && <Verified />}
-            <span className="shrink-0 font-normal text-white/75">· {timeAgo(video.createdAt)}</span>
-          </div>
-          {video.text && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/50 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-black/75 to-transparent"
+          />
+
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
             <button
               type="button"
-              aria-expanded={expanded}
-              tabIndex={details ? 0 : -1}
-              onClick={() => setExpanded((e) => !e)}
-              className={`${details ? "pointer-events-auto" : ""} block w-full whitespace-pre-line text-left text-[15px] leading-snug drop-shadow ${expanded ? "max-h-48 overflow-y-auto" : "line-clamp-2"}`}
+              aria-label="Close"
+              className="pointer-events-auto grid size-11 place-items-center"
+              onClick={() => onIndex(null)}
             >
-              {video.text}
+              <ChevronDown className="size-7 drop-shadow" />
             </button>
-          )}
-          <p className="text-[13px] tabular-nums text-white/70">{statsLine(video)}</p>
-        </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label={`Playback speed ${rate}x`}
+                className="pointer-events-auto grid h-11 min-w-11 place-items-center text-[15px] font-bold drop-shadow"
+                onClick={() => setRate((r) => SPEEDS[(SPEEDS.indexOf(r) + 1) % SPEEDS.length]!)}
+              >
+                {rate}x
+              </button>
+              <button
+                type="button"
+                aria-label={playback.muted ? "Unmute" : "Mute"}
+                className="pointer-events-auto grid size-11 place-items-center"
+                onClick={toggleSound}
+              >
+                {playback.muted ? (
+                  <VolumeX className="size-6 drop-shadow" />
+                ) : (
+                  <Volume2 className="size-6 drop-shadow" />
+                )}
+              </button>
+            </div>
+          </div>
 
-        <div className="absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] flex h-10 items-center gap-2.5 px-4 text-[12px] tabular-nums">
-          {!playback.playing && <span>{clock(playback.time)}</span>}
-          <input
-            type="range"
-            aria-label="Playback position"
-            min={0}
-            max={playback.duration || 0}
-            step={0.1}
-            value={Math.min(playback.time, playback.duration || 0)}
-            onChange={(e) => {
-              const v = el();
-              if (v) v.currentTime = Number(e.target.value);
-            }}
-            style={
-              {
-                "--p": `${playback.duration ? (playback.time / playback.duration) * 100 : 0}%`,
-              } as CSSProperties
-            }
-            className={`seek h-4 flex-1 cursor-pointer ${playback.playing ? "" : "seek-paused"}`}
-          />
-          {!playback.playing && <span>{clock(playback.duration)}</span>}
+          <SideRail video={video} />
+
+          <div className="pointer-events-none absolute bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-4 right-[84px] space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[16px] font-bold drop-shadow">
+              <span className="truncate">{video.author.name}</span>
+              {video.author.verified && <Verified />}
+              <span className="shrink-0 font-normal text-white/75">
+                · {timeAgo(video.createdAt)}
+              </span>
+            </div>
+            {video.text && (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((e) => !e)}
+                className={`pointer-events-auto block w-full whitespace-pre-line text-left text-[15px] leading-snug drop-shadow ${expanded ? "max-h-48 overflow-y-auto" : "line-clamp-2"}`}
+              >
+                {video.text}
+              </button>
+            )}
+            <p className="text-[13px] tabular-nums text-white/70">{statsLine(video)}</p>
+          </div>
+
+          <div className="absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] flex h-14 items-center gap-3 px-5 pb-2 text-[12px] tabular-nums">
+            {!playback.playing && <span>{clock(playback.time)}</span>}
+            <input
+              type="range"
+              aria-label="Playback position"
+              min={0}
+              max={playback.duration || 0}
+              step={0.1}
+              value={Math.min(playback.time, playback.duration || 0)}
+              onChange={(e) => {
+                const v = el();
+                if (v) v.currentTime = Number(e.target.value);
+              }}
+              style={
+                {
+                  "--p": `${playback.duration ? (playback.time / playback.duration) * 100 : 0}%`,
+                } as CSSProperties
+              }
+              className="seek h-10 flex-1 cursor-pointer touch-none"
+            />
+            {!playback.playing && <span>{clock(playback.duration)}</span>}
+          </div>
         </div>
       </div>
     </div>
