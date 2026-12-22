@@ -3260,6 +3260,12 @@ export const CREATOR_PLATFORMS = [
   "iwantclips.com",
   "fanvue.com",
   "pornhub.com",
+  // Cam sites and fan platforms that also verify performers' ID and age.
+  "camsoda.com",
+  "myfreecams.com",
+  "bongacams.com",
+  "admireme.vip",
+  "4based.com",
 ];
 /** Link-in-bio pages: accepted when the bio also names one of the platforms. */
 const LINK_PAGES = [
@@ -3328,6 +3334,31 @@ export function vetCreator(p: CreatorProfile, nowMs = Date.now()): { ok: boolean
   return { ok: false, note: "no creator platform link" };
 }
 
+/** Link-in-bio pages and short links creators put in front of their adult page. */
+const DISCOVERY_LINK_HOSTS = new Set([
+  "linktr.ee",
+  "allmylinks.com",
+  "beacons.ai",
+  "lnk.bio",
+  "link.me",
+  "hoo.be",
+  "solo.to",
+  "carrd.co",
+  "bit.ly",
+  "tinyurl.com",
+  "t.ly",
+  "rebrand.ly",
+  "shorturl.at",
+  "cutt.ly",
+  "linkin.bio",
+  "msha.ke",
+  "snipfeed.co",
+  "fanlink.to",
+]);
+/** Explicit words a link-page or short-link post must also contain to count as adult promotion. */
+const DISCOVERY_ADULT_WORDS =
+  '(nsfw OR porn OR xxx OR onlyfans OR fansly OR "18+" OR nude OR nudes OR horny OR "my OF" OR "link in bio" OR explicit OR spicy OR uncensored)';
+
 /**
  * The 18+ build's creator-finding searches: video posts that link a creator platform. Creators
  * promote their own pages this way, so the people posting are mostly the creators themselves
@@ -3342,6 +3373,17 @@ export const ADULT_DISCOVERY_SITES = [
   "clips4sale.com",
   "chaturbate.com",
   "stripchat.com",
+  "pornhub.com",
+  "justfor.fans",
+  "fancentro.com",
+  "iwantclips.com",
+  "camsoda.com",
+  "myfreecams.com",
+  "bongacams.com",
+  "admireme.vip",
+  "4based.com",
+  // Link pages and short links: only with explicit words (see discoveryQuery).
+  ...DISCOVERY_LINK_HOSTS,
 ];
 /** Fewer likes than the harvest needs: smaller creators count too. */
 export const DISCOVERY_MIN_FAVES = 20;
@@ -3350,7 +3392,8 @@ export const DISCOVERY_MIN_FAVES = 20;
 export function discoveryQuery(site: string): string | null {
   const s = site.toLowerCase().trim();
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(s)) return null;
-  return `url:${s} filter:native_video min_faves:${DISCOVERY_MIN_FAVES} -filter:replies -filter:retweets`;
+  const words = DISCOVERY_LINK_HOSTS.has(s) ? `${DISCOVERY_ADULT_WORDS} ` : "";
+  return `${words}url:${s} filter:native_video min_faves:${DISCOVERY_MIN_FAVES} -filter:replies -filter:retweets`;
 }
 
 /**

@@ -1183,6 +1183,9 @@ describe("creator discovery (18+ build)", () => {
       "url:onlyfans.com filter:native_video min_faves:20 -filter:replies -filter:retweets",
     );
     expect(discoveryQuery("bad site")).toBeNull();
+    // Link pages and short links count only next to explicit words.
+    expect(discoveryQuery("linktr.ee")).toMatch(/^\(nsfw OR porn .*\) url:linktr\.ee /);
+    expect(discoveryQuery("bit.ly")).toContain("url:bit.ly");
   });
 });
 
