@@ -4474,8 +4474,8 @@ async function profileStep(): Promise<void> {
 
 const HARVEST_QUEUE = "harvest:queue";
 const HARVEST_LOCK = "harvest:lock";
-/** A new round starts a day after the last one was planned. */
-const HARVEST_EVERY_MIN = 24 * 60;
+/** A new round starts this long after the last one was planned (creators post several times a day). */
+const HARVEST_EVERY_MIN = ADULT_SITE ? 4 * 60 : 24 * 60;
 /** Search pages read per term (about 20 posts a page, $0.001 a page). */
 const HARVEST_PAGES = 5;
 /** Accounts whose latest posts are read each day (one page each), most indexable videos first. */
@@ -4567,6 +4567,76 @@ async function harvestStep(): Promise<void> {
     console.log(`harvest: ${queue!.tweet_ids.length - items.length} left`);
   } finally {
     await db(`twitpic_fetches?fetch_key=eq.${encodeURIComponent(HARVEST_LOCK)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ fetched_at: "1970-01-01T00:00:00Z" }),
+    }).catch(() => null);
+  }
+}
+
+// ---------- deep read of each creator's past videos (18+ build) ----------
+
+/** How far back each approved creator's timeline is read, once: pages of about 20 posts. */
+const DEEP_PAGES = 15;
+/** Creators read per visit (one page each); a visit's work must end well inside a minute. */
+const DEEP_PER_STEP = 6;
+const DEEP_LOCK = "deep:lock";
+const DEEP_PREFIX = "deep:u:";
+
+/**
+ * The daily harvest only reads each creator's newest page, so their older videos never came in and
+ * the library stayed small. This reads every approved creator's timeline further back, a page per
+ * creator per visit, until DEEP_PAGES pages or the start of the timeline. Progress is kept per
+ * creator in twitpic_fetches ("deep:u:<handle>": next cursor, pages read), within the credit cap.
+ */
+async function deepStep(): Promise<void> {
+  if (!ADULT_SITE || !API_KEY) return;
+  const lim = await getLimits();
+  if (lim.paused || (await creditsToday()) >= lim.dailyCreditCap) return;
+  if (!(await claim(DEEP_LOCK, 2))) return;
+  const deadline = Date.now() + HARVEST_STEP_MS;
+  try {
+    const r = await db(
+      `twitpic_fetches?select=fetch_key,tweet_ids&fetch_key=like.${encodeURIComponent(DEEP_PREFIX)}*&limit=100000`,
+    );
+    const state = new Map<string, string[]>();
+    if (r.ok) {
+      for (const x of (await r.json()) as { fetch_key: string; tweet_ids: string[] }[]) {
+        state.set(x.fetch_key.slice(DEEP_PREFIX.length), x.tweet_ids);
+      }
+    }
+    const due = (await approvedList())
+      .filter((h) => state.get(h.toLowerCase())?.[0] !== "done")
+      .slice(0, DEEP_PER_STEP);
+    for (const handle of due) {
+      if (deadline - Date.now() < 8000) break;
+      const key = handle.toLowerCase();
+      const [cursor = "", pagesRead = "0"] = state.get(key) ?? [];
+      const body = await twitterGet(
+        "/twitter/user/tweets",
+        { userName: handle, ...(cursor ? { cursor } : {}) },
+        deadline,
+      );
+      await addCredits(CALL_CREDITS);
+      const page = parseSearchPage({
+        tweets: Array.isArray(body?.tweets) ? body.tweets : [],
+        has_more: body?.has_more,
+        next_cursor: body?.next_cursor,
+      });
+      if (page.videos.length) await upsertVideos(page.videos, false);
+      const pages = Number(pagesRead) + 1;
+      // Done at the start of the timeline, after DEEP_PAGES pages, or when the account can't be read.
+      const finished = !body || !page.nextCursor || pages >= DEEP_PAGES;
+      await saveFetchIds(
+        DEEP_PREFIX + key,
+        finished ? ["done", String(pages)] : [page.nextCursor!, String(pages)],
+      );
+      console.log(
+        `deep ${handle} page ${pages}: ${page.videos.length} videos${finished ? " (done)" : ""}`,
+      );
+    }
+  } finally {
+    await db(`twitpic_fetches?fetch_key=eq.${encodeURIComponent(DEEP_LOCK)}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ fetched_at: "1970-01-01T00:00:00Z" }),
@@ -4981,7 +5051,7 @@ Deno.serve(async (req) => {
         // not only when someone visits. Each job has its own lock and the daily credit cap.
         const jobs = await Promise.allSettled(
           ADULT_SITE
-            ? [harvestStep(), profileStep(), vetStep()]
+            ? [harvestStep(), profileStep(), vetStep(), deepStep()]
             : [harvestStep(), profileStep(), trendStep(), starStep()],
         );
         return json({
