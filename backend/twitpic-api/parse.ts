@@ -3422,11 +3422,17 @@ const hostOf = (url: string | null | undefined): string | null => {
 const onHost = (host: string | null, hosts: string[]) =>
   !!host && hosts.some((h) => host === h || host.endsWith("." + h));
 
+/** Words in a name or bio that say an account posts adult content of its own. */
+const ADULT_PROFILE_WORDS =
+  /nsfw|\b18\+|🔞|\bxxx\b|\bporn|onlyfans|fansly|\bspicy\b|\bnudes?\b|\blewd|\bhorny\b|\bexplicit\b|uncensored|adult (content|creator|model|entertainer)|\bmilf\b|\bpawg\b|\bslut|\bkink|\bfetish|\bcam ?girl|\bcam ?model|sex ?worker|pornstar|content creator 🔞|\bfree ?trial\b|\bsubscribe\b.*\b(link|page)\b/i;
+
 /**
- * Whether an account found by discovery gets in. Only two things keep one out: anything in its name
- * or bio suggesting minors or non-consent, and repost or leak accounts (their videos show people who
- * never agreed to be posted). Followers, account age and a platform link don't matter; the note
- * records which platform it links, when it does. The admin can still add or remove anyone.
+ * Whether an account found by discovery gets in. Two things keep one out: anything in its name or
+ * bio suggesting minors or non-consent, and repost or leak accounts (their videos show people who
+ * never agreed to be posted). Followers and account age don't matter. It does need some sign that
+ * it is an adult account (a creator platform, or adult words in its name or bio): discovery's link
+ * searches also catch sports, news and film accounts, whose videos don't belong here. The admin can
+ * still add or remove anyone.
  */
 export function vetCreator(p: CreatorProfile): { ok: boolean; note: string } {
   const words = `${p.handle} ${p.name} ${p.bio}`;
@@ -3439,7 +3445,10 @@ export function vetCreator(p: CreatorProfile): { ok: boolean; note: string } {
   if (onHost(host, LINK_PAGES) && (PLATFORM_WORDS.test(p.bio) || OF_WORD.test(p.bio))) {
     return { ok: true, note: `link page ${host}, bio names a platform` };
   }
-  return { ok: true, note: "found by discovery" };
+  if (ADULT_PROFILE_WORDS.test(words) || OF_WORD.test(`${p.name} ${p.bio}`)) {
+    return { ok: true, note: "adult words in profile" };
+  }
+  return { ok: false, note: "no sign of adult content" };
 }
 
 /** Link-in-bio pages and short links creators put in front of their adult page. */
