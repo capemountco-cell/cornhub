@@ -2869,8 +2869,40 @@ export function matchesSensual(v: { text: string; author: { handle: string } }, 
 /** Videos with fewer likes than this stay out of search engines: too slight to rank or to help. */
 export const SEO_MIN_LIKES = 300;
 
+/**
+ * The 18+ build's category pages: one per look the vision model tags. Nothing that suggests youth
+ * (no "petite", "uniform" or similar) and nothing about ethnicity, which a picture can't tell.
+ */
+const ADULT_SEO_TOPICS = [
+  { slug: "solo", tag: "solo", name: "solo" },
+  { slug: "couples", tag: "couple", name: "couple" },
+  { slug: "straight", tag: "pair-mf", name: "straight" },
+  { slug: "lesbian", tag: "pair-ff", name: "lesbian" },
+  { slug: "gay", tag: "pair-mm", name: "gay" },
+  { slug: "group", tag: "group", name: "group" },
+  { slug: "pov", tag: "pov", name: "POV" },
+  { slug: "from-behind", tag: "from-behind", name: "from behind" },
+  { slug: "nude", tag: "nude", name: "nude" },
+  { slug: "lingerie", tag: "lingerie", name: "lingerie" },
+  { slug: "bikini", tag: "bikini", name: "bikini" },
+  { slug: "cosplay", tag: "costume", name: "cosplay" },
+  { slug: "blonde", tag: "blonde", name: "blonde" },
+  { slug: "brunette", tag: "brunette", name: "brunette" },
+  { slug: "redhead", tag: "redhead", name: "redhead" },
+  { slug: "tattooed", tag: "tattoos", name: "tattooed" },
+  { slug: "curvy", tag: "curvy", name: "curvy" },
+  { slug: "muscular", tag: "muscular", name: "muscular" },
+  { slug: "glasses", tag: "glasses", name: "glasses" },
+  { slug: "shower", tag: "shower", name: "shower" },
+  { slug: "bedroom", tag: "bedroom", name: "bedroom" },
+  { slug: "outdoor", tag: "outdoors", name: "outdoor" },
+  { slug: "car", tag: "car", name: "car" },
+  { slug: "gym", tag: "gym", name: "gym" },
+  { slug: "mirror", tag: "mirror", name: "mirror" },
+] as const;
+
 /** Topic pages for search engines: a visual tag, its address and how people search for it. */
-export const SEO_TOPICS = [
+const GENERAL_SEO_TOPICS = [
   { slug: "animals", tag: "animals", name: "animal" },
   { slug: "sports", tag: "sports", name: "sports" },
   { slug: "comedy", tag: "comedy", name: "funny" },
@@ -2888,6 +2920,10 @@ export const SEO_TOPICS = [
   { slug: "concerts", tag: "stage", name: "concert" },
   { slug: "cartoons", tag: "cartoon", name: "cartoon" },
 ] as const;
+
+export const SEO_TOPICS: readonly { slug: string; tag: string; name: string }[] = ADULT_SITE
+  ? ADULT_SEO_TOPICS
+  : GENERAL_SEO_TOPICS;
 
 export type SeoTopic = (typeof SEO_TOPICS)[number];
 

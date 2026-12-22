@@ -1172,8 +1172,9 @@ describe("creator profiles", () => {
     expect(parseUserInfo(null, "a")).toBeNull();
   });
   it("finds a creator's main topics", () => {
-    const vids = [{ tags: ["animals", "selfie"] }, { tags: ["animals", "sports"] }, { tags: [] }];
-    expect(creatorTopics(vids)).toEqual(["animals", "sports"]);
+    // The 18+ build's categories.
+    const vids = [{ tags: ["lingerie", "selfie"] }, { tags: ["lingerie", "pov"] }, { tags: [] }];
+    expect(creatorTopics(vids)).toEqual(["lingerie", "pov"]);
   });
 });
 
