@@ -106,6 +106,8 @@ export const VISUAL_TAGS = [
   // people
   "solo",
   "couple",
+  // a trans performer is shown (kept out of Straight, Gay and Lesbian; see pairingHides)
+  "trans",
   // an ad or promotion rather than a moment
   "promo",
   // who is shown together in a romantic or sexual moment (kissing, intimacy, sex)
@@ -348,10 +350,22 @@ const MEN_TOGETHER_HIDDEN =
   "or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless}," +
   "visual_tags.cs.{solo})))";
 
-/** The pairing tags a viewer's choice hides. */
+/** Videos showing a trans performer: only "All" shows them. */
+export const TRANS_TAG = "trans";
+
+/** The tags a viewer's pairing choice hides: the other pairings, and trans performers. */
 export function pairingHides(p: Pairing): string[] {
   if (p === "all") return [];
-  return Object.values(PAIR_TAGS).filter((t) => t !== PAIR_TAGS[p]);
+  return [...Object.values(PAIR_TAGS).filter((t) => t !== PAIR_TAGS[p]), TRANS_TAG];
+}
+
+/** Words captions use for trans performers (whole words, hashtags included). */
+const TRANS_CAPTION =
+  /(^|[^\p{L}])(trans|transgender|transgirls?|transwom[ae]n|tgirls?|t-girls?|tgurls?|ts ?girls?|ts ?escorts?|shemales?|ladyboys?|trans-?sexual|tranny|trannies|girlcock|gurlcock|#ts|#tscum|#tsbabe)(?![\p{L}])/iu;
+
+/** Tags the caption alone can tell: "trans" when it names a trans performer. */
+export function captionTags(text: string | null | undefined): string[] {
+  return text && TRANS_CAPTION.test(text) ? [TRANS_TAG] : [];
 }
 
 /** Hide / Show / Only for each topic from the request (anything else is "show"). */
@@ -2959,6 +2973,7 @@ const ADULT_SEO_TOPICS = [
   { slug: "straight", tag: "pair-mf", name: "straight" },
   { slug: "lesbian", tag: "pair-ff", name: "lesbian" },
   { slug: "gay", tag: "pair-mm", name: "gay" },
+  { slug: "trans", tag: "trans", name: "trans" },
   { slug: "group", tag: "group", name: "group" },
   { slug: "pov", tag: "pov", name: "POV" },
   { slug: "from-behind", tag: "from-behind", name: "from behind" },
