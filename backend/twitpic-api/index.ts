@@ -2170,7 +2170,17 @@ async function search(req: Request, warm = false): Promise<Response> {
             })
           : Promise.resolve([] as Video[][]);
         const [plainTop, sensitive, latest, fromCreators, wide] = await Promise.all([
-          searchTwitter(searchQuery(raw, lim.feed, "all")!, "Top", lim.searchPages, deadline, true),
+          // A busy X (rate limits) shouldn't sink the search when the other pulls found videos.
+          searchTwitter(
+            searchQuery(raw, lim.feed, "all")!,
+            "Top",
+            lim.searchPages,
+            deadline,
+            true,
+          ).catch((e) => {
+            console.error("plain search", e);
+            return [] as Video[];
+          }),
           searchTwitter(
             searchQuery(raw, lim.feed, "only")!,
             "Top",
@@ -2242,6 +2252,8 @@ async function search(req: Request, warm = false): Promise<Response> {
       // X couldn't be searched just now: answer from what we already have (an older result for the
       // same search, or stored videos that match), and give the coin back.
       ids = await savedResults(state, raw, safety);
+      // Stored 18+ videos that match the search's words count as an answer too.
+      if (sensual) ids = mergeIds(ids, await storedSensual(sensualTerms(raw)));
       if (!free) meta.balance = (await refund(device, cost, "search failed")) ?? meta.balance;
       if (!ids.length) {
         return json(
@@ -4523,6 +4535,7 @@ async function harvestStep(): Promise<void> {
   const ageMin = queue ? (Date.now() - Date.parse(queue.fetched_at)) / 60_000 : Infinity;
   const due = ageMin >= HARVEST_EVERY_MIN;
   if (!due && !queue?.tweet_ids.length) return;
+  if (await searchRunning()) return;
   // One step at a time; a lock left by a cut-off run frees itself after two minutes.
   if (!(await claim(HARVEST_LOCK, 2))) return;
   const deadline = Date.now() + HARVEST_STEP_MS;
@@ -4593,6 +4606,7 @@ async function deepStep(): Promise<void> {
   if (!ADULT_SITE || !API_KEY) return;
   const lim = await getLimits();
   if (lim.paused || (await creditsToday()) >= lim.dailyCreditCap) return;
+  if (await searchRunning()) return;
   if (!(await claim(DEEP_LOCK, 2))) return;
   const deadline = Date.now() + HARVEST_STEP_MS;
   try {
@@ -4642,6 +4656,18 @@ async function deepStep(): Promise<void> {
       body: JSON.stringify({ fetched_at: "1970-01-01T00:00:00Z" }),
     }).catch(() => null);
   }
+}
+
+/**
+ * True while someone's search is pulling from X (marked in the last minute). The background jobs
+ * then wait their turn: they share GetXAPI's rate limit, and a viewer is waiting on the search.
+ */
+async function searchRunning(): Promise<boolean> {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const r = await db(
+    `twitpic_fetches?select=fetch_key&error=eq.${RUNNING}&fetched_at=gt.${encodeURIComponent(since)}&limit=1`,
+  ).catch(() => null);
+  return !!r?.ok && ((await r.json()) as unknown[]).length > 0;
 }
 
 /** A few performers whose account is due: find it (once), then read its latest posts. */
