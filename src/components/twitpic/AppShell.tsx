@@ -20,6 +20,7 @@ export function AppShell({
   bare = false,
   hideBar = false,
   headerLeft,
+  overlay = false,
 }: {
   children: ReactNode;
   bare?: boolean;
@@ -27,11 +28,23 @@ export function AppShell({
   hideBar?: boolean;
   /** Controls for the header's right side, (settings). */
   headerLeft?: ReactNode;
+  /**
+   * Phones: the header floats over the page (no bar, a dark fade behind the logo and buttons) and
+   * the bottom bar fades away while the page scrolls down, as on the home grid.
+   */
+  overlay?: boolean;
 }) {
+  const scrollingDown = useScrollingDown(overlay);
   return (
     <div className="min-h-dvh bg-background font-sans text-foreground">
       {!bare && (
-        <header className="sticky top-0 z-30 border-b border-line/60 bg-background/85 backdrop-blur-xl">
+        <header
+          className={
+            overlay
+              ? "fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/70 via-black/35 to-transparent pb-6 pt-[env(safe-area-inset-top)] md:sticky md:border-b md:border-line/60 md:bg-background/85 md:bg-none md:pb-0 md:pt-0 md:backdrop-blur-xl"
+              : "sticky top-0 z-30 border-b border-line/60 bg-background/85 backdrop-blur-xl"
+          }
+        >
           <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 md:grid md:grid-cols-[1fr_auto_1fr]">
             <nav className="hidden items-center gap-1 md:flex">
               {DESKTOP_NAV.map(({ to, label, icon: Icon }) => (
@@ -51,7 +64,9 @@ export function AppShell({
               aria-label="Cornhub home"
               className="flex min-h-11 items-center md:col-start-2 md:justify-center"
             >
-              <Logo className="max-md:h-[22px]" />
+              <Logo
+                className={`max-md:h-[22px] ${overlay ? "max-md:drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]" : ""}`}
+              />
             </Link>
             <div className="ml-auto flex items-center justify-end gap-2 md:col-start-3">
               {headerLeft && <div className="flex items-center gap-2">{headerLeft}</div>}
@@ -70,9 +85,36 @@ export function AppShell({
         )}
       </main>
       <AgeGate />
-      <MobileBar dark={bare} hidden={hideBar} />
+      <MobileBar dark={bare} hidden={hideBar || scrollingDown} />
     </div>
   );
+}
+
+/**
+ * True while the page is being scrolled down (past the first screenful's top), false once it
+ * scrolls up or is back near the top. Off unless `on`. A focused field keeps it false, so the
+ * search bar never vanishes while typing (the keyboard scrolls the page on iPhones).
+ */
+function useScrollingDown(on: boolean): boolean {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setDown(false);
+      return;
+    }
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const typing = document.activeElement instanceof HTMLInputElement;
+      if (typing || y < 40) setDown(false);
+      else if (y > last + 6) setDown(true);
+      else if (y < last - 6) setDown(false);
+      if (Math.abs(y - last) > 6) last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [on]);
+  return down;
 }
 
 /** Phones: the search field on top, the three tabs (icons only, no labels) under it. */
@@ -128,7 +170,7 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
                   ? "border-transparent bg-gradient-to-t bg-origin-border from-black/85 via-black/55 to-transparent pt-8 text-white"
                   : "bg-background/95 backdrop-blur"
               }`
-        } ${hidden ? "pointer-events-none opacity-0" : ""}`}
+        } ${hidden ? "pointer-events-none translate-y-4 opacity-0" : ""} transition-[opacity,transform] duration-300`}
       >
         <div className="flex items-center gap-3">
           <form
