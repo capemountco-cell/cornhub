@@ -35,6 +35,8 @@ import {
   harvestPlan,
   parseUserInfo,
   vetCreator,
+  captionTags,
+  pairingHides,
   discoveryQuery,
   creatorTopics,
   findPack,
@@ -1023,14 +1025,14 @@ describe("couples filter", () => {
     expect(parsePairing("gay")).toBe("gay");
     expect(topicWhere({}, "all")).toBe("");
     expect(topicWhere({}, "straight")).toBe(
-      "and=(or(visual_tags.is.null,visual_tags.not.ov.{pair-mm,pair-ff}),or(people.is.null,people.neq.male,and(or(adult.is.null,adult.is.false),or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless},visual_tags.cs.{solo}))))",
+      "and=(or(visual_tags.is.null,visual_tags.not.ov.{pair-mm,pair-ff,trans}),or(people.is.null,people.neq.male,and(or(adult.is.null,adult.is.false),or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless},visual_tags.cs.{solo}))))",
     );
     expect(topicWhere({ memes: "hide" }, "lesbian")).toBe(
-      "and=(or(visual_tags.is.null,visual_tags.not.cs.{meme}),or(visual_tags.is.null,visual_tags.not.ov.{pair-mf,pair-mm}),or(people.is.null,people.neq.male,and(or(adult.is.null,adult.is.false),or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless},visual_tags.cs.{solo}))))",
+      "and=(or(visual_tags.is.null,visual_tags.not.cs.{meme}),or(visual_tags.is.null,visual_tags.not.ov.{pair-mf,pair-mm,trans}),or(people.is.null,people.neq.male,and(or(adult.is.null,adult.is.false),or(visual_tags.is.null,visual_tags.not.ov.{couple,nude,topless},visual_tags.cs.{solo}))))",
     );
     // Gay viewers keep 18+ videos of men; only mixed and women-only pairings are hidden.
     expect(topicWhere({}, "gay")).toBe(
-      "and=(or(visual_tags.is.null,visual_tags.not.ov.{pair-mf,pair-ff}))",
+      "and=(or(visual_tags.is.null,visual_tags.not.ov.{pair-mf,pair-ff,trans}))",
     );
   });
 });
@@ -1250,5 +1252,21 @@ describe("creator vetting (18+ build)", () => {
     expect(vetCreator(p({ bio: "17 yo" })).ok).toBe(false);
     expect(vetCreator(p({ name: "Hidden cam clips" })).ok).toBe(false);
     expect(vetCreator(p({ bio: "18+ only, eighteen and over" })).ok).toBe(true);
+  });
+});
+
+describe("trans tag", () => {
+  it("reads it from captions, whole words only", () => {
+    expect(captionTags("New clip 🔥 #tgirl #trans")).toEqual(["trans"]);
+    expect(captionTags("TS girl next door")).toEqual(["trans"]);
+    expect(captionTags("Ladyboy fun")).toEqual(["trans"]);
+    expect(captionTags("transparent lingerie try on")).toEqual([]);
+    expect(captionTags("transatlantic flight")).toEqual([]);
+    expect(captionTags(null)).toEqual([]);
+  });
+  it("is hidden by Straight, Gay and Lesbian, never by All", () => {
+    for (const p of ["straight", "gay", "lesbian"] as const)
+      expect(pairingHides(p)).toContain("trans");
+    expect(pairingHides("all")).toEqual([]);
   });
 });

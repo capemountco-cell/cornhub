@@ -44,6 +44,7 @@ import {
   harvestQuery,
   parseUserInfo,
   vetCreator,
+  captionTags,
   ADULT_SITE,
   ADULT_HARVEST_TERMS,
   COINS,
@@ -1371,7 +1372,8 @@ const peopleReady = () => !!adultKey() && Date.now() >= peoplePausedUntil;
  * Videos tagged before this time get one more look, for what the look has gained since (the meme
  * and violence tags, then the scene description used to find other recordings of a moment).
  */
-const RELOOK_KEY = "look:pairs";
+// "look:trans": everything stored gets one more look for the trans tag.
+const RELOOK_KEY = "look:trans";
 const TOPIC_TAGS_SINCE = "2026-12-31T00:00:00Z";
 let relookRunning = false;
 
@@ -1379,17 +1381,22 @@ let relookRunning = false;
  * The next batch of videos to look at again, older than the stored cursor (newest first). The
  * cursor moves past the batch at once, so two instances don't look at the same videos twice.
  */
-async function relookBatch(): Promise<{ tweet_id: string; poster_url: string }[]> {
+async function relookBatch(): Promise<{ tweet_id: string; poster_url: string; text: string }[]> {
   if (relookRunning) return [];
   const before = (await getFetch(RELOOK_KEY).catch(() => null))?.tweet_ids?.[0] ?? TOPIC_TAGS_SINCE;
   if (before === "done") return [];
   const r = await db(
-    "twitpic_videos?select=tweet_id,poster_url,tweeted_at&hidden=is.false&poster_url=not.is.null" +
+    "twitpic_videos?select=tweet_id,poster_url,text,tweeted_at&hidden=is.false&poster_url=not.is.null" +
       `&visual_tags=not.is.null&tweeted_at=lt.${encodeURIComponent(before)}` +
       `&order=tweeted_at.desc&limit=${PEOPLE_BATCH}`,
   );
   if (!r.ok) return [];
-  const rows = (await r.json()) as { tweet_id: string; poster_url: string; tweeted_at: string }[];
+  const rows = (await r.json()) as {
+    tweet_id: string;
+    poster_url: string;
+    text: string;
+    tweeted_at: string;
+  }[];
   if (!rows.length) {
     await saveFetchIds(RELOOK_KEY, ["done"]);
     return [];
@@ -1407,11 +1414,11 @@ async function classifyPendingPeople(): Promise<void> {
   if (!peopleReady() || classifyingPeople.size >= PEOPLE_BATCH) return;
   const r = await db(
     // Videos without tags yet (who is shown and the tags come from the same look at the poster).
-    "twitpic_videos?select=tweet_id,poster_url&visual_tags=is.null&hidden=is.false&poster_url=not.is.null" +
+    "twitpic_videos?select=tweet_id,poster_url,text&visual_tags=is.null&hidden=is.false&poster_url=not.is.null" +
       `&order=tweeted_at.desc&limit=${PEOPLE_BATCH}`,
   );
   if (!r.ok) return;
-  let rows = ((await r.json()) as { tweet_id: string; poster_url: string }[]).filter(
+  let rows = ((await r.json()) as { tweet_id: string; poster_url: string; text: string }[]).filter(
     (x) => !classifyingPeople.has(x.tweet_id),
   );
   // Nothing new to look at: look again at videos tagged before the meme and violence tags existed,
@@ -1435,7 +1442,7 @@ async function classifyPendingPeople(): Promise<void> {
         await db(`twitpic_videos?tweet_id=eq.${row.tweet_id}`, {
           method: "PATCH",
           headers: { Prefer: "return=minimal" },
-          body: JSON.stringify(lookPatch(look)),
+          body: JSON.stringify(lookPatch(look, row.text)),
         });
         await undoAdultWithoutPerson(row.tweet_id, look);
       }
@@ -1468,11 +1475,11 @@ async function lookBackfill(req: Request, p: URLSearchParams): Promise<Response>
   const offset = Math.min(Math.max(Number(p.get("offset")) || 0, 0), 100_000);
   const limit = Math.min(Math.max(Number(p.get("limit")) || 50, 1), 500);
   const r = await db(
-    "twitpic_videos?select=tweet_id,poster_url&visual_tags=is.null&hidden=is.false&poster_url=not.is.null" +
+    "twitpic_videos?select=tweet_id,poster_url,text&visual_tags=is.null&hidden=is.false&poster_url=not.is.null" +
       `&order=tweeted_at.desc&limit=${limit}&offset=${offset}`,
   );
   if (!r.ok) return json({ error: "db" }, 500);
-  const rows = (await r.json()) as { tweet_id: string; poster_url: string }[];
+  const rows = (await r.json()) as { tweet_id: string; poster_url: string; text: string }[];
   let next = 0;
   let tagged = 0;
   const step = async () => {
@@ -1482,7 +1489,7 @@ async function lookBackfill(req: Request, p: URLSearchParams): Promise<Response>
     await db(`twitpic_videos?tweet_id=eq.${row.tweet_id}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(lookPatch(look)),
+      body: JSON.stringify(lookPatch(look, row.text)),
     });
     await undoAdultWithoutPerson(row.tweet_id, look);
     tagged++;
@@ -1514,10 +1521,11 @@ async function undoAdultWithoutPerson(id: string, look: Look): Promise<void> {
 }
 
 /** The row update for a look: scene words go in visual_tags behind SCENE_PREFIX. */
-function lookPatch(look: Look) {
+function lookPatch(look: Look, text?: string | null) {
+  const tags = [...new Set([...look.tags, ...captionTags(text)])];
   return {
     people: look.people,
-    visual_tags: [...look.tags, ...look.scene.map((w) => SCENE_PREFIX + w)],
+    visual_tags: [...tags, ...look.scene.map((w) => SCENE_PREFIX + w)],
     ...(look.tags.includes(REMOVED_TAG) ? { hidden: true } : {}),
   };
 }
@@ -1550,7 +1558,10 @@ async function lookOf(poster: string): Promise<Look | null> {
               ". When two or more people share a romantic, sensual or sexual moment (kissing, " +
               "cuddling, in bed together, touching or undressing each other, any sex act, " +
               'explicit or not), add "pair-mf" if a man and a woman, "pair-mm" if only men, ' +
-              '"pair-ff" if only women. Always add it for explicit pictures too: it is used ' +
+              '"pair-ff" if only women. Add "trans" when a trans performer is shown (for ' +
+              "example a feminine-presenting person with a penis, or a masculine-presenting " +
+              "person with breasts and a vagina), alone or with others. " +
+              "Always add the pair tag for explicit pictures too: it is used " +
               "only to filter, so leaving it out shows people what they chose not to see. " +
               "Judge from what is shown, not the caption. " +
               'Use "promo" when the video is an ad or promotion: a product, app or software ' +
