@@ -48,6 +48,8 @@ import {
   fullIdParts,
   interleaveFull,
   sortFull,
+  sameTitle,
+  titleQuery,
   type FullVideo,
   fullFitsPairing,
   parseEpornerOrder,
@@ -1684,5 +1686,24 @@ describe("sortFull", () => {
     expect(ids("top-rated")).toBe("cab");
     expect(ids("relevant", "sloppy blowjob")).toBe("bca");
     expect(ids("top-weekly")).toBe("abc");
+  });
+});
+
+describe("finding a removed full video again", () => {
+  it("knows the same title across sources", () => {
+    expect(
+      sameTitle(
+        "I Drop to My Knees and Deepthroat a Big Black Cock in the Lot",
+        "LETSDOEIT - I Drop To My Knees And Deepthroat A Big Black Cock In The Lot",
+      ),
+    ).toBe(true);
+    expect(sameTitle("Sloppy blowjob in the car", "Sloppy blowjob on the beach at night")).toBe(
+      false,
+    );
+  });
+  it("searches a long title by its main words", () => {
+    expect(titleQuery("I Drop to My Knees and Deepthroat a Big Black Cock in the Lot")).toBe(
+      "drop knees deepthroat big black cock lot",
+    );
   });
 });

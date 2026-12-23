@@ -393,6 +393,26 @@ export async function fetchFullVideo(id: string): Promise<FullVideo | null> {
   return ((await res.json()) as { video: FullVideo }).video;
 }
 
+/**
+ * A video to show in place of one its source no longer has: the same one at another source when
+ * its title is known (the hint, or the server's list), else the closest match. Null if none.
+ */
+export async function fetchFullReplacement(
+  id: string,
+  hint: { title: string; kw: string[] } | null,
+  pair?: string,
+): Promise<FullVideo | null> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "full_replace");
+  u.searchParams.set("id", id);
+  if (hint?.title) u.searchParams.set("title", hint.title);
+  if (hint?.kw.length) u.searchParams.set("kw", hint.kw.join(","));
+  if (pair) u.searchParams.set("pair", pair);
+  const res = await fetch(u.toString(), { signal: AbortSignal.timeout(10000) }).catch(() => null);
+  if (!res?.ok) return null;
+  return ((await res.json()) as { video?: FullVideo }).video ?? null;
+}
+
 /** Eporner's "added" time (Central European, no offset) as ISO 8601. */
 function addedIso(added: string): string | undefined {
   const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/.exec(added);

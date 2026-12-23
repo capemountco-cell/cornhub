@@ -4012,6 +4012,52 @@ export function sortFull(videos: FullVideo[], order: EpornerOrder, query: string
   });
 }
 
+/** A title reduced to its words, for telling the same video apart across sources. */
+export function titleWords(title: string): string[] {
+  return title.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/**
+ * Whether two titles name the same video: the same words, or nearly (a site's own prefix or
+ * suffix, "4K", the studio's name), counting a word once.
+ */
+export function sameTitle(a: string, b: string): boolean {
+  const x = new Set(titleWords(a));
+  const y = new Set(titleWords(b));
+  if (x.size < 3 || y.size < 3) return false;
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return shared / Math.max(x.size, y.size) >= 0.8;
+}
+
+/**
+ * The search for a video that's gone: its title's words without the noise of a long title (at
+ * most 8 words, the short and common ones dropped).
+ */
+export function titleQuery(title: string): string {
+  const skip = new Set([
+    "the",
+    "and",
+    "with",
+    "her",
+    "his",
+    "for",
+    "you",
+    "my",
+    "a",
+    "in",
+    "of",
+    "to",
+    "on",
+    "is",
+    "i",
+    "me",
+  ]);
+  return titleWords(title)
+    .filter((w) => w.length > 1 && !skip.has(w))
+    .slice(0, 8)
+    .join(" ");
+}
+
 /** Two sources' lists, one from each in turn (their own order kept). */
 export function interleaveFull(a: FullVideo[], b: FullVideo[]): FullVideo[] {
   const out: FullVideo[] = [];
