@@ -1732,11 +1732,14 @@ async function fullEmbeds(v: FullVideo): Promise<boolean> {
   if (v.source !== "pornhub") return true;
   const known = fullEmbedOk.get(v.id);
   if (known !== undefined) return known;
+  if (Date.now() < fullPausedUntil.pornhub) return true;
   const turn = fullQueues.pornhub.then(async () => {
     const res = await fetch(v.embed, {
       headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "text/html" },
       signal: AbortSignal.timeout(10_000),
     });
+    if (res.status === 403 || res.status === 429)
+      fullPausedUntil.pornhub = Date.now() + FULL_PAUSE_MS;
     if (!res.ok) throw new Error(`pornhub embed ${res.status}`);
     return !/cannot be viewed here/i.test(await res.text());
   });
@@ -1792,8 +1795,10 @@ async function fullRatio(v: FullVideo): Promise<number | null> {
     });
     if (!res.ok) throw new Error(`eporner embed ${res.status}`);
     let r = embedRatio(await res.text());
-    // Most upright videos' thumbnails are padded with black bars, not stretched: those keep their shape.
-    if (r && !isWidescreen(r) && (await thumbPadded(v.thumb))) r = null;
+    // Eporner pads upright videos' thumbnails with black bars (53 of 54 sampled), which keeps
+    // their shape: those are left as they are. Square and 4:3 ones are often stretched instead, so
+    // only those (few) thumbnails are decoded to look for bars.
+    if (r && !isWidescreen(r) && (r < 0.9 || (await thumbPadded(v.thumb)))) r = null;
     fullRatios.set(v.id, r);
     if (fullRatios.size > 20_000) fullRatios.delete(fullRatios.keys().next().value!);
     return r;
@@ -1808,25 +1813,47 @@ async function fullRatio(v: FullVideo): Promise<number | null> {
 
 /**
  * A full video is shown when its thumbnail is safe and it plays on our pages. Its real shape is
- * read alongside, and set on it when it isn't widescreen.
+ * read on the side (never holding a list up): it is set on the video, which lists keep, once known.
  */
 async function fullShowable(v: FullVideo): Promise<boolean> {
-  const [safe, plays, ratio] = await Promise.all([fullThumbSafe(v), fullEmbeds(v), fullRatio(v)]);
-  if (ratio && !isWidescreen(ratio)) v.ratio = ratio;
+  void fullRatio(v).then((r) => {
+    if (r && !isWidescreen(r)) v.ratio = r;
+  });
+  const [safe, plays] = await Promise.all([fullThumbSafe(v), fullEmbeds(v)]);
   return safe && plays;
 }
 
 /** Which source an API address belongs to. */
 const sourceOf = (url: string): FullSource => (url.startsWith(PORNHUB_API) ? "pornhub" : "eporner");
 
+/**
+ * Until when a source is left alone after it refused us (403 or 429) or stopped answering: each
+ * request then fails at once instead of queueing up behind slow failures, and the source isn't
+ * pressed while it limits us.
+ */
+const fullPausedUntil: Record<FullSource, number> = { eporner: 0, pornhub: 0 };
+const FULL_PAUSE_MS = 30 * 60_000;
+
 /** One GET to a source's API, after that source's request before it has finished. */
 async function fullGet(url: string): Promise<unknown> {
   const source = sourceOf(url);
+  if (Date.now() < fullPausedUntil[source]) throw new Error(`${source} paused`);
   const turn = fullQueues[source].then(async () => {
-    const res = await fetch(url, {
-      headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "application/json" },
-      signal: AbortSignal.timeout(15_000),
-    });
+    if (Date.now() < fullPausedUntil[source]) throw new Error(`${source} paused`);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "application/json" },
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (e) {
+      fullPausedUntil[source] = Date.now() + FULL_PAUSE_MS;
+      throw e;
+    }
+    if (res.status === 403 || res.status === 429) {
+      fullPausedUntil[source] = Date.now() + FULL_PAUSE_MS;
+      console.error(`${source} refused (${res.status}): paused 30 minutes`);
+    }
     if (!res.ok) throw new Error(`${source} ${res.status}`);
     return (await res.json()) as unknown;
   });
@@ -2053,27 +2080,37 @@ const FULL_SITEMAP_PAGES = 5;
  * pages of the most popular, read one request at a time. Also the topics with enough of them to be
  * indexed. Built every 6 hours; a removed video drops out at the next build.
  */
-async function fullSitemap(): Promise<{ ids: string[]; topics: string[] }> {
-  const ids = new Set<string>();
+type FullSitemap = {
+  ids: string[];
+  topics: string[];
+  /** Each listed video's thumbnail and title, for the sitemap's image entries (Google Images). */
+  images: { id: string; thumb: string; title: string }[];
+};
+
+async function fullSitemap(): Promise<FullSitemap> {
+  const seen = new Map<string, { id: string; thumb: string; title: string }>();
   const topics: string[] = [];
+  const add = (vs: FullVideo[]) => {
+    for (const v of vs)
+      if (!seen.has(v.id)) seen.set(v.id, { id: v.id, thumb: v.thumb, title: v.title });
+  };
   for (const t of SEO_TOPICS) {
     const { q, pair } = fullQueryFor(t);
     const vs = await fullBoth(q, pair, "most-popular", 1).catch(() => [] as FullVideo[]);
-    for (const v of vs) ids.add(v.id);
+    add(vs);
     if (vs.length >= 4) topics.push(t.slug);
   }
   for (let page = 1; page <= FULL_SITEMAP_PAGES; page++) {
-    const vs = await fullBoth("", "straight", "most-popular", page).catch(() => [] as FullVideo[]);
-    for (const v of vs) ids.add(v.id);
+    add(await fullBoth("", "straight", "most-popular", page).catch(() => [] as FullVideo[]));
   }
-  return { ids: [...ids], topics };
+  return { ids: [...seen.keys()], topics, images: [...seen.values()] };
 }
 
 /** The sitemap's full videos, waiting at most `waitMs` the first time (the build goes on behind). */
-async function fullSitemapSoon(waitMs: number): Promise<{ ids: string[]; topics: string[] }> {
-  const job = cached("full|sitemap", 6 * 60 * 60_000, 24 * 60 * 60_000, fullSitemap);
+async function fullSitemapSoon(waitMs: number): Promise<FullSitemap> {
+  const job = cached("full|sitemap2", 6 * 60 * 60_000, 24 * 60 * 60_000, fullSitemap);
   background(job.catch(() => null));
-  const none = { ids: [] as string[], topics: [] as string[] };
+  const none: FullSitemap = { ids: [], topics: [], images: [] };
   return await Promise.race([
     job.catch(() => none),
     new Promise<typeof none>((r) => setTimeout(() => r(none), waitMs)),
@@ -4301,7 +4338,7 @@ async function seo(p: URLSearchParams): Promise<Response> {
   if (kind === "sitemap") {
     const [body, full] = await Promise.all([
       cached("seo|sitemap", 60 * 60_000, 24 * 60 * 60_000, seoSitemap),
-      ADULT_SITE ? fullSitemapSoon(20_000) : { ids: [], topics: [] },
+      ADULT_SITE ? fullSitemapSoon(20_000) : { ids: [], topics: [], images: [] },
     ]);
     return json(
       {
@@ -4309,6 +4346,7 @@ async function seo(p: URLSearchParams): Promise<Response> {
         // Topic pages now also hold full videos: one with enough of them is worth indexing too.
         topics: [...new Set([...body.topics, ...full.topics])],
         full: full.ids,
+        fullImages: full.images,
       },
       200,
       // A sitemap built before the full videos were ready is kept only briefly.

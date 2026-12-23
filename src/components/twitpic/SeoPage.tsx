@@ -132,7 +132,7 @@ export function FullThumb({
         alt={alt}
         loading="lazy"
         referrerPolicy="no-referrer"
-        className={`size-full object-cover ${className}`}
+        className={`absolute inset-0 size-full object-cover ${className}`}
       />
     );
   }

@@ -241,6 +241,8 @@ export type SitemapData = {
   videos: { id: string; at: string }[];
   /** Full videos' watch pages (/e/<id>). */
   full?: string[];
+  /** Those videos' thumbnails and titles, listed as their pages' images (Google Images). */
+  fullImages?: { id: string; thumb: string; title: string }[];
   creators: string[];
   topics: string[];
   trends?: string[];
