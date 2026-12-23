@@ -2,7 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore, FullSection } from "@/components/twitpic/SeoPage";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
-import { FULL_SOURCES } from "@/lib/twitpic/api";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { FULL_SOURCES, fetchFullRelated } from "@/lib/twitpic/api";
+import { track } from "@/lib/twitpic/taste";
 import { OpenIcon } from "@/components/twitpic/icons";
 import {
   SEO_TOPICS,
@@ -71,7 +74,22 @@ export const Route = createFileRoute("/e/$id")({
 });
 
 function FullWatchPage() {
-  const { video: v, related } = Route.useLoaderData();
+  const { video: v, related: firstRelated } = Route.useLoaderData();
+  // In the browser, the related videos the AI and this viewer's taste pick replace the plain list
+  // the page was served with (which search engines read).
+  const picked = useQuery({
+    queryKey: ["full-related", v?.id],
+    queryFn: ({ signal }) => fetchFullRelated(v!.id, signal),
+    enabled: !!v,
+    staleTime: 10 * 60_000,
+  });
+  const related = picked.data?.videos.length ? picked.data.videos : firstRelated;
+  // Staying on a full video's page counts as watching it: its tags teach this viewer's taste.
+  useEffect(() => {
+    if (!v) return;
+    const t = setTimeout(() => track({ kind: "watch", id: v.id, value: 1 }), 20_000);
+    return () => clearTimeout(t);
+  }, [v]);
   if (!v) {
     return (
       <AppShell>

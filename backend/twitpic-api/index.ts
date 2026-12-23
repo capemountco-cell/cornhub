@@ -48,6 +48,11 @@ import {
   epornerSearchUrl,
   fullIdParts,
   interleaveFull,
+  relatedTerms,
+  relatedQueries,
+  rankRelated,
+  isFullId,
+  fullFeatures,
   pornhubSearchUrl,
   toPornhubVideo,
   PORNHUB_API,
@@ -1785,6 +1790,100 @@ async function fullOne(id: string): Promise<FullVideo | null> {
   });
 }
 
+/** What the AI saw in a full video's thumbnail, kept for the life of the instance. */
+const fullLooks = new Map<string, string[]>();
+
+/**
+ * Up to 8 short search terms for what a full video's thumbnail shows (the acts, body, visible
+ * states such as pregnant or lactating, setting, how many people), the way viewers search for
+ * them. Never ethnicity or age: the source's own tags carry those. Empty if the look can't run.
+ */
+async function fullLook(v: FullVideo): Promise<string[]> {
+  const known = fullLooks.get(v.id);
+  if (known) return known;
+  if (!peopleReady()) return [];
+  try {
+    const res = await fetch(PEOPLE_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adultKey()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: PEOPLE_MODEL,
+        max_tokens: 80,
+        temperature: 0,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              "You describe adult video thumbnails so a site can recommend similar videos. Answer " +
+              'JSON {"terms": [...]}: up to 8 short lower-case search terms, the way viewers ' +
+              "search adult sites, for what the picture clearly shows: the sex acts (blowjob, " +
+              "doggystyle, deepthroat…), body features (big tits, big ass, curvy, slim), visible states (pregnant, lactating, oiled, wet), clothing " +
+              "(lingerie, stockings), setting (shower, outdoor, office) and how many people " +
+              "(solo, threesome, group). Most distinctive first. Never ethnicity, never age " +
+              "words, no names. Use the title only to read what the picture shows.",
+          },
+          {
+            role: "user",
+            content: [
+              { type: "text", text: `Title: ${v.title.slice(0, 120)}` },
+              { type: "image_url", image_url: { url: v.thumb, detail: "low" } },
+            ],
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      console.error("full look", res.status, (await res.text()).slice(0, 160));
+      return [];
+    }
+    const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const raw = JSON.parse(body.choices?.[0]?.message?.content ?? "{}") as { terms?: unknown };
+    const terms = (Array.isArray(raw.terms) ? raw.terms : [])
+      .filter((t): t is string => typeof t === "string")
+      .map((t) => t.toLowerCase().trim())
+      .filter((t) => t && t.length <= 30 && !/\b(teen|young|girl|boy|school|petite)\b/.test(t))
+      .slice(0, 8);
+    fullLooks.set(v.id, terms);
+    if (fullLooks.size > 5000) fullLooks.delete(fullLooks.keys().next().value!);
+    return terms;
+  } catch (e) {
+    console.error("full look", String(e));
+    return [];
+  }
+}
+
+/**
+ * GET ?action=full_related&id=: "Videos you might like" for a full video. The AI reads its
+ * thumbnail, those terms and the source's tags search both sources, and the candidates are ranked
+ * by what they share with it and by this device's taste.
+ */
+async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> {
+  if (p.get("adult") === "hide") return json({ videos: [] });
+  const pair = parsePairing(p.get("pair"));
+  try {
+    const seed = await fullOne(p.get("id") ?? "");
+    if (!seed) return json({ error: "Video not found" }, 404);
+    const device = deviceOf(req);
+    const [seen, taste] = await Promise.all([
+      fullLook(seed),
+      device ? tasteOf(device) : Promise.resolve(new Map<string, number>()),
+    ]);
+    const queries = relatedQueries(seed, seen);
+    const pages = await Promise.allSettled(
+      queries.map((q) => fullBoth(q, pair, "most-popular", 1)),
+    );
+    const pool = pages.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    const videos = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 12);
+    // Personal (taste) answers aren't shared through caches.
+    return json({ videos, seen, queries }, 200, device ? 0 : 300);
+  } catch (e) {
+    console.error("full related", String(e));
+    return json({ error: "Related videos are unavailable right now." }, 502);
+  }
+}
+
 /** GET ?action=full_one&id=: one full video for its watch page (404 once Eporner removes it). */
 async function fullVideo(p: URLSearchParams): Promise<Response> {
   try {
@@ -2964,7 +3063,9 @@ async function events(req: Request): Promise<Response> {
       })),
     ),
   });
-  const ids = [...new Set(list.filter((e) => e.id && e.kind !== "view").map((e) => e.id!))];
+  const ids = [
+    ...new Set(list.filter((e) => e.id && e.kind !== "view" && !isFullId(e.id)).map((e) => e.id!)),
+  ];
   const feats = new Map<string, string[]>();
   if (ids.length) {
     const r = await db(
@@ -2996,6 +3097,14 @@ async function events(req: Request): Promise<Response> {
       }
     }
   }
+  // Full videos (Eporner, Pornhub) teach the taste through the words of their tags.
+  const fullIds = [...new Set(list.filter((e) => e.id && isFullId(e.id)).map((e) => e.id!))];
+  await Promise.all(
+    fullIds.slice(0, 5).map(async (id) => {
+      const v = await fullOne(id).catch(() => null);
+      if (v) feats.set(id, fullFeatures(v));
+    }),
+  );
   const deltas = tasteDeltas(list, (id) => feats.get(id));
   if (deltas.size) {
     const r = await db("rpc/twitpic_taste_add", {
@@ -5317,6 +5426,8 @@ Deno.serve(async (req) => {
         return await fullVideos(p);
       case "full_one":
         return await fullVideo(p);
+      case "full_related":
+        return await fullRelated(req, p);
       case "foryou":
         // Any visit can start the daily warm-up; it runs after the answer is sent.
         {

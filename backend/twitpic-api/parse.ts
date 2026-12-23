@@ -2150,7 +2150,10 @@ export function parseEvents(raw: unknown): TasteEvent[] {
     const o = e as Record<string, unknown>;
     const kind = o["kind"];
     if (typeof kind !== "string" || !(EVENT_KINDS as readonly string[]).includes(kind)) continue;
-    const id = typeof o["id"] === "string" && /^\d{1,25}$/.test(o["id"]) ? o["id"] : null;
+    const id =
+      typeof o["id"] === "string" && (/^\d{1,25}$/.test(o["id"]) || isFullId(o["id"]))
+        ? o["id"]
+        : null;
     const q = typeof o["q"] === "string" ? o["q"].trim().slice(0, 100) : null;
     const n = Number(o["value"]);
     const value = Number.isFinite(n) ? Math.max(0, Math.min(n, 20)) : null;
@@ -3970,4 +3973,123 @@ export function fullQueryFor(topic: { slug: string; name: string }): {
     default:
       return { q: topic.name, pair: "straight" };
   }
+}
+
+// ---------- related full videos: what the video shows, plus what the viewer likes ----------
+
+/** A term worth matching in related videos, and how much it counts. */
+export type RelatedTerm = { term: string; weight: number };
+
+/** Tags that say nothing about what a video shows: never matched or searched on. */
+const RELATED_NOISE =
+  /^(porn|sex|video|videos|xxx|hd|4k|full|amateur|homemade|pornstar|babe|hardcore|exclusive|popular with women|verified amateurs|verified couples|verified models|closed captions|60fps 1|60fps|new|new asian|for women|jav|intimate|sensual|adult|erotic|sexy|hot|indoor|indoors|nude|naked)$/;
+
+/** Terms most adult videos share: they count for half in matching. */
+const RELATED_COMMON =
+  /^(big tits|big boobs|big ass|blowjob|brunette|blonde|creampie|cumshot|milf|pov|solo|anal|big dick|big cock|handjob|doggystyle|masturbation|natural tits|busty)$/;
+
+const cleanTerm = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}' ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * What a full video is about, for finding others like it: what the AI saw in its thumbnail (the
+ * acts, body and visible states: "pregnant", "lactating", "big tits") counts most, then the
+ * source's own tags (which carry what a picture can't tell, such as "asian"), earliest first.
+ */
+export function relatedTerms(seed: FullVideo, seen: string[]): RelatedTerm[] {
+  const out = new Map<string, number>();
+  const add = (t: string, w: number) => {
+    const c = cleanTerm(t);
+    if (c.length < 2 || c.length > 40 || RELATED_NOISE.test(c)) return;
+    // What sets a video apart (lactating, pregnant, asian) counts for more than what most have.
+    const weight = RELATED_COMMON.test(c) ? w * 0.5 : w;
+    out.set(c, Math.max(out.get(c) ?? 0, weight));
+  };
+  // The AI lists the most distinctive first.
+  seen.slice(0, 8).forEach((t, i) => add(t, Math.max(1, 1.8 - 0.15 * i)));
+  seed.keywords.slice(0, 14).forEach((t, i) => add(t, i < 5 ? 1.2 : 0.8));
+  return [...out.entries()]
+    .map(([term, weight]) => ({ term, weight }))
+    .sort((a, b) => b.weight - a.weight);
+}
+
+/**
+ * The searches that gather candidates: the most distinctive terms together (finds the closest
+ * matches), what the picture shows on its own, and the source's first tags on their own.
+ */
+export function relatedQueries(seed: FullVideo, seen: string[]): string[] {
+  const useful = (t: string) => t.length > 1 && t.length <= 30 && !RELATED_NOISE.test(t);
+  const tags = seed.keywords.map(cleanTerm).filter(useful);
+  const look = seen.map(cleanTerm).filter(useful);
+  const qs = [[...tags.slice(0, 1), ...look.slice(0, 3)], look.slice(0, 3), tags.slice(0, 3)].map(
+    (ws) => [...new Set(ws)].join(" ").slice(0, 80),
+  );
+  return [...new Set(qs.filter(Boolean))];
+}
+
+/** Words in nearly every adult video's tags: no sign of a viewer's taste. */
+const TASTE_NOISE = new Set(
+  "big tits dick cock pornstar hardcore amateur homemade babe sexy porn fuck fucked fucking cumshot cum pussy videos video verified amateurs popular with women exclusive".split(
+    " ",
+  ),
+);
+
+/** Whether a video's tags or title name a term (whole words). */
+function namesTerm(v: { keywords: string[]; title: string }, term: string): boolean {
+  if (v.keywords.some((k) => cleanTerm(k) === term)) return true;
+  const hay = ` ${cleanTerm(`${v.title} ${v.keywords.join(" ")}`)} `;
+  return hay.includes(` ${term} `);
+}
+
+/**
+ * Ranks candidate videos for "Videos you might like": by how many of the watched video's terms
+ * they share (weighted), plus the viewer's own taste (the words and looks they liked, watched and
+ * searched for), plus a little for popularity. The watched video itself is left out.
+ */
+export function rankRelated(
+  seed: FullVideo,
+  pool: FullVideo[],
+  terms: RelatedTerm[],
+  taste: Map<string, number>,
+  limit = 12,
+): FullVideo[] {
+  const scored = new Map<string, { v: FullVideo; s: number }>();
+  // The same video uploaded twice has the same title: one copy, and never the watched one again.
+  const titles = new Set([cleanTerm(seed.title)]);
+  for (const v of pool) {
+    if (v.id === seed.id || scored.has(v.id)) continue;
+    const title = cleanTerm(v.title);
+    if (titles.has(title)) continue;
+    titles.add(title);
+    let s = 0;
+    for (const t of terms) if (namesTerm(v, t.term)) s += t.weight;
+    // Taste tilts the order among close matches; it never outweighs what the video shows. Words
+    // nearly every video has ("big", "tits") say nothing about a viewer and are left out.
+    let likes = 0;
+    for (const w of keywords(`${v.title} ${v.keywords.join(" ")}`, 20)) {
+      if (TASTE_NOISE.has(w)) continue;
+      likes += (taste.get(`k:${w}`) ?? 0) + (taste.get(`v:${w}`) ?? 0);
+    }
+    s += Math.max(-1, Math.min(likes * 0.15, 1.5));
+    s += 0.2 * Math.log10(v.views + 1);
+    scored.set(v.id, { v, s });
+  }
+  return [...scored.values()]
+    .sort((a, b) => b.s - a.s)
+    .slice(0, limit)
+    .map((x) => x.v);
+}
+
+/** A full video's id (Pornhub's "ph-…" or Eporner's letters and digits), not a post's number. */
+export function isFullId(id: string): boolean {
+  return /^ph-[A-Za-z0-9]{4,30}$/.test(id) || (/^[A-Za-z0-9]{6,20}$/.test(id) && /\D/.test(id));
+}
+
+/** Taste features of a full video: the words of its tags. */
+export function fullFeatures(v: FullVideo): string[] {
+  return keywords(v.keywords.join(" "), 10).map((w) => `k:${w}`);
 }
