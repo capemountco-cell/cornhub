@@ -4131,3 +4131,206 @@ export function isFullId(id: string): boolean {
 export function fullFeatures(v: FullVideo): string[] {
   return keywords(v.keywords.join(" "), 10).map((w) => `k:${w}`);
 }
+
+// ---- the panic cover (news and weather) ----
+
+export type CoverCity = { city: string; lat: number; lon: number; fahrenheit: boolean };
+
+/**
+ * A city near the viewer, from their browser's time zone alone (no location prompt): the zone's
+ * own city when it names one we know, else a major city in that zone, else London.
+ */
+const COVER_CITIES: Record<string, [string, number, number]> = {
+  "America/New_York": ["New York", 40.7128, -74.006],
+  "America/Detroit": ["Detroit", 42.3314, -83.0458],
+  "America/Toronto": ["Toronto", 43.6532, -79.3832],
+  "America/Chicago": ["Chicago", 41.8781, -87.6298],
+  "America/Denver": ["Denver", 39.7392, -104.9903],
+  "America/Phoenix": ["Phoenix", 33.4484, -112.074],
+  "America/Los_Angeles": ["Los Angeles", 34.0522, -118.2437],
+  "America/Vancouver": ["Vancouver", 49.2827, -123.1207],
+  "America/Anchorage": ["Anchorage", 61.2181, -149.9003],
+  "Pacific/Honolulu": ["Honolulu", 21.3069, -157.8583],
+  "America/Mexico_City": ["Mexico City", 19.4326, -99.1332],
+  "America/Sao_Paulo": ["São Paulo", -23.5505, -46.6333],
+  "America/Argentina/Buenos_Aires": ["Buenos Aires", -34.6037, -58.3816],
+  "America/Bogota": ["Bogotá", 4.711, -74.0721],
+  "America/Lima": ["Lima", -12.0464, -77.0428],
+  "America/Santiago": ["Santiago", -33.4489, -70.6693],
+  "Europe/London": ["London", 51.5072, -0.1276],
+  "Europe/Dublin": ["Dublin", 53.3498, -6.2603],
+  "Europe/Paris": ["Paris", 48.8566, 2.3522],
+  "Europe/Berlin": ["Berlin", 52.52, 13.405],
+  "Europe/Madrid": ["Madrid", 40.4168, -3.7038],
+  "Europe/Rome": ["Rome", 41.9028, 12.4964],
+  "Europe/Amsterdam": ["Amsterdam", 52.3676, 4.9041],
+  "Europe/Brussels": ["Brussels", 50.8503, 4.3517],
+  "Europe/Stockholm": ["Stockholm", 59.3293, 18.0686],
+  "Europe/Oslo": ["Oslo", 59.9139, 10.7522],
+  "Europe/Warsaw": ["Warsaw", 52.2297, 21.0122],
+  "Europe/Lisbon": ["Lisbon", 38.7223, -9.1393],
+  "Europe/Athens": ["Athens", 37.9838, 23.7275],
+  "Europe/Istanbul": ["Istanbul", 41.0082, 28.9784],
+  "Europe/Kiev": ["Kyiv", 50.4501, 30.5234],
+  "Europe/Kyiv": ["Kyiv", 50.4501, 30.5234],
+  "Europe/Moscow": ["Moscow", 55.7558, 37.6173],
+  "Africa/Lagos": ["Lagos", 6.5244, 3.3792],
+  "Africa/Cairo": ["Cairo", 30.0444, 31.2357],
+  "Africa/Johannesburg": ["Johannesburg", -26.2041, 28.0473],
+  "Africa/Nairobi": ["Nairobi", -1.2921, 36.8219],
+  "Asia/Dubai": ["Dubai", 25.2048, 55.2708],
+  "Asia/Kolkata": ["Mumbai", 19.076, 72.8777],
+  "Asia/Calcutta": ["Mumbai", 19.076, 72.8777],
+  "Asia/Bangkok": ["Bangkok", 13.7563, 100.5018],
+  "Asia/Jakarta": ["Jakarta", -6.2088, 106.8456],
+  "Asia/Singapore": ["Singapore", 1.3521, 103.8198],
+  "Asia/Manila": ["Manila", 14.5995, 120.9842],
+  "Asia/Hong_Kong": ["Hong Kong", 22.3193, 114.1694],
+  "Asia/Shanghai": ["Shanghai", 31.2304, 121.4737],
+  "Asia/Tokyo": ["Tokyo", 35.6762, 139.6503],
+  "Asia/Seoul": ["Seoul", 37.5665, 126.978],
+  "Australia/Sydney": ["Sydney", -33.8688, 151.2093],
+  "Australia/Melbourne": ["Melbourne", -37.8136, 144.9631],
+  "Australia/Brisbane": ["Brisbane", -27.4698, 153.0251],
+  "Australia/Perth": ["Perth", -31.9505, 115.8605],
+  "Pacific/Auckland": ["Auckland", -36.8485, 174.7633],
+};
+
+/** US time zones (and the few others that use Fahrenheit) show °F. */
+const FAHRENHEIT_ZONES =
+  /^(America\/(New_York|Detroit|Chicago|Denver|Phoenix|Los_Angeles|Anchorage|Indiana|Kentucky|Boise|Juneau|Nome|Sitka|Menominee|North_Dakota)|Pacific\/Honolulu)/;
+
+export function coverCity(tz: string | null): CoverCity {
+  const zone = (tz ?? "").slice(0, 60);
+  const hit = COVER_CITIES[zone] ?? COVER_CITIES["Europe/London"]!;
+  return { city: hit[0], lat: hit[1], lon: hit[2], fahrenheit: FAHRENHEIT_ZONES.test(zone) };
+}
+
+export type CoverWeather = {
+  city: string;
+  unit: "F" | "C";
+  temp: number;
+  condition: string;
+  /** MET Norway's symbol, without its day/night suffix (clearsky, cloudy, rain…). */
+  symbol: string;
+  high: number;
+  low: number;
+  hours: { time: string; temp: number }[];
+};
+
+const WEATHER_WORDS: Record<string, string> = {
+  clearsky: "Clear",
+  fair: "Mostly clear",
+  partlycloudy: "Partly cloudy",
+  cloudy: "Cloudy",
+  fog: "Fog",
+};
+
+/** A weather symbol in words ("lightrainshowers" → "Light rain showers"). */
+export function weatherWords(symbol: string): string {
+  if (WEATHER_WORDS[symbol]) return WEATHER_WORDS[symbol]!;
+  const s = symbol
+    .replace(/andthunder/, " and thunder")
+    .replace(/^(heavy|light)/, "$1 ")
+    .replace(/(rain|sleet|snow)(showers)?/, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** The current weather, today's range and the next hours, from MET Norway's compact forecast. */
+export function parseMetWeather(raw: unknown, place: CoverCity): CoverWeather | null {
+  const series = (raw as { properties?: { timeseries?: unknown } } | null)?.properties?.timeseries;
+  if (!Array.isArray(series) || !series.length) return null;
+  type Step = {
+    time?: string;
+    data?: {
+      instant?: { details?: { air_temperature?: number } };
+      next_1_hours?: { summary?: { symbol_code?: string } };
+      next_6_hours?: { summary?: { symbol_code?: string } };
+    };
+  };
+  const conv = (c: number) => Math.round(place.fahrenheit ? c * 1.8 + 32 : c);
+  const steps = (series as Step[])
+    .map((s) => ({ time: s.time ?? "", c: s.data?.instant?.details?.air_temperature, s }))
+    .filter((s): s is { time: string; c: number; s: Step } => typeof s.c === "number" && !!s.time);
+  const now = steps[0];
+  if (!now) return null;
+  const day = steps.slice(0, 24).map((s) => s.c);
+  const sym = (
+    now.s.data?.next_1_hours?.summary?.symbol_code ??
+    now.s.data?.next_6_hours?.summary?.symbol_code ??
+    "cloudy"
+  ).replace(/_(day|night|polartwilight)$/, "");
+  return {
+    city: place.city,
+    unit: place.fahrenheit ? "F" : "C",
+    temp: conv(now.c),
+    condition: weatherWords(sym),
+    symbol: sym,
+    high: conv(Math.max(...day)),
+    low: conv(Math.min(...day)),
+    hours: steps.slice(1, 6).map((s) => ({ time: s.time, temp: conv(s.c) })),
+  };
+}
+
+export type CoverStory = { text: string; title: string; image?: string };
+export type CoverNews = {
+  stories: CoverStory[];
+  featured?: { title: string; text: string; image?: string };
+  onThisDay: { year: number; text: string }[];
+};
+
+const plain = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Wikipedia's "In the news", today's featured article and "On this day", from its daily feed. */
+export function parseWikiFeed(raw: unknown): CoverNews {
+  const d = (raw ?? {}) as {
+    news?: {
+      story?: string;
+      links?: { normalizedtitle?: string; thumbnail?: { source?: string } }[];
+    }[];
+    tfa?: { normalizedtitle?: string; extract?: string; thumbnail?: { source?: string } };
+    onthisday?: { year?: number; text?: string }[];
+  };
+  const img = (u: unknown) =>
+    typeof u === "string" && u.startsWith("https://") ? { image: u } : {};
+  const stories = (d.news ?? [])
+    .map((n) => {
+      const links = n.links ?? [];
+      // Only the story's own article's picture: the others are often of something else.
+      const pic = links[0]?.thumbnail?.source;
+      return {
+        text: plain(n.story ?? "").slice(0, 300),
+        title: links[0]?.normalizedtitle ?? "",
+        ...img(pic),
+      };
+    })
+    .filter((s) => s.text)
+    .slice(0, 8);
+  const tfa = d.tfa;
+  return {
+    stories,
+    ...(tfa?.normalizedtitle && tfa.extract
+      ? {
+          featured: {
+            title: tfa.normalizedtitle,
+            text: plain(tfa.extract).slice(0, 400),
+            ...img(tfa.thumbnail?.source),
+          },
+        }
+      : {}),
+    onThisDay: (d.onthisday ?? [])
+      .filter((o) => typeof o.year === "number" && o.text)
+      .slice(0, 4)
+      .map((o) => ({ year: o.year!, text: plain(o.text!).slice(0, 240) })),
+  };
+}

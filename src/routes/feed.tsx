@@ -6,6 +6,8 @@ import { AppShell } from "@/components/twitpic/AppShell";
 import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
 import { FullThumb } from "@/components/twitpic/SeoPage";
+import { PanicButton } from "@/components/twitpic/Panic";
+import { usePanic } from "@/lib/twitpic/panic";
 import {
   HeartIcon,
   Logo,
@@ -290,6 +292,7 @@ function Feed() {
           aria-hidden="true"
           className={`pointer-events-none absolute inset-x-0 top-0 z-10 h-40 bg-gradient-to-b from-black/60 to-transparent transition-opacity duration-200 ${hidden}`}
         />
+        <PanicButton className="absolute left-4 top-[max(0.75rem,env(safe-area-inset-top))] z-30" />
         <div
           inert={!showChrome}
           className={`absolute inset-x-4 top-[max(0.75rem,env(safe-area-inset-top))] z-20 grid grid-cols-[1fr_auto_1fr] items-center gap-2 transition-opacity duration-200 ${hidden}`}
@@ -297,7 +300,7 @@ function Feed() {
           <Link
             to="/"
             aria-label="Cornhub home"
-            className="col-start-2 flex min-h-11 items-center justify-center drop-shadow"
+            className="col-start-2 row-start-1 flex min-h-11 items-center justify-center drop-shadow"
           >
             <Logo className="h-5 opacity-70" />
           </Link>
@@ -409,6 +412,8 @@ function FullSlide({ video, index, active }: { video: FullVideo; index: number; 
     return () => clearTimeout(t);
   }, [active, v.id]);
   const more = (related.data?.videos ?? []).filter((r) => r.id !== v.id).slice(0, 6);
+  // The panic cover takes the player off the page, so nothing plays behind it.
+  const panic = usePanic();
   return (
     <section
       data-index={index}
@@ -416,7 +421,7 @@ function FullSlide({ video, index, active }: { video: FullVideo; index: number; 
       className="relative flex h-dvh snap-start snap-always flex-col bg-black pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))]"
     >
       <div className="relative aspect-video w-full overflow-hidden bg-black">
-        {active ? (
+        {active && !panic ? (
           <iframe
             key={v.id}
             src={v.embed}

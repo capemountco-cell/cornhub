@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { FULL_SOURCES, fetchFullRelated } from "@/lib/twitpic/api";
 import { track } from "@/lib/twitpic/taste";
 import { OpenIcon } from "@/components/twitpic/icons";
+import { usePanic } from "@/lib/twitpic/panic";
 import {
   SEO_TOPICS,
   canonical,
@@ -90,6 +91,7 @@ function FullWatchPage() {
     const t = setTimeout(() => track({ kind: "watch", id: v.id, value: 1 }), 20_000);
     return () => clearTimeout(t);
   }, [v]);
+  const panic = usePanic();
   if (!v) {
     return (
       <AppShell>
@@ -109,15 +111,17 @@ function FullWatchPage() {
     <AppShell>
       <main className="mx-auto max-w-5xl px-4 pb-32 pt-4">
         <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
-          {/* The source's own player, unmodified (their terms). */}
-          <iframe
-            src={v.embed}
-            title={v.title}
-            allowFullScreen
-            allow="autoplay; fullscreen; picture-in-picture"
-            referrerPolicy="origin"
-            className="size-full border-0"
-          />
+          {/* The source's own player, unmodified (their terms); off the page under the panic cover. */}
+          {!panic && (
+            <iframe
+              src={v.embed}
+              title={v.title}
+              allowFullScreen
+              allow="autoplay; fullscreen; picture-in-picture"
+              referrerPolicy="origin"
+              className="size-full border-0"
+            />
+          )}
         </div>
         <div className="mt-4 flex items-start gap-3">
           <div className="min-w-0 flex-1">

@@ -1573,3 +1573,64 @@ describe("padded thumbnails", () => {
     expect(hasSideBars(pic(false), w, h)).toBe(false);
   });
 });
+
+describe("panic cover", () => {
+  it("picks a city and unit from the time zone", async () => {
+    const { coverCity } = await import("../../backend/twitpic-api/parse");
+    expect(coverCity("America/Chicago")).toMatchObject({ city: "Chicago", fahrenheit: true });
+    expect(coverCity("Europe/Paris")).toMatchObject({ city: "Paris", fahrenheit: false });
+    expect(coverCity("Mars/Base")).toMatchObject({ city: "London", fahrenheit: false });
+    expect(coverCity(null).city).toBe("London");
+  });
+
+  it("reads MET Norway's forecast", async () => {
+    const { parseMetWeather, coverCity, weatherWords } =
+      await import("../../backend/twitpic-api/parse");
+    const step = (h: number, c: number, sym?: string) => ({
+      time: `2026-12-23T${String(h).padStart(2, "0")}:00:00Z`,
+      data: {
+        instant: { details: { air_temperature: c } },
+        ...(sym ? { next_1_hours: { summary: { symbol_code: sym } } } : {}),
+      },
+    });
+    const raw = {
+      properties: {
+        timeseries: [step(0, 10, "partlycloudy_night"), step(1, 12), step(2, 5), step(3, 8)],
+      },
+    };
+    const w = parseMetWeather(raw, coverCity("America/Chicago"))!;
+    expect(w).toMatchObject({ city: "Chicago", unit: "F", temp: 50, high: 54, low: 41 });
+    expect(w.symbol).toBe("partlycloudy");
+    expect(w.condition).toBe("Partly cloudy");
+    expect(w.hours).toHaveLength(3);
+    expect(parseMetWeather({}, coverCity("Europe/London"))).toBeNull();
+    expect(weatherWords("lightrainshowers")).toBe("Light rain showers");
+    expect(weatherWords("heavysnowandthunder")).toBe("Heavy snow and thunder");
+  });
+
+  it("reads Wikipedia's daily feed, keeping only each story's own picture", async () => {
+    const { parseWikiFeed } = await import("../../backend/twitpic-api/parse");
+    const n = parseWikiFeed({
+      news: [
+        {
+          story: "<b>A quake</b> hits &amp; shakes.",
+          links: [
+            { normalizedtitle: "2026 quake" },
+            { thumbnail: { source: "https://x/other.jpg" } },
+          ],
+        },
+        {
+          story: "A leader dies.",
+          links: [{ normalizedtitle: "Leader", thumbnail: { source: "https://x/leader.jpg" } }],
+        },
+      ],
+      tfa: { normalizedtitle: "Topic", extract: "About it." },
+      onthisday: [{ year: 1990, text: "Something happened." }, { text: "no year" }],
+    });
+    expect(n.stories[0]).toEqual({ text: "A quake hits & shakes.", title: "2026 quake" });
+    expect(n.stories[1]?.image).toBe("https://x/leader.jpg");
+    expect(n.featured).toEqual({ title: "Topic", text: "About it." });
+    expect(n.onThisDay).toEqual([{ year: 1990, text: "Something happened." }]);
+    expect(parseWikiFeed(null)).toEqual({ stories: [], onThisDay: [] });
+  });
+});
