@@ -44,7 +44,7 @@ export const Route = createFileRoute("/articles/$week")({
     const published = live ? new Date().toISOString() : `${article?.end ?? start}T00:00:00Z`;
     return {
       meta: [
-        { title: `${title} — Cornhub` },
+        { title: `${title} — Xtube` },
         { name: "description", content: description.slice(0, 300) },
         { property: "og:title", content: title },
         { property: "og:description", content: description.slice(0, 300) },
@@ -67,8 +67,8 @@ export const Route = createFileRoute("/articles/$week")({
           dateModified: published,
           url: `${SITE}${path}`,
           ...(article?.videos[0]?.video.poster ? { image: [article.videos[0].video.poster] } : {}),
-          author: { "@type": "Organization", name: "Cornhub", url: SITE },
-          publisher: { "@type": "Organization", name: "Cornhub", url: SITE },
+          author: { "@type": "Organization", name: "Xtube", url: SITE },
+          publisher: { "@type": "Organization", name: "Xtube", url: SITE },
         }),
       ],
     };

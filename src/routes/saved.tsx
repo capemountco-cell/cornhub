@@ -10,10 +10,10 @@ import { clearHistory, updateLibrary, useLibrary } from "@/lib/twitpic/library";
 export const Route = createFileRoute("/saved")({
   head: () => ({
     meta: [
-      { title: "Library — Cornhub" },
-      { name: "description", content: "Videos you liked and watched on Cornhub." },
-      { property: "og:title", content: "Library — Cornhub" },
-      { property: "og:description", content: "Videos you liked and watched on Cornhub." },
+      { title: "Library — Xtube" },
+      { name: "description", content: "Videos you liked and watched on Xtube." },
+      { property: "og:title", content: "Library — Xtube" },
+      { property: "og:description", content: "Videos you liked and watched on Xtube." },
     ],
   }),
   component: SavedPage,

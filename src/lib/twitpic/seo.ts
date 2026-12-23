@@ -30,14 +30,14 @@ export const SITE_NAME = BRAND;
 
 /**
  * schema.org WebSite for the home page. Google takes the site name in its results from this
- * (name, then alternateName), so it shows "Cornhub" rather than the it.com registrar's name.
+ * (name, then alternateName), so it shows "Xtube" rather than the it.com registrar's name.
  */
 export function webSite() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_NAME,
-    alternateName: ["Cornhub", "cornhub-videos.lovable.app"],
+    alternateName: ["Xtube", "cornhub-videos.lovable.app"],
     url: `${SITE}/`,
     // The site's search, so Google can send a search straight to it.
     potentialAction: {

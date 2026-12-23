@@ -24,7 +24,7 @@ import type { Range } from "@/lib/twitpic/types";
 
 export const Route = createFileRoute("/aaravos")({
   head: () => ({
-    meta: [{ title: "Admin — Cornhub" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Admin — Xtube" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: AdminPage,
 });
@@ -198,7 +198,7 @@ function Dashboard({
       <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2">
           <div className="flex min-h-11 items-center gap-3">
-            <Link to="/" aria-label="Cornhub home" className="flex min-h-11 items-center">
+            <Link to="/" aria-label="Xtube home" className="flex min-h-11 items-center">
               <Logo />
             </Link>
             <span className="rounded bg-foreground px-2 py-0.5 text-[12px] font-bold text-background">
@@ -292,7 +292,7 @@ function Dashboard({
               </TabsContent>
               <TabsContent value="videos" className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <VideoList
-                  title="Most watched on Cornhub"
+                  title="Most watched on Xtube"
                   videos={q.data.stats.top_viewed}
                   metric={(v) => `${compact(v.views ?? 0)} views`}
                   empty="No views recorded in this period yet."
@@ -957,7 +957,7 @@ const WEIGHTS: { id: keyof Weights; label: string }[] = [
   { id: "quotes", label: "Quote" },
   { id: "bookmarks", label: "Bookmark" },
   { id: "views", label: "View" },
-  { id: "votes", label: "Cornhub vote" },
+  { id: "votes", label: "Xtube vote" },
 ];
 
 function ListField({

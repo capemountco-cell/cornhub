@@ -94,7 +94,7 @@ export function AgeGate() {
   );
 }
 
-/** Cornhub's play tile, peeking over the top of the sheet. */
+/** Xtube's play tile, peeking over the top of the sheet. */
 function PlayMascot({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 150 150" className={className} aria-hidden>

@@ -23,7 +23,7 @@ export function useIsSaved(id: string) {
 
 /**
  * One "Like": keeps the video in the Like tab (on this device) and counts as this browser's
- * Cornhub vote. Rolls the vote back if the server doesn't take it.
+ * Xtube vote. Rolls the vote back if the server doesn't take it.
  */
 export function useLike(video: Video) {
   const lib = useLibrary();

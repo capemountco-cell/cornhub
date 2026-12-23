@@ -51,9 +51,9 @@ const FORYOU_SNAPSHOT_MAX_AGE = 6 * 3_600_000;
 export const Route = createFileRoute("/feed")({
   head: () => ({
     meta: [
-      { title: "For you — Cornhub" },
+      { title: "For you — Xtube" },
       { name: "description", content: "Swipe through videos from X picked for what you watch." },
-      { property: "og:title", content: "For you — Cornhub" },
+      { property: "og:title", content: "For you — Xtube" },
       {
         property: "og:description",
         content: "Swipe through videos from X picked for what you watch.",
@@ -293,7 +293,7 @@ function Feed() {
         >
           <Link
             to="/"
-            aria-label="Cornhub home"
+            aria-label="Xtube home"
             className="col-start-2 row-start-1 flex min-h-11 items-center justify-center drop-shadow"
           >
             <Logo className="h-5 opacity-70" />

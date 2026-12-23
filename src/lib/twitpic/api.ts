@@ -176,7 +176,7 @@ export async function fetchTopics(signal?: AbortSignal): Promise<string[]> {
   return (await get<{ topics: string[] }>(u.toString(), signal)).topics ?? [];
 }
 
-/** Autocomplete for the search field: past Cornhub searches, then Google's. Free. */
+/** Autocomplete for the search field: past Xtube searches, then Google's. Free. */
 export async function fetchSuggestions(q: string, signal?: AbortSignal): Promise<string[]> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "suggest");

@@ -72,6 +72,6 @@ export function whyItBlewUp(v: Video, base: WeekBaseline): string[] {
 export function weekIntro(start: string, videos: Video[], live: boolean): string {
   const likes = videos.reduce((n, v) => n + v.stats.likes, 0);
   const views = videos.reduce((n, v) => n + v.stats.views, 0);
-  const head = `Every week Cornhub ranks the videos spreading fastest on X. These ${videos.length}, posted ${weekLabel(start)}, pulled in ${compactCount(likes)} likes and ${compactCount(views)} views between them.`;
+  const head = `Every week Xtube ranks the videos spreading fastest on X. These ${videos.length}, posted ${weekLabel(start)}, pulled in ${compactCount(likes)} likes and ${compactCount(views)} views between them.`;
   return live ? `${head} The week isn't over yet, so this list updates until Sunday.` : head;
 }

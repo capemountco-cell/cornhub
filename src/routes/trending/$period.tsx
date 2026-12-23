@@ -29,7 +29,7 @@ export const Route = createFileRoute("/trending/$period")({
     if (!loaderData) return {};
     const t = TRENDING[loaderData.period];
     const path = `/trending/${params.period}`;
-    const title = `${t.heading} — Cornhub`;
+    const title = `${t.heading} — Xtube`;
     return {
       meta: [
         { title },

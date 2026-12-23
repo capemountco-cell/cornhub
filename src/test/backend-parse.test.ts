@@ -762,7 +762,7 @@ describe("search autocomplete", () => {
       "bus driver",
     ]);
   });
-  it("puts Cornhub searches first, drops repeats and the typed text", () => {
+  it("puts Xtube searches first, drops repeats and the typed text", () => {
     expect(mergeSuggestions("bus", ["busty", "bus"], ["Busty", "bus times", "bus 12"], 3)).toEqual([
       "busty",
       "bus times",

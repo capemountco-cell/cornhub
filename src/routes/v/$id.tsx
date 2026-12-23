@@ -25,7 +25,7 @@ import {
   videoTitle,
 } from "@/lib/twitpic/seo";
 
-const GENERIC = "Watch this trending video from X on Cornhub.";
+const GENERIC = "Watch this trending video from X on Xtube.";
 
 /**
  * The link-preview picture: the video's poster with a play button, made by the API (action=og).
@@ -70,9 +70,9 @@ export const Route = createFileRoute("/v/$id")({
       const image = /^\d{1,25}$/.test(params.id) ? previewImage(params.id) : null;
       return {
         meta: [
-          { title: "Video — Cornhub" },
+          { title: "Video — Xtube" },
           { name: "description", content: GENERIC },
-          { property: "og:title", content: "Video — Cornhub" },
+          { property: "og:title", content: "Video — Xtube" },
           { property: "og:description", content: GENERIC },
           { property: "og:type", content: "video.other" },
           ...(image
@@ -82,7 +82,7 @@ export const Route = createFileRoute("/v/$id")({
               ]
             : []),
           { name: "twitter:card", content: "summary_large_image" },
-          { name: "twitter:title", content: "Video — Cornhub" },
+          { name: "twitter:title", content: "Video — Xtube" },
           { name: "twitter:description", content: GENERIC },
           { property: "og:url", content: `${SITE}/v/${params.id}` },
           // Only a video that is really gone is noindex; an API outage is a 503 (see the loader).
@@ -93,9 +93,7 @@ export const Route = createFileRoute("/v/$id")({
     // Search engines see only safe videos with real reach; the rest still preview when shared.
     const index = seoIndexable(v);
     const title = unescapeX(
-      index
-        ? `${videoTitle(v)} — @${v.author.handle} on X | Cornhub`
-        : `${v.author.name} on Cornhub`,
+      index ? `${videoTitle(v)} — @${v.author.handle} on X | Xtube` : `${v.author.name} on Xtube`,
     );
     // One line, without the t.co link X adds to every post with media.
     const plain = unescapeX(v.text)

@@ -242,7 +242,7 @@ input[type="range"].seek:active::-webkit-slider-thumb {
 }
 
 /* Safari draws its own play triangle over a video it won't start (Low Power Mode, autoplay off).
-   Cornhub draws its own controls, so that one would stack a second play button on ours. */
+   Xtube draws its own controls, so that one would stack a second play button on ours. */
 video::-webkit-media-controls-start-playback-button,
 video::-webkit-media-controls-overlay-play-button,
 video::-webkit-media-controls {

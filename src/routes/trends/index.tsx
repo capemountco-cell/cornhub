@@ -20,9 +20,9 @@ export const Route = createFileRoute("/trends/")({
   },
   head: () => ({
     meta: [
-      { title: `${HEADING} — Cornhub` },
+      { title: `${HEADING} — Xtube` },
       { name: "description", content: BLURB },
-      { property: "og:title", content: `${HEADING} — Cornhub` },
+      { property: "og:title", content: `${HEADING} — Xtube` },
       { property: "og:description", content: BLURB },
     ],
     links: [canonical("/trends")],
