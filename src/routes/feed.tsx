@@ -449,9 +449,9 @@ function FullSlide({ video, index, active }: { video: FullVideo; index: number; 
           rel="noopener"
           aria-label={`Watch on ${source.name}`}
           title={`Watch on ${source.name}`}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10 text-white/80"
+          className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-white/40"
         >
-          <OpenIcon className="size-[18px]" />
+          <OpenIcon className="size-4" />
         </a>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-1.5 px-4">

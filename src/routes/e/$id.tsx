@@ -138,9 +138,9 @@ function FullWatchPage() {
             rel="noopener"
             aria-label={`Watch on ${FULL_SOURCES[v.source ?? "eporner"].name}`}
             title={`Watch on ${FULL_SOURCES[v.source ?? "eporner"].name}`}
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground hover:text-foreground"
+            className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-muted-foreground/50 hover:text-muted-foreground"
           >
-            <OpenIcon className="size-5" />
+            <OpenIcon className="size-4" />
           </a>
         </div>
         <FullSection heading="Videos you might like" videos={related} divider />
