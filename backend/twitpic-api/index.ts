@@ -60,6 +60,7 @@ import {
   toFullVideo,
   fullFitsPairing,
   parseEpornerOrder,
+  sortFull,
   type FullVideo,
   embedRatio,
   coverCity,
@@ -2103,7 +2104,7 @@ async function fullBoth(
   if (ph.status === "rejected") console.error("full pornhub", String(ph.reason));
   const fits = (r: PromiseSettledResult<FullVideo[]>) =>
     r.status === "fulfilled" ? r.value.filter((v) => fullFitsPairing(v, pair)) : [];
-  return interleaveFull(fits(ep), fits(ph));
+  return sortFull(interleaveFull(fits(ep), fits(ph)), order, q);
 }
 
 /** Pages of the most popular full videos (every topic aside) listed in the sitemap. */
