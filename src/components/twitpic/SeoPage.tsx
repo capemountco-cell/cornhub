@@ -1,5 +1,5 @@
 import { ADULT_SITE } from "@/lib/twitpic/config";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { rememberFull } from "@/lib/twitpic/fullMemory";
 import { Play } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -206,13 +206,32 @@ export function FullThumb({
  * length, or a tall crop of it (`tall`) to sit in the home grid.
  */
 export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: boolean }) {
+  const path = `/e/${v.id}`;
+  // Its watch page is on the way (the router is loading it), so the tap shows at once.
+  const routing = useRouterState({
+    select: (st) => st.isLoading && st.location.pathname === path,
+  });
+  const [tapped, setTapped] = useState(false);
+  useEffect(() => {
+    if (!tapped) return;
+    // Clears if the page never comes (an error, or the viewer went back).
+    const t = setTimeout(() => setTapped(false), 15_000);
+    return () => clearTimeout(t);
+  }, [tapped]);
+  const opening = routing || tapped;
   return (
     <article>
       <Link
         to="/e/$id"
         params={{ id: v.id }}
-        onClick={() => rememberFull(v)}
-        className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        // Starts fetching the video as the finger lands (or the pointer rests), before the tap ends.
+        preload="intent"
+        onClick={(e) => {
+          rememberFull(v);
+          if (!e.metaKey && !e.ctrlKey && !e.shiftKey) setTapped(true);
+        }}
+        aria-busy={opening || undefined}
+        className="group block rounded-2xl outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
       >
         <div
           className={`relative w-full overflow-hidden rounded-2xl bg-surface ${tall ? "aspect-[9/16]" : "aspect-video"}`}
@@ -227,6 +246,11 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
           <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-white">
             {v.length}
           </span>
+          {opening && (
+            <span className="absolute inset-0 grid place-items-center bg-black/45 text-white animate-in fade-in duration-150">
+              <Spinner size={36} label="Opening video" />
+            </span>
+          )}
         </div>
         {!tall && (
           <h3 className="mt-2 line-clamp-2 text-[14px] font-semibold leading-5">{v.title}</h3>
