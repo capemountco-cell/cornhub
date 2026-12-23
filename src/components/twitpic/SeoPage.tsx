@@ -1,6 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { Play } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Spinner } from "./Spinner";
 import { AppShell } from "./AppShell";
 import {
   SEO_TOPICS,
@@ -21,6 +22,7 @@ export function SeoPage({
   blurb,
   videos,
   empty,
+  retry,
   children,
   after,
 }: {
@@ -28,6 +30,11 @@ export function SeoPage({
   blurb: string;
   videos: Video[];
   empty: string;
+  /**
+   * The list is being built and fills in shortly (a ranking refreshing): while it is empty the page
+   * shows the loader and asks again every 5 seconds, for up to 2 minutes, then shows `empty`.
+   */
+  retry?: boolean;
   children?: ReactNode;
   /** Shown under the videos (related pages, more links). */
   after?: ReactNode;
@@ -49,14 +56,39 @@ export function SeoPage({
             ))}
           </ol>
         ) : (
-          <p className="mt-8 rounded-2xl bg-surface px-4 py-6 text-center text-muted-foreground">
-            {empty}
-          </p>
+          <Empty text={empty} retry={retry} />
         )}
         {after}
         <Explore />
       </main>
     </AppShell>
+  );
+}
+
+/** An empty list: the loader while it may still fill in (see `retry`), then the message. */
+function Empty({ text, retry }: { text: string; retry?: boolean | undefined }) {
+  const router = useRouter();
+  const [waiting, setWaiting] = useState(!!retry);
+  useEffect(() => {
+    if (!retry) return;
+    setWaiting(true);
+    const started = Date.now();
+    const t = setInterval(() => {
+      if (Date.now() - started > 120_000) {
+        clearInterval(t);
+        setWaiting(false);
+      } else void router.invalidate();
+    }, 5_000);
+    return () => clearInterval(t);
+  }, [retry, router]);
+  return waiting ? (
+    <div className="mt-8 grid place-items-center py-10">
+      <Spinner size={40} label="Loading videos" />
+    </div>
+  ) : (
+    <p className="mt-8 rounded-2xl bg-surface px-4 py-6 text-center text-muted-foreground">
+      {text}
+    </p>
   );
 }
 

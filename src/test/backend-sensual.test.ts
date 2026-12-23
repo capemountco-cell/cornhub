@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  adultSuggestion,
+  keywordSuggestions,
+  phraseSuggestions,
   matchesSensual,
   sensualFirst,
   sensualIntent,
@@ -50,5 +53,28 @@ describe("sensual search intent", () => {
       r("a2", true, true),
     ]);
     expect(out.map((x) => x.id)).toEqual(["a1", "a2", "s1", "meme1"]);
+  });
+});
+
+describe("adult search suggestions", () => {
+  it("offers adult searches for what was typed, popular ones first", () => {
+    expect(phraseSuggestions("sloppy").slice(0, 2)).toEqual(["sloppy blowjob", "sloppy toppy"]);
+    expect(phraseSuggestions("blowjob")).toContain("sloppy blowjob");
+  });
+  it("keeps only adult suggestions, never minors or food", () => {
+    expect(adultSuggestion("sloppy joe")).toBe(false);
+    expect(adultSuggestion("sloppy joe recipe")).toBe(false);
+    expect(adultSuggestion("sloppy head")).toBe(true);
+    expect(adultSuggestion("sloppy blowjob")).toBe(true);
+    expect(adultSuggestion("sloppy teen blowjob")).toBe(false);
+    expect(adultSuggestion("schoolgirl porn")).toBe(false);
+  });
+  it("reads matching tags from full videos, most common first", () => {
+    const vs = [
+      { keywords: ["Sloppy Blowjob", "pov"] },
+      { keywords: ["sloppy blowjob", "sloppy head"] },
+      { keywords: ["deepthroat"] },
+    ];
+    expect(keywordSuggestions("sloppy", vs)).toEqual(["sloppy blowjob", "sloppy head"]);
   });
 });

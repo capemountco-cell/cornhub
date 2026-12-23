@@ -57,6 +57,7 @@ function TrendingPage() {
       blurb={t.blurb}
       videos={videos}
       empty="The ranking is refreshing. Check back in a minute."
+      retry
     />
   );
 }

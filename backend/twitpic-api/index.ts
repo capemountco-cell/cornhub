@@ -156,6 +156,9 @@ import {
   type PeopleFilter,
   type TasteEvent,
   mergeSuggestions,
+  adultSuggestion,
+  phraseSuggestions,
+  keywordSuggestions,
   parseGoogleSuggest,
   searchesFromKeys,
   suggestInput,
@@ -693,7 +696,38 @@ async function suggest(p: URLSearchParams): Promise<Response> {
       .then(async (r) => (r.ok ? parseGoogleSuggest(JSON.parse(await r.text())) : []))
       .catch(() => [] as string[]),
   ]);
-  return json({ suggestions: mergeSuggestions(q, ours, google) }, 200, 3600);
+  if (!ADULT_SITE) return json({ suggestions: mergeSuggestions(q, ours, google) }, 200, 3600);
+  // The 18+ site: adult searches only. The listed popular ones first, then the tags of the full
+  // videos found for the words (what people actually tag), then past searches and Google's.
+  const tags = await Promise.race([
+    suggestTags(q),
+    new Promise<string[]>((r) => setTimeout(() => r([]), 2500)),
+  ]);
+  const adult = (xs: string[]) => xs.filter(adultSuggestion);
+  return json(
+    {
+      suggestions: mergeSuggestions(q, phraseSuggestions(q), [
+        ...adult(tags),
+        ...adult(ours),
+        ...adult(google),
+      ]),
+    },
+    200,
+    3600,
+  );
+}
+
+/** Eporner's tags for the full videos a search finds that contain its words, kept an hour. */
+function suggestTags(q: string): Promise<string[]> {
+  return cached(`suggest-tags|${q.toLowerCase()}`, 3600_000, 3600_000, async () => {
+    const body = (await fullGet(epornerSearchUrl(q, "all", "most-popular", 1))) as {
+      videos?: unknown[];
+    };
+    const videos = (Array.isArray(body?.videos) ? body.videos : [])
+      .map(toFullVideo)
+      .filter((v): v is FullVideo => !!v);
+    return keywordSuggestions(q, videos);
+  }).catch(() => []);
 }
 
 async function topics(): Promise<Response> {

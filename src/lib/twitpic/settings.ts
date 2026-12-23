@@ -78,9 +78,9 @@ export const DEFAULT_SETTINGS: Settings = {
   sensitive: ADULT_SITE ? "only" : "hide",
   adult: ADULT_SITE ? "only" : "hide",
   age: "unasked",
-  people: "all",
-  memes: "show",
-  violence: "show",
+  people: "female",
+  memes: "hide",
+  violence: "hide",
   ads: "hide",
   pairing: "straight",
 };
@@ -88,8 +88,10 @@ const KEY = "twitpic.settings.v1";
 
 export function parseSettings(raw: string | null): Settings {
   const s = parseStored(raw);
+  // Memes, violence and ads & promos are always hidden: the settings page no longer offers them.
+  const t = { ...s, memes: "hide", violence: "hide", ads: "hide" } as Settings;
   // The 18+ build shows explicit videos only, always.
-  return ADULT_SITE ? { ...s, sensitive: "only", adult: "only" } : s;
+  return ADULT_SITE ? { ...t, sensitive: "only", adult: "only" } : t;
 }
 
 function parseStored(raw: string | null): Settings {
@@ -108,7 +110,10 @@ function parseStored(raw: string | null): Settings {
       sensitive: level(v.sensitive),
       adult: level(v.adult),
       age: v.age === "adult" || v.age === "minor" ? v.age : "unasked",
-      people: v.people === "female" || v.people === "male" ? v.people : "all",
+      people:
+        v.people === "female" || v.people === "male" || v.people === "all"
+          ? v.people
+          : DEFAULT_SETTINGS.people,
       memes: v.memes === "hide" || v.memes === "only" ? v.memes : "show",
       violence: v.violence === "hide" || v.violence === "only" ? v.violence : "show",
       ads: v.ads === "show" || v.ads === "only" ? v.ads : "hide",

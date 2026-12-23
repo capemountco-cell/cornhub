@@ -142,9 +142,9 @@ describe("playback settings", () => {
       sensitive: "only",
       adult: "only",
       age: "unasked",
-      people: "all",
-      memes: "show",
-      violence: "show",
+      people: "female",
+      memes: "hide",
+      violence: "hide",
       ads: "hide",
       pairing: "straight",
     });
@@ -157,9 +157,9 @@ describe("playback settings", () => {
       sensitive: "only",
       adult: "only",
       age: "unasked",
-      people: "all",
-      memes: "show",
-      violence: "show",
+      people: "female",
+      memes: "hide",
+      violence: "hide",
       ads: "hide",
       pairing: "straight",
     });
@@ -265,10 +265,19 @@ describe("people filter settings", () => {
     expect(contentKey({ sensitive: "hide", adult: "hide" })).toBe("hide-hide");
     expect(contentKey({ sensitive: "hide", adult: "hide", people: "male" })).toBe("hide-hide-male");
   });
-  it("keeps a saved filter and defaults to everyone", () => {
-    expect(parseSettings(null).people).toBe("all");
+  it("keeps a saved filter and defaults to women", () => {
+    expect(parseSettings(null).people).toBe("female");
     expect(parseSettings('{"people":"male"}').people).toBe("male");
-    expect(parseSettings('{"people":"robots"}').people).toBe("all");
+    expect(parseSettings('{"people":"all"}').people).toBe("all");
+    expect(parseSettings('{"people":"robots"}').people).toBe("female");
+  });
+
+  it("always hides memes, violence and ads", () => {
+    expect(parseSettings('{"memes":"only","violence":"show","ads":"show"}')).toMatchObject({
+      memes: "hide",
+      violence: "hide",
+      ads: "hide",
+    });
   });
 });
 

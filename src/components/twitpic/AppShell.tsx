@@ -22,7 +22,9 @@ const TABS = [
   { to: "/saved", label: "Library", icon: HeartIcon },
 ] as const;
 
-const DESKTOP_NAV = [...TABS, { to: "/search", label: "Search", icon: SearchIcon }] as const;
+/** The desktop top bar's icon links (with the name as a tooltip and for screen readers). */
+const iconLink =
+  "group grid size-11 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-surface hover:text-foreground data-[status=active]:text-foreground";
 
 export function AppShell({
   children,
@@ -55,26 +57,19 @@ export function AppShell({
           }
         >
           <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4">
-            <nav className="hidden items-center gap-1 md:flex">
-              {DESKTOP_NAV.map(({ to, label, icon: Icon }) => (
+            <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+              {TABS.map(({ to, label, icon: Icon }) => (
                 <Link
                   key={to}
                   to={to}
                   activeOptions={{ exact: to === "/" }}
-                  className="group flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-[15px] font-semibold xl:px-3 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground data-[status=active]:text-foreground"
+                  aria-label={label}
+                  title={label}
+                  className={iconLink}
                 >
-                  <Icon className="size-5 max-xl:hidden group-data-[status=active]:text-primary" />
-                  {label}
+                  <Icon className="size-[22px] group-data-[status=active]:text-primary" />
                 </Link>
               ))}
-              <Link
-                to="/trending/$period"
-                params={{ period: "today" }}
-                className="group flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-[15px] font-semibold xl:px-3 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground data-[status=active]:text-foreground"
-              >
-                <TrendingIcon className="size-5 max-xl:hidden group-data-[status=active]:text-primary" />
-                Trending
-              </Link>
             </nav>
             <PanicButton className="col-start-1 row-start-1 justify-self-start md:hidden" />
             <Link
@@ -87,6 +82,20 @@ export function AppShell({
               />
             </Link>
             <div className="col-start-3 flex items-center justify-end gap-2">
+              <nav aria-label="Find" className="flex items-center gap-1 max-md:hidden">
+                <Link to="/search" aria-label="Search" title="Search" className={iconLink}>
+                  <SearchIcon className="size-[22px] group-data-[status=active]:text-primary" />
+                </Link>
+                <Link
+                  to="/trending/$period"
+                  params={{ period: "today" }}
+                  aria-label="Trending"
+                  title="Trending"
+                  className={iconLink}
+                >
+                  <TrendingIcon className="size-[22px] group-data-[status=active]:text-primary" />
+                </Link>
+              </nav>
               {headerLeft && <div className="flex items-center gap-2">{headerLeft}</div>}
               <PanicButton className="max-md:hidden" />
             </div>

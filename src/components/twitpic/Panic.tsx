@@ -11,22 +11,25 @@ export function PanicButton({ className = "" }: { className?: string }) {
       aria-label="Hide this screen"
       title="Hide this screen (Esc)"
       onClick={openPanic}
-      className={`grid size-11 shrink-0 place-items-center rounded-full border-2 border-white/35 bg-[#e5222b] text-white shadow-[0_2px_10px_rgba(0,0,0,0.5)] active:scale-95 ${className}`}
+      className={`group grid size-11 shrink-0 place-items-center ${className}`}
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        className="size-5"
-      >
-        <path d="M3 3l18 18" />
-        <path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.9M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.7 9.7 0 0 0 5.4-1.6" />
-        <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-      </svg>
+      {/* A small red square inside the full 44px tap area, so a near miss still counts. */}
+      <span className="grid size-8 place-items-center rounded-[9px] bg-[#e5222b] text-white shadow-[0_2px_8px_rgba(0,0,0,0.45)] transition-transform group-active:scale-90">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="size-[18px]"
+        >
+          <path d="M3 3l18 18" />
+          <path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.9M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.7 9.7 0 0 0 5.4-1.6" />
+          <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+        </svg>
+      </span>
     </button>
   );
 }
@@ -139,7 +142,7 @@ export function PanicCover() {
         Back
       </button>
       <div className="mx-auto max-w-xl pb-10 pt-[max(1.25rem,env(safe-area-inset-top))]">
-        <header className="px-5 pb-3">
+        <header className="px-5 pb-3 text-center">
           <p className="text-[13px] font-semibold text-[#5b616e]">{today}</p>
           <h1 className="mt-0.5 text-[30px] font-bold tracking-tight">Today</h1>
         </header>

@@ -1,13 +1,13 @@
 import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { SlidersIcon } from "@/components/twitpic/icons";
 import { Segmented } from "@/components/twitpic/Segmented";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, pillButton } from "@/components/twitpic/StatusMessage";
-import { TileSkeleton, VideoTile } from "@/components/twitpic/VideoTile";
+import { VideoTile } from "@/components/twitpic/VideoTile";
 import { fetchFeed, fetchFull } from "@/lib/twitpic/api";
 import { readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 import { SortMenu } from "@/components/twitpic/SortMenu";
@@ -148,10 +148,8 @@ function Ranking() {
         </div>
 
         {q.isPending ? (
-          <div className="grid grid-cols-2 gap-0.5 sm:gap-4 md:mt-4 md:grid-cols-3 lg:grid-cols-4 max-md:[&_.rounded-2xl]:rounded-none">
-            {Array.from({ length: 15 }, (_, i) => (
-              <TileSkeleton key={i} />
-            ))}
+          <div className="grid min-h-[60vh] place-items-center">
+            <Spinner size={40} label="Loading videos" />
           </div>
         ) : q.isError ? (
           <StatusMessage
@@ -264,10 +262,7 @@ function LoadMore({
           Try again
         </button>
       ) : (
-        <Loader2
-          aria-label="Loading more videos"
-          className="size-6 animate-spin text-muted-foreground"
-        />
+        <Spinner label="Loading more videos" />
       )}
     </div>
   );

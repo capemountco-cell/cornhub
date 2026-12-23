@@ -4334,3 +4334,189 @@ export function parseWikiFeed(raw: unknown): CoverNews {
       .map((o) => ({ year: o.year!, text: plain(o.text!).slice(0, 240) })),
   };
 }
+
+// ---- adult search suggestions ----
+//
+// The 18+ site's autocomplete offers adult searches only: "sloppy" gives "sloppy blowjob" and
+// "sloppy toppy", never "sloppy joe". Suggestions come from a list of popular adult searches, the
+// tags of the full videos that match what was typed, past searches that found videos, and Google's
+// suggestions, each kept only if it reads as an adult search and names nothing to do with minors,
+// force or family role-play.
+
+/** Popular adult searches, most searched first within each starting word. */
+export const ADULT_PHRASES: readonly string[] = [
+  "sloppy blowjob",
+  "sloppy toppy",
+  "sloppy head",
+  "sloppy deepthroat",
+  "sloppy facefuck",
+  "blowjob",
+  "blowjob cumshot",
+  "blowjob pov",
+  "big tits",
+  "big ass",
+  "big booty",
+  "big dick",
+  "big cock",
+  "big natural tits",
+  "bbc",
+  "bbw",
+  "bdsm",
+  "bondage",
+  "booty",
+  "bubble butt",
+  "anal",
+  "anal creampie",
+  "amateur",
+  "amateur couple",
+  "asian",
+  "ass",
+  "ass licking",
+  "cumshot",
+  "cum in mouth",
+  "creampie",
+  "cowgirl",
+  "couple",
+  "cosplay",
+  "casting",
+  "curvy",
+  "deepthroat",
+  "doggy style",
+  "dildo",
+  "double penetration",
+  "ebony",
+  "facial",
+  "facesitting",
+  "femboy",
+  "feet",
+  "fingering",
+  "footjob",
+  "gangbang",
+  "gay",
+  "gloryhole",
+  "hardcore",
+  "hentai",
+  "handjob",
+  "hairy",
+  "homemade",
+  "interracial",
+  "japanese",
+  "korean",
+  "latina",
+  "lesbian",
+  "lingerie",
+  "masturbation",
+  "massage",
+  "milf",
+  "missionary",
+  "moaning",
+  "natural tits",
+  "onlyfans",
+  "orgasm",
+  "orgy",
+  "outdoor",
+  "pawg",
+  "pinay",
+  "pov",
+  "public",
+  "pussy licking",
+  "redhead",
+  "reverse cowgirl",
+  "riding",
+  "rough sex",
+  "squirt",
+  "squirting",
+  "solo",
+  "strapon",
+  "striptease",
+  "threesome",
+  "titfuck",
+  "tits",
+  "toys",
+  "trans",
+  "twerk",
+  "webcam",
+  "wet pussy",
+  "69",
+  "pov blowjob",
+  "pov riding",
+  "riding dildo",
+  "lesbian scissoring",
+  "lesbian strapon",
+  "milf anal",
+  "ebony anal",
+  "latina anal",
+  "big ass anal",
+  "big tits milf",
+  "throat fuck",
+  "throatpie",
+  "titty fuck",
+  "cum swallow",
+  "cum on tits",
+  "cum on face",
+  "female orgasm",
+  "real couple",
+  "first anal",
+  "huge tits",
+  "huge cock",
+  "thick",
+  "thick latina",
+  "thick ebony",
+];
+
+/** Words that make a suggestion an adult search (with the sensual words of SENSUAL). */
+const ADULT_WORDS =
+  /\b(porn\w*|sex\w*|xxx|nsfw|nude\w*|naked|fuck\w*|cum\w*|cock\w*|dick\w*|pussy|tits?|titty|titties|boobs?|ass|anal|blowjob\w*|bj|toppy|(?:sloppy|wet|good|giving|gave|gives) head|deepthroat\w*|milf\w*|onlyfans|hentai|squirt\w*|creampie\w*|orgasm\w*|orgy|threesome|gangbang|bdsm|bondage|fetish|kink\w*|stripper|striptease|horny|erotic|lesbian\w*|gay|trans|femboy|bbc|bbw|pawg|pov|facial|cowgirl|doggy\w*|dildo|handjob|footjob|masturbat\w*|nsfw|hardcore|booty|twerk\w*|thot|camgirl|webcam)\b/i;
+
+/** Words of SENSUAL that are everyday words on their own ("sloppy joe", "thick crust", "feet"). */
+const EVERYDAY_WORDS = new Set([
+  "sloppy",
+  "thick",
+  "ebony",
+  "latina",
+  "pinay",
+  "bikini",
+  "feet",
+  "cougar",
+  "sexy",
+  "sensual",
+  "booty",
+  "lingerie",
+]);
+
+/** Whether a suggestion reads as an adult search and names nothing unsafe. */
+export function adultSuggestion(s: string): boolean {
+  if (MINOR_TERMS.test(s) || fullDanger(s, [])) return false;
+  return ADULT_WORDS.test(s) || sensualWords(s).some((w) => w in SENSUAL && !EVERYDAY_WORDS.has(w));
+}
+
+/** The listed adult searches that start with what was typed (word by word, the last part a prefix). */
+export function phraseSuggestions(typed: string, phrases: readonly string[] = ADULT_PHRASES) {
+  const t = typed.toLowerCase().replace(/\s+/g, " ").trim();
+  if (!t) return [];
+  const starts = phrases.filter((p) => p.startsWith(t));
+  // "blowjob" also finds "sloppy blowjob" and "pov blowjob", after the ones that start with it.
+  const words = phrases.filter(
+    (p) => !p.startsWith(t) && p.split(" ").some((w) => w.startsWith(t)),
+  );
+  return [...starts, ...(t.length >= 3 ? words : [])];
+}
+
+/**
+ * The tags of full videos found for what was typed that contain it ("sloppy" → "sloppy blowjob"),
+ * most common first.
+ */
+export function keywordSuggestions(typed: string, videos: { keywords: string[] }[]): string[] {
+  const t = typed.toLowerCase().trim();
+  if (t.length < 2) return [];
+  const count = new Map<string, number>();
+  for (const v of videos)
+    for (const raw of v.keywords) {
+      // Tags as people search them: short ("sloppy blowjob", not a whole title), hyphens as spaces.
+      const k = raw.toLowerCase().replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+      if (k === t || k.length > 28 || k.split(" ").length > 3 || !k.includes(t)) continue;
+      if (!k.split(" ").some((w) => w.startsWith(t.split(" ")[0]!))) continue;
+      count.set(k, (count.get(k) ?? 0) + 1);
+    }
+  return [...count].sort((a, b) => b[1] - a[1] || (a[0].startsWith(t) ? -1 : 1)).map(([k]) => k);
+}

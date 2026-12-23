@@ -69,6 +69,7 @@ function TrendPage() {
         blurb="This trend couldn't be loaded just now."
         videos={[]}
         empty="Try again in a minute."
+        retry
       />
     );
   }
@@ -78,6 +79,7 @@ function TrendPage() {
       blurb={intro(trend.q, trend.traffic, trend.at)}
       videos={videos}
       empty="We're finding videos about this on X. Check back in a few minutes."
+      retry
     >
       {trend.news.length > 0 && (
         <section className="mt-5">
