@@ -112,8 +112,9 @@ function FullWatchPage() {
             {FULL_SOURCES[v.source ?? "eporner"].name}
           </a>
         </p>
+        <FullSection heading="Videos you might like" videos={related} divider />
         {v.keywords.length > 0 && (
-          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tags">
+          <ul className="mt-8 flex flex-wrap gap-2" aria-label="Tags">
             {v.keywords.slice(0, 16).map((k) => {
               const t = topics.find((x) => x.name.toLowerCase() === k.toLowerCase());
               return (
@@ -136,7 +137,6 @@ function FullWatchPage() {
             })}
           </ul>
         )}
-        <FullSection heading="More full videos" videos={related} />
         <Explore />
       </main>
     </AppShell>
