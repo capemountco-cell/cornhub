@@ -22,6 +22,8 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ArticlesIndexRouteImport } from './routes/articles/index'
 import { Route as ArticlesWeekRouteImport } from './routes/articles/$week'
+import { Route as CategoriesIndexRouteImport } from './routes/categories/index'
+import { Route as CategorySlugRouteImport } from './routes/category/$slug'
 import { Route as CreatorHandleRouteImport } from './routes/creator/$handle'
 import { Route as EIdRouteImport } from './routes/e/$id'
 import { Route as SCodeRouteImport } from './routes/s/$code'
@@ -99,6 +101,16 @@ const ArticlesWeekRoute = ArticlesWeekRouteImport.update({
   path: '/articles/$week',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CategoriesIndexRoute = CategoriesIndexRouteImport.update({
+  id: '/categories/',
+  path: '/categories/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CategorySlugRoute = CategorySlugRouteImport.update({
+  id: '/category/$slug',
+  path: '/category/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CreatorHandleRoute = CreatorHandleRouteImport.update({
   id: '/creator/$handle',
   path: '/creator/$handle',
@@ -168,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
+  '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
   '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
@@ -177,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/trends/$slug': typeof TrendsSlugRoute
   '/v/$id': typeof VIdRoute
   '/articles/': typeof ArticlesIndexRoute
+  '/categories/': typeof CategoriesIndexRoute
   '/stars/': typeof StarsIndexRoute
   '/trending/': typeof TrendingIndexRoute
   '/trends/': typeof TrendsIndexRoute
@@ -194,6 +208,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
+  '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
   '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
@@ -203,6 +218,7 @@ export interface FileRoutesByTo {
   '/trends/$slug': typeof TrendsSlugRoute
   '/v/$id': typeof VIdRoute
   '/articles': typeof ArticlesIndexRoute
+  '/categories': typeof CategoriesIndexRoute
   '/stars': typeof StarsIndexRoute
   '/trending': typeof TrendingIndexRoute
   '/trends': typeof TrendsIndexRoute
@@ -221,6 +237,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/articles/$week': typeof ArticlesWeekRoute
+  '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
   '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
@@ -230,6 +247,7 @@ export interface FileRoutesById {
   '/trends/$slug': typeof TrendsSlugRoute
   '/v/$id': typeof VIdRoute
   '/articles/': typeof ArticlesIndexRoute
+  '/categories/': typeof CategoriesIndexRoute
   '/stars/': typeof StarsIndexRoute
   '/trending/': typeof TrendingIndexRoute
   '/trends/': typeof TrendsIndexRoute
@@ -249,6 +267,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/articles/$week'
+    | '/category/$slug'
     | '/creator/$handle'
     | '/e/$id'
     | '/s/$code'
@@ -258,6 +277,7 @@ export interface FileRouteTypes {
     | '/trends/$slug'
     | '/v/$id'
     | '/articles/'
+    | '/categories/'
     | '/stars/'
     | '/trending/'
     | '/trends/'
@@ -275,6 +295,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/articles/$week'
+    | '/category/$slug'
     | '/creator/$handle'
     | '/e/$id'
     | '/s/$code'
@@ -284,6 +305,7 @@ export interface FileRouteTypes {
     | '/trends/$slug'
     | '/v/$id'
     | '/articles'
+    | '/categories'
     | '/stars'
     | '/trending'
     | '/trends'
@@ -301,6 +323,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/articles/$week'
+    | '/category/$slug'
     | '/creator/$handle'
     | '/e/$id'
     | '/s/$code'
@@ -310,6 +333,7 @@ export interface FileRouteTypes {
     | '/trends/$slug'
     | '/v/$id'
     | '/articles/'
+    | '/categories/'
     | '/stars/'
     | '/trending/'
     | '/trends/'
@@ -328,6 +352,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   ArticlesWeekRoute: typeof ArticlesWeekRoute
+  CategorySlugRoute: typeof CategorySlugRoute
   CreatorHandleRoute: typeof CreatorHandleRoute
   EIdRoute: typeof EIdRoute
   SCodeRoute: typeof SCodeRoute
@@ -337,6 +362,7 @@ export interface RootRouteChildren {
   TrendsSlugRoute: typeof TrendsSlugRoute
   VIdRoute: typeof VIdRoute
   ArticlesIndexRoute: typeof ArticlesIndexRoute
+  CategoriesIndexRoute: typeof CategoriesIndexRoute
   StarsIndexRoute: typeof StarsIndexRoute
   TrendingIndexRoute: typeof TrendingIndexRoute
   TrendsIndexRoute: typeof TrendsIndexRoute
@@ -435,6 +461,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArticlesWeekRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/categories/': {
+      id: '/categories/'
+      path: '/categories'
+      fullPath: '/categories/'
+      preLoaderRoute: typeof CategoriesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/category/$slug': {
+      id: '/category/$slug'
+      path: '/category/$slug'
+      fullPath: '/category/$slug'
+      preLoaderRoute: typeof CategorySlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/creator/$handle': {
       id: '/creator/$handle'
       path: '/creator/$handle'
@@ -528,6 +568,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   ArticlesWeekRoute: ArticlesWeekRoute,
+  CategorySlugRoute: CategorySlugRoute,
   CreatorHandleRoute: CreatorHandleRoute,
   EIdRoute: EIdRoute,
   SCodeRoute: SCodeRoute,
@@ -537,6 +578,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrendsSlugRoute: TrendsSlugRoute,
   VIdRoute: VIdRoute,
   ArticlesIndexRoute: ArticlesIndexRoute,
+  CategoriesIndexRoute: CategoriesIndexRoute,
   StarsIndexRoute: StarsIndexRoute,
   TrendingIndexRoute: TrendingIndexRoute,
   TrendsIndexRoute: TrendsIndexRoute,

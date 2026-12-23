@@ -1742,3 +1742,44 @@ describe("finding a removed full video again", () => {
     );
   });
 });
+
+describe("categories", () => {
+  it("are unique, link only to each other and say nothing about youth", async () => {
+    const { CATEGORIES, categoryBySlug } = await import("../../backend/twitpic-api/parse");
+    expect(CATEGORIES.length).toBeGreaterThanOrEqual(70);
+    expect(new Set(CATEGORIES.map((c) => c.slug)).size).toBe(CATEGORIES.length);
+    for (const c of CATEGORIES) {
+      for (const r of c.related) expect(categoryBySlug(r), `${c.slug} → ${r}`).not.toBeNull();
+      expect(`${c.slug} ${c.name} ${c.q} ${c.match.join(" ")}`).not.toMatch(
+        /teen|young|school|college|\bstep|petite|barely|novinha|teacher|frat|\b18\b/i,
+      );
+    }
+  });
+
+  it("label a full video from its title and tags, loose words only as whole tags", async () => {
+    const { categoriesOf } = await import("../../backend/twitpic-api/parse");
+    const v = {
+      title: "Busty Japanese wife gets an oil massage",
+      keywords: ["japanese", "big tits", "massage", "creampie"],
+    };
+    expect(categoriesOf(v)).toEqual(
+      expect.arrayContaining(["japanese", "big-tits", "massage", "creampie"]),
+    );
+    // "live" and "party" inside a title don't make it a webcam or party video.
+    expect(categoriesOf({ title: "She can't live without a party dress", keywords: [] })).toEqual(
+      [],
+    );
+  });
+
+  it("teach the taste and become For You searches", async () => {
+    const { fullFeatures, queryFeatures, tasteTerms } =
+      await import("../../backend/twitpic-api/parse");
+    expect(queryFeatures("japanese massage")).toEqual(
+      expect.arrayContaining(["g:japanese", "g:massage"]),
+    );
+    expect(fullFeatures({ title: "Ebony squirt", keywords: ["ebony"] } as never)).toEqual(
+      expect.arrayContaining(["g:ebony", "g:squirt"]),
+    );
+    expect(tasteTerms(new Map([["g:big-tits", 3]]), 3)).toContain("big tits");
+  });
+});

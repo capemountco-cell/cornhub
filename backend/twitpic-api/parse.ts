@@ -841,7 +841,11 @@ export function getxRequest(
 
 /** Web origins Stripe may send buyers back to: Lovable hosting, local dev, or ones listed in `extra`. */
 /** The site's own domains, allowed as checkout return addresses. */
-const SITE_HOSTS: ReadonlySet<string> = new Set(["cornhub-videos.lovable.app"]);
+const SITE_HOSTS: ReadonlySet<string> = new Set([
+  "cornhub-videos.lovable.app",
+  "xtube.fit",
+  "www.xtube.fit",
+]);
 
 export function isAllowedOrigin(origin: string | null | undefined, extra: string[] = []): boolean {
   if (!origin) return false;
@@ -2268,6 +2272,7 @@ export function queryFeatures(q: string): string[] {
   for (const m of q.matchAll(/@([A-Za-z0-9_]{1,15})/g)) f.push(`a:${(m[1] ?? "").toLowerCase()}`);
   for (const h of hashtags(q)) f.push(`h:${h}`);
   for (const k of keywords(q, 4)) f.push(`k:${k}`);
+  for (const c of categoriesIn(q).slice(0, 3)) f.push(`g:${c.slug}`);
   return f;
 }
 
@@ -2295,8 +2300,9 @@ export function tasteDeltas(
             ? d > 0
               ? d * 0.4
               : d * 0.1
-            : f.startsWith("h:")
-              ? d * 0.6
+            : f.startsWith("h:") || f.startsWith("g:")
+              ? // A hashtag, or a category (one of a few per video): each says a lot.
+                d * 0.6
               : f.startsWith("s:")
                 ? // Up to 8 scene words per video: each counts for little on its own.
                   d > 0
@@ -4369,8 +4375,14 @@ const TASTE_SEARCHABLE =
  * and searched for most, without the words nearly every video has. Strongest first.
  */
 export function tasteTerms(taste: Map<string, number>, n: number): string[] {
-  return (
-    [...taste.entries()]
+  // A liked category searches as itself ("thai massage", "big tits").
+  const cats = [...taste.entries()]
+    .filter(([f, w]) => w > 0.3 && f.startsWith("g:"))
+    .map(([f, w]) => [categoryBySlug(f.slice(2))?.q ?? "", w] as const)
+    .filter(([q]) => q);
+  return [
+    ...cats,
+    ...[...taste.entries()]
       .filter(([f, w]) => w > 0.3 && /^[kvh]:/.test(f))
       .map(
         ([f, w]) =>
@@ -4391,12 +4403,12 @@ export function tasteTerms(taste: Map<string, number>, n: number): string[] {
           (adultSuggestion(t) ||
             traitsOf({ title: t, keywords: [] }).size > 0 ||
             TASTE_SEARCHABLE.test(t)),
-      )
-      .sort((a, b) => b[1] - a[1])
-      .map(([t]) => t)
-      .filter((t, i, all) => all.indexOf(t) === i)
-      .slice(0, n)
-  );
+      ),
+  ]
+    .sort((a, b) => b[1] - a[1])
+    .map(([t]) => t)
+    .filter((t, i, all) => all.indexOf(t) === i)
+    .slice(0, n);
 }
 
 /**
@@ -4417,6 +4429,7 @@ export function rankFullForYou(pool: FullVideo[], taste: Map<string, number>): F
       if (TASTE_NOISE.has(w)) continue;
       likes += (taste.get(`k:${w}`) ?? 0) + (taste.get(`v:${w}`) ?? 0);
     }
+    for (const c of categoriesOf(v)) likes += taste.get(`g:${c}`) ?? 0;
     // Liked phrases ("big ass", "sloppy blowjob") as whole phrases too.
     for (const [f, w] of taste)
       if (
@@ -4441,7 +4454,11 @@ export function isFullId(id: string): boolean {
 
 /** Taste features of a full video: the words of its tags. */
 export function fullFeatures(v: FullVideo): string[] {
-  return keywords(v.keywords.join(" "), 10).map((w) => `k:${w}`);
+  return [
+    ...keywords(v.keywords.join(" "), 10).map((w) => `k:${w}`),
+    // Its categories too: a clean label for what it shows ("japanese", "massage").
+    ...categoriesOf(v).map((c) => `g:${c}`),
+  ];
 }
 
 // ---- the panic cover (news and weather) ----
@@ -4832,3 +4849,213 @@ export function keywordSuggestions(typed: string, videos: { keywords: string[] }
     }
   return [...count].sort((a, b) => b[1] - a[1] || (a[0].startsWith(t) ? -1 : 1)).map(([k]) => k);
 }
+
+// ---- categories: full videos by what they show, for their own pages and for taste ----
+
+/**
+ * A category of full videos: its address, its name, the search that fills its page (`q`), the
+ * words in a video's title or tags that put it in the category (`match`, whole words or phrases),
+ * a line about it in our own words and the categories next to it. Nothing that suggests youth.
+ */
+export type Category = {
+  slug: string;
+  name: string;
+  q: string;
+  pair: Pairing;
+  match: readonly string[];
+  about: string;
+  related: readonly string[];
+};
+
+type CategoryRow = [
+  slug: string,
+  name: string,
+  q: string,
+  match: string,
+  about: string,
+  related: string,
+];
+
+// prettier-ignore
+const CATEGORY_ROWS: CategoryRow[] = [
+  ["asian", "Asian", "asian", "asian|thai|filipina|vietnamese|chinese|indonesian|malaysian", "Asian women from across the continent, from studio scenes to homemade clips", "japanese korean thai-massage interracial big-tits"],
+  ["japanese", "Japanese", "japanese", "japanese|jav|japan", "Japanese adult video, JAV studio releases and amateur scenes alike", "asian korean massage milf uncensored"],
+  ["korean", "Korean", "korean", "korean|korea", "Korean women, webcam shows and couples", "asian japanese webcam amateur"],
+  ["indian", "Indian", "indian", "indian|desi|bhabhi|hindi|tamil|telugu|bengali", "Indian and desi couples, bhabhi scenes and Hindi-language videos", "arab homemade real-couples milf"],
+  ["arab", "Arab", "arab", "arab|arabic|hijab|egyptian|moroccan|turkish|persian|iranian", "Arab, Turkish and Persian women, many in hijab", "indian homemade webcam bbw"],
+  ["ebony", "Ebony", "ebony", "ebony|black girl|black woman|african|bbc", "Black women in every kind of scene", "interracial big-ass bbw latina"],
+  ["latina", "Latina", "latina", "latina|latin|mexican|colombian|venezuelan|cuban|puerto rican|spanish", "Latina women from Mexico, Colombia and beyond", "brazilian big-ass ebony milf"],
+  ["brazilian", "Brazilian", "brazilian", "brazilian|brasil|brazil|brasileira", "Brazilian women and couples, many in Portuguese", "latina big-ass anal amateur"],
+  ["russian", "Russian", "russian", "russian|russia|ukrainian", "Russian and Ukrainian women", "czech european amateur homemade"],
+  ["german", "German", "german", "german|deutsch|deutsche", "German couples and amateurs, many speaking German", "european amateur mature milf"],
+  ["french", "French", "french", "french|francaise|française|france", "French women and couples, often in French", "european amateur romantic milf"],
+  ["british", "British", "british", "british|uk|english|england|scottish", "British women with British accents", "european milf amateur public"],
+  ["italian", "Italian", "italian", "italian|italiana|italy", "Italian women and couples", "european milf mature romantic"],
+  ["czech", "Czech", "czech", "czech|prague", "Czech women, street pickups and casting scenes", "european casting russian public"],
+  ["european", "European", "european", "european|euro|europe", "Women from across Europe", "czech german french british"],
+  ["big-tits", "Big tits", "big tits", "big tits|busty|huge tits|big boobs|big natural tits|natural tits", "Busty women, natural and enhanced", "milf big-ass bbw titjob"],
+  ["small-tits", "Small tits", "small tits", "small tits|flat chest|tiny tits", "Slim women with small breasts", "amateur blowjob romantic solo-female"],
+  ["big-ass", "Big ass", "big ass", "big ass|pawg|big booty|bubble butt|phat ass|thick ass", "Big, round behinds and thick women", "latina ebony anal bbw"],
+  ["bbw", "BBW", "bbw", "bbw|chubby|ssbbw|plumper|fat", "Big beautiful women, plus-size and chubby", "big-tits big-ass mature ebony"],
+  ["hairy", "Hairy", "hairy", "hairy|hairy pussy|bush|unshaved", "Natural, unshaved women", "mature vintage amateur european"],
+  ["big-dick", "Big dick", "big dick", "big dick|big cock|huge cock|monster cock|bbc", "Well-endowed men", "interracial deepthroat rough-sex anal"],
+  ["milf", "MILF", "milf", "milf|milfs|mom|mommy|hot mom", "Grown women in their thirties and forties", "mature big-tits cuckold massage"],
+  ["mature", "Mature", "mature", "mature|granny|gilf|older woman|cougar", "Older women, fifty and over", "milf hairy amateur bbw"],
+  ["anal", "Anal", "anal", "anal|ass fuck|assfuck|butt fuck|anal sex", "Anal sex, gentle and rough", "double-penetration big-ass rough-sex creampie"],
+  ["blowjob", "Blowjob", "blowjob", "blowjob|blow job|sucking|oral|bj", "Oral sex for him", "deepthroat cumshot facial handjob"],
+  ["deepthroat", "Deepthroat", "deepthroat", "deepthroat|deep throat|throatfuck|throat fuck|sloppy", "Deep, sloppy oral", "blowjob rough-sex facial big-dick"],
+  ["handjob", "Handjob", "handjob", "handjob|hand job|jerking|jerk off|cei|joi", "Handjobs and jerk-off instruction", "blowjob massage feet cumshot"],
+  ["titjob", "Titjob", "titjob", "titjob|titty fuck|titfuck|boobjob|paizuri", "Titjobs and titty fucking", "big-tits milf cumshot handjob"],
+  ["creampie", "Creampie", "creampie", "creampie|cum inside|internal cumshot|cream pie", "Finishing inside", "anal amateur real-couples cumshot"],
+  ["cumshot", "Cumshot", "cumshot", "cumshot|cum shot|cum|cumming|swallow", "The finish, in every style", "facial creampie blowjob compilation"],
+  ["facial", "Facial", "facial", "facial|cum on face|facials", "Finishing on her face", "cumshot blowjob bukkake deepthroat"],
+  ["squirt", "Squirt", "squirt", "squirt|squirting|squirts", "Women who squirt", "female-orgasm fingering toys masturbation"],
+  ["female-orgasm", "Female orgasm", "female orgasm", "female orgasm|orgasm|real orgasm|shaking orgasm", "Real, shaking female orgasms", "squirt pussy-licking toys romantic"],
+  ["pussy-licking", "Pussy licking", "pussy licking", "pussy licking|cunnilingus|eating pussy|eat pussy|licking", "Oral sex for her", "female-orgasm romantic scissoring real-couples"],
+  ["fingering", "Fingering", "fingering", "fingering|fingered|finger", "Fingering, solo and partnered", "squirt masturbation female-orgasm solo-female"],
+  ["masturbation", "Masturbation", "masturbation", "masturbation|masturbating|masturbate|solo", "Women and men pleasing themselves", "solo-female toys fingering webcam"],
+  ["solo-female", "Solo female", "solo female", "solo female|solo girl|solo", "One woman on her own", "masturbation toys webcam striptease"],
+  ["solo-male", "Solo male", "solo male", "solo male|male masturbation|jerking off|guy jerking", "One man on his own", "handjob big-dick masturbation webcam"],
+  ["toys", "Toys", "toys", "toys|toy|dildo|vibrator|sex toy|hitachi", "Dildos, vibrators and other toys", "masturbation squirt strap-on solo-female"],
+  ["strap-on", "Strap-on", "strap on", "strap on|strapon|strap-on|pegging", "Strap-ons and pegging", "scissoring femdom toys fetish"],
+  ["scissoring", "Scissoring", "scissoring", "scissoring|tribbing|scissor", "Women scissoring", "pussy-licking strap-on toys female-orgasm"],
+  ["threesome", "Threesome", "threesome", "threesome|3some|ffm|mmf|fmm|three way", "Three people, every combination", "ffm fmm orgy double-penetration"],
+  ["ffm", "FFM threesome", "ffm threesome", "ffm|two girls|2 girls|girl girl guy", "One man with two women", "threesome orgy pussy-licking party"],
+  ["fmm", "FMM threesome", "mmf threesome", "fmm|mmf|two guys|2 guys|spitroast|spit roast", "One woman with two men", "threesome double-penetration gangbang cuckold"],
+  ["double-penetration", "Double penetration", "double penetration", "double penetration|dp|dvp|dap", "Double penetration", "fmm gangbang anal threesome"],
+  ["gangbang", "Gangbang", "gangbang", "gangbang|gang bang|gangbanged", "One woman, many men", "bukkake double-penetration orgy fmm"],
+  ["orgy", "Orgy", "orgy", "orgy|group sex|swingers|swinger|sex party", "Group sex and swinger parties", "party threesome gangbang ffm"],
+  ["party", "Party", "party sex", "party|club|house party", "Parties that turn into sex", "orgy public ffm striptease"],
+  ["bukkake", "Bukkake", "bukkake", "bukkake|cum covered|many facials", "Many men finishing on one woman", "gangbang facial cumshot japanese"],
+  ["interracial", "Interracial", "interracial", "interracial|bbc|ir|black and white", "Couples of different races", "ebony big-dick cuckold asian"],
+  ["cuckold", "Cuckold", "cuckold", "cuckold|cuck|hotwife|cuckquean|wife sharing|shared wife", "Hotwives, cuckolds and wife sharing", "interracial milf real-couples fmm"],
+  ["real-couples", "Real couples", "real couple", "real couple|couple|homemade couple|amateur couple|husband|wife", "Real couples filming themselves", "homemade amateur romantic creampie"],
+  ["romantic", "Romantic", "romantic sex", "romantic|passionate|sensual|making love|intimate", "Slow, passionate sex", "real-couples female-orgasm pussy-licking massage"],
+  ["massage", "Massage", "massage", "massage|masseuse|oil|oiled|nuru|happy ending", "Massage, oil and happy endings", "thai-massage japanese romantic handjob"],
+  ["thai-massage", "Thai massage", "thai massage", "thai massage|asian massage|massage parlor|massage parlour", "Massage parlour scenes", "massage asian handjob milf"],
+  ["rough-sex", "Rough sex", "rough sex", "rough|rough sex|hard fuck|choking|slapping", "Hard, rough sex", "deepthroat anal bondage big-dick"],
+  ["bondage", "Bondage", "bondage", "bondage|bdsm|tied|tied up|shibari|restrained|rope", "Bondage, rope and BDSM", "rough-sex femdom fetish latex"],
+  ["femdom", "Femdom", "femdom", "femdom|mistress|dominatrix|domme|facesitting|face sitting", "Women in charge", "strap-on fetish bondage feet"],
+  ["fetish", "Fetish", "fetish", "fetish|kink|kinky", "Kinks and fetishes of every kind", "feet latex femdom bondage"],
+  ["feet", "Feet", "feet", "feet|foot|footjob|foot fetish|toes|soles", "Feet, footjobs and foot worship", "fetish stockings femdom handjob"],
+  ["latex", "Latex", "latex", "latex|leather|pvc|rubber", "Latex, leather and PVC", "fetish femdom bondage stockings"],
+  ["stockings", "Stockings", "stockings", "stockings|nylon|nylons|pantyhose|garter|fishnet", "Stockings, nylons and pantyhose", "feet milf latex striptease"],
+  ["striptease", "Striptease", "striptease", "striptease|strip|stripping|stripper|lap dance|lapdance", "Stripteases and lap dances", "solo-female party stockings webcam"],
+  ["public", "Public", "public", "public|outdoor|outside|beach|car sex|caught", "Sex outdoors and in public places", "amateur czech party real-couples"],
+  ["casting", "Casting", "casting", "casting|audition|interview|first audition", "Casting couch and audition scenes", "czech reality amateur european"],
+  ["reality", "Reality", "reality", "reality|pickup|pick up|stranger|street", "Pickups and reality scenarios", "casting public czech role-play"],
+  ["role-play", "Role play", "role play", "role play|roleplay|nurse|doctor|boss|secretary|maid", "Role play: nurses, bosses, maids and more", "parody reality office milf"],
+  ["office", "Office", "office sex", "office|boss|secretary|coworker|work", "Sex at the office", "role-play milf stockings public"],
+  ["parody", "Parody", "porn parody", "parody|xxx parody|spoof", "Porn parodies of films and shows", "role-play hentai cartoon latex"],
+  ["amateur", "Amateur", "amateur", "amateur|real amateur|first video", "Real people, not studio stars", "homemade real-couples webcam public"],
+  ["homemade", "Homemade", "homemade", "homemade|home made|home video|selfie", "Filmed at home, by the people in it", "amateur real-couples creampie webcam"],
+  ["webcam", "Webcam", "webcam", "webcam|cam|camgirl|cam girl|live", "Webcam shows", "solo-female masturbation toys amateur"],
+  ["vintage", "Vintage", "vintage", "vintage|retro|classic|70s|80s|90s", "Classic scenes from the seventies to the nineties", "hairy european mature romantic"],
+  ["pregnant", "Pregnant", "pregnant", "pregnant|preggo|lactating|milky", "Pregnant women", "milf real-couples big-tits amateur"],
+  ["hentai", "Hentai", "hentai", "hentai|anime|manga", "Animated hentai", "cartoon parody japanese uncensored"],
+  ["cartoon", "Cartoon", "cartoon porn", "cartoon|animated|animation|3d|sfm", "Animated and 3D cartoon porn", "hentai parody fetish uncensored"],
+  ["uncensored", "Uncensored", "uncensored", "uncensored|decensored", "Uncensored Japanese and hentai scenes", "japanese hentai asian bukkake"],
+  ["compilation", "Compilation", "compilation", "compilation|compilations|best of|pmv", "The best moments, cut together", "cumshot facial squirt female-orgasm"],
+  ["vr", "VR", "vr", "vr|virtual reality|180|360", "Virtual reality scenes for headsets", "pov romantic big-tits massage"],
+  ["pov", "POV sex", "pov sex", "pov|point of view", "Point-of-view scenes, from his eyes", "vr blowjob real-couples handjob"],
+];
+
+const spaced = (s: string) => s.split(" ").filter(Boolean);
+
+export const CATEGORIES: readonly Category[] = CATEGORY_ROWS.map(
+  ([slug, name, q, match, about, related]) => ({
+    slug,
+    name,
+    q,
+    pair: /^(scissoring|strap-on|solo-male|cartoon|hentai)$/.test(slug) ? "all" : "straight",
+    match: match.split("|"),
+    about,
+    related: spaced(related),
+  }),
+);
+
+const CATEGORY_BY_SLUG = new Map(CATEGORIES.map((c) => [c.slug, c]));
+
+export function categoryBySlug(slug: string): Category | null {
+  return CATEGORY_BY_SLUG.get(slug) ?? null;
+}
+
+/** A category's related categories that exist, in order. */
+export function relatedCategories(c: Category): Category[] {
+  return c.related.map((s) => CATEGORY_BY_SLUG.get(s)).filter((x): x is Category => !!x);
+}
+
+const catText = (s: string) =>
+  ` ${s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()} `;
+
+/** Categories a phrase (a search, a tag) names: "japanese massage" → japanese, massage. */
+export function categoriesIn(text: string): Category[] {
+  const t = catText(text);
+  return CATEGORIES.filter((c) => c.match.some((m) => t.includes(catText(m))));
+}
+
+/**
+ * The categories a full video belongs to, from its title and tags. Words that are too loose on
+ * their own in a title ("cam", "oil", "live", "strip") only count as a whole tag.
+ */
+export function categoriesOf(v: Pick<FullVideo, "title" | "keywords">): string[] {
+  const tags = new Set(v.keywords.map((k) => catText(k).trim()));
+  const all = catText(`${v.title} ${v.keywords.join(" | ")}`);
+  const out: string[] = [];
+  for (const c of CATEGORIES) {
+    const hit = c.match.some((m) => {
+      const w = catText(m);
+      return w.trim().length <= 4 || LOOSE_MATCH.has(w.trim())
+        ? tags.has(w.trim())
+        : all.includes(w);
+    });
+    if (hit) out.push(c.slug);
+  }
+  return out;
+}
+
+const LOOSE_MATCH = new Set([
+  "oil",
+  "live",
+  "strip",
+  "solo",
+  "work",
+  "boss",
+  "club",
+  "party",
+  "couple",
+  "wife",
+  "husband",
+  "rough",
+  "orgasm",
+  "licking",
+  "finger",
+  "sucking",
+  "oral",
+  "cum",
+  "street",
+  "caught",
+  "fat",
+  "latin",
+  "spanish",
+  "english",
+  "black and white",
+  "classic",
+  "toy",
+  "kink",
+  "public",
+  "outside",
+  "teacher",
+  "doctor",
+  "interview",
+  "stranger",
+  "animated",
+  "animation",
+  "selfie",
+  "tied",
+]);

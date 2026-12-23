@@ -14,7 +14,12 @@ export {
   TREND_MIN_VIDEOS,
   starBySlug,
   isRemovedHandle,
+  CATEGORIES,
+  categoryBySlug,
+  categoriesOf,
+  relatedCategories,
 } from "../../../backend/twitpic-api/parse.ts";
+export type { Category } from "../../../backend/twitpic-api/parse.ts";
 export type { SeoTopic };
 export type { CreatorProfile } from "../../../backend/twitpic-api/parse.ts";
 import type { CreatorProfile } from "../../../backend/twitpic-api/parse.ts";
@@ -23,7 +28,7 @@ import type { Star } from "../../../backend/twitpic-api/parse.ts";
 
 /** The one address search engines should list; every other host points (or redirects) here. */
 /** The site's address. A placeholder until the domain is chosen. */
-export const SITE = "https://cornhub-videos.lovable.app";
+export const SITE = "https://xtube.fit";
 
 /** The name search engines should show for the site (instead of the domain's registrar). */
 export const SITE_NAME = BRAND;
@@ -37,7 +42,7 @@ export function webSite() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_NAME,
-    alternateName: ["Xtube", "cornhub-videos.lovable.app"],
+    alternateName: ["Xtube", "xtube.fit"],
     url: `${SITE}/`,
     // The site's search, so Google can send a search straight to it.
     potentialAction: {

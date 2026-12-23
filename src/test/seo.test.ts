@@ -60,6 +60,6 @@ describe("site name", () => {
     const w = webSite();
     expect(w["@type"]).toBe("WebSite");
     expect(w.name).toBe("Xtube");
-    expect(w.url).toBe("https://cornhub-videos.lovable.app/");
+    expect(w.url).toBe("https://xtube.fit/");
   });
 });
