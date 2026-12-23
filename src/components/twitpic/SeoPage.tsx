@@ -10,7 +10,7 @@ import {
   type TrendingPeriod,
 } from "@/lib/twitpic/seo";
 import type { Video } from "@/lib/twitpic/types";
-import { FULL_SOURCES, type FullVideo } from "@/lib/twitpic/api";
+import type { FullVideo } from "@/lib/twitpic/api";
 
 /**
  * A page written for search engines as much as for people: a heading, a line on what it is, and
@@ -154,7 +154,6 @@ export function FullSection({
   divider?: boolean;
 }) {
   if (!videos.length) return null;
-  const sources = [...new Set(videos.map((v) => v.source ?? "eporner"))];
   return (
     <section className={divider ? "mt-6" : "mt-10"}>
       {divider ? (
@@ -173,22 +172,6 @@ export function FullSection({
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-[13px] text-muted-foreground">
-        Full videos from{" "}
-        {sources.map((src, i) => (
-          <span key={src}>
-            {i > 0 && " and "}
-            <a
-              href={FULL_SOURCES[src].home}
-              target="_blank"
-              rel="noopener"
-              className="font-semibold underline"
-            >
-              {FULL_SOURCES[src].name}
-            </a>
-          </span>
-        ))}
-      </p>
     </section>
   );
 }

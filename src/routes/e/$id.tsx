@@ -3,6 +3,7 @@ import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore, FullSection } from "@/components/twitpic/SeoPage";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
 import { FULL_SOURCES } from "@/lib/twitpic/api";
+import { OpenIcon } from "@/components/twitpic/icons";
 import {
   SEO_TOPICS,
   canonical,
@@ -100,18 +101,25 @@ function FullWatchPage() {
             className="size-full border-0"
           />
         </div>
-        <h1 className="mt-4 text-[22px] font-extrabold leading-tight md:text-[28px]">{v.title}</h1>
-        <p className="mt-1 text-[14px] text-muted-foreground">
-          {v.length} · {compactCount(v.views)} views · Video from{" "}
+        <div className="mt-4 flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[22px] font-extrabold leading-tight md:text-[28px]">{v.title}</h1>
+            <p className="mt-1 text-[14px] text-muted-foreground">
+              {v.length} · {compactCount(v.views)} views
+            </p>
+          </div>
+          {/* The link back to the source its terms ask for, as an icon. */}
           <a
             href={v.url}
             target="_blank"
             rel="noopener"
-            className="font-semibold text-foreground underline"
+            aria-label={`Watch on ${FULL_SOURCES[v.source ?? "eporner"].name}`}
+            title={`Watch on ${FULL_SOURCES[v.source ?? "eporner"].name}`}
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground hover:text-foreground"
           >
-            {FULL_SOURCES[v.source ?? "eporner"].name}
+            <OpenIcon className="size-5" />
           </a>
-        </p>
+        </div>
         <FullSection heading="Videos you might like" videos={related} divider />
         {v.keywords.length > 0 && (
           <ul className="mt-8 flex flex-wrap gap-2" aria-label="Tags">
