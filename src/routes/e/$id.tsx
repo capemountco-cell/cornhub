@@ -121,7 +121,12 @@ function FullWatchPage() {
         </div>
         <div className="mt-4 flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] font-extrabold leading-tight md:text-[28px]">{v.title}</h1>
+            <h1
+              title={v.title}
+              className="truncate text-[17px] font-bold leading-snug md:text-[22px]"
+            >
+              {v.title}
+            </h1>
             <p className="mt-1 text-[14px] text-muted-foreground">
               {v.length} · {compactCount(v.views)} views
             </p>
