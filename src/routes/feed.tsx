@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
-import { FullThumb } from "@/components/twitpic/SeoPage";
+import { FullLike, FullPlayer, FullThumb } from "@/components/twitpic/SeoPage";
 import { PanicButton } from "@/components/twitpic/Panic";
 import { usePanic } from "@/lib/twitpic/panic";
 import {
@@ -412,38 +412,21 @@ function FullSlide({
       {/* As wide as fits: the full width, or less when the screen is too short for it. */}
       <div className="w-full max-w-[calc((100dvh-15rem)*16/9)]">
         <div className="relative aspect-video w-full overflow-hidden bg-black">
-          {active && !panic ? (
-            <iframe
-              key={v.id}
-              src={v.embed}
-              title={v.title}
-              allowFullScreen
-              allow="autoplay; fullscreen; picture-in-picture"
-              referrerPolicy="origin"
-              className="size-full border-0"
-            />
-          ) : (
-            <FullThumb video={v} box={16 / 9} fit="contain" className="opacity-80" />
-          )}
+          <FullThumb video={v} box={16 / 9} fit="contain" className="opacity-80" />
+          {active && !panic && <FullPlayer video={v} />}
         </div>
-        <div className="flex items-start gap-3 px-4 pt-3">
+        <div className="flex items-center gap-3 px-4 pt-3">
           <div className="min-w-0 flex-1">
             <h2 className="line-clamp-2 text-[16px] font-bold leading-snug">{v.title}</h2>
             <p className="mt-0.5 text-[13px] text-white/60">
-              {v.length} · {compact(v.views)} views
+              {v.length} · {compact(v.views)} views ·{" "}
+              {/* The credit and link back to the source its terms ask for. */}
+              <a href={v.url} target="_blank" rel="noopener" className="hover:underline">
+                {source.name}
+              </a>
             </p>
           </div>
-          {/* The link back to the source their terms ask for, as an icon. */}
-          <a
-            href={v.url}
-            target="_blank"
-            rel="noopener"
-            aria-label={`Watch on ${source.name}`}
-            title={`Watch on ${source.name}`}
-            className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-white/40"
-          >
-            <OpenIcon className="size-4" />
-          </a>
+          <FullLike video={v} className="text-white/70" />
         </div>
       </div>
     </section>

@@ -2,6 +2,8 @@ import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-route
 import { AppShell } from "@/components/twitpic/AppShell";
 import {
   CategoryChips,
+  FullLike,
+  FullPlayer,
   Explore,
   FullSection,
   FullSectionSkeleton,
@@ -14,8 +16,6 @@ import { FULL_SOURCES, fetchFullRelated } from "@/lib/twitpic/api";
 import { track } from "@/lib/twitpic/taste";
 import { rememberFull, rememberedFull } from "@/lib/twitpic/fullMemory";
 import { contentParams, readSettings } from "@/lib/twitpic/settings";
-import { HeartIcon } from "@/components/twitpic/icons";
-import { toggleSavedFull, updateLibrary, useLibrary } from "@/lib/twitpic/library";
 import { usePanic } from "@/lib/twitpic/panic";
 import {
   SEO_TOPICS,
@@ -132,16 +132,7 @@ function FullWatchPage() {
           {/* The video's thumbnail, shown while the player loads (and the page's image for search). */}
           <FullThumb video={v} box={16 / 9} fit="contain" alt={v.title} />
           {/* The source's own player, unmodified (their terms); off the page under the panic cover. */}
-          {!panic && (
-            <iframe
-              src={v.embed}
-              title={v.title}
-              allowFullScreen
-              allow="autoplay; fullscreen; picture-in-picture"
-              referrerPolicy="origin"
-              className="relative size-full border-0"
-            />
-          )}
+          {!panic && <FullPlayer video={v} />}
         </div>
         <div className="mt-4 flex items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -202,27 +193,5 @@ function FullWatchPage() {
         <Explore />
       </main>
     </AppShell>
-  );
-}
-
-/** The heart: keeps the video in the Library's Liked tab (on this device) and teaches the taste. */
-function FullLike({ video }: { video: FullVideo }) {
-  const liked = useLibrary().full.some((e) => e.video.id === video.id);
-  return (
-    <button
-      type="button"
-      aria-pressed={liked}
-      aria-label={liked ? "Liked: remove from your library" : "Like: save to your library"}
-      title={liked ? "Liked" : "Like"}
-      onClick={() => {
-        updateLibrary((l) => toggleSavedFull(l, video));
-        track({ kind: liked ? "unlike" : "like", id: video.id });
-      }}
-      className={`-mr-2 grid size-11 shrink-0 place-items-center rounded-full transition-colors active:scale-95 ${
-        liked ? "text-like" : "text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      <HeartIcon className="size-6" filled={liked} />
-    </button>
   );
 }
