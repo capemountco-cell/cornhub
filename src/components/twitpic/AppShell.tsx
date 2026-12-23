@@ -53,7 +53,7 @@ export function AppShell({
               : "sticky top-0 z-30 border-b border-line/60 bg-background/85 backdrop-blur-xl"
           }
         >
-          <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 md:grid md:grid-cols-[1fr_auto_1fr]">
+          <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4">
             <nav className="hidden items-center gap-1 md:flex">
               {DESKTOP_NAV.map(({ to, label, icon: Icon }) => (
                 <Link
@@ -78,13 +78,13 @@ export function AppShell({
             <Link
               to="/"
               aria-label="Cornhub home"
-              className="flex min-h-11 items-center md:col-start-2 md:justify-center"
+              className="col-start-2 flex min-h-11 items-center justify-center"
             >
               <Logo
                 className={`max-md:h-[22px] ${overlay ? "max-md:drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]" : ""}`}
               />
             </Link>
-            <div className="ml-auto flex items-center justify-end gap-2 md:col-start-3">
+            <div className="col-start-3 flex items-center justify-end gap-2">
               {headerLeft && <div className="flex items-center gap-2">{headerLeft}</div>}
             </div>
           </div>
