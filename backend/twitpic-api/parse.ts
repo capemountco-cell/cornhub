@@ -3973,10 +3973,15 @@ const WITH_A_MAN =
 const WITH_A_WOMAN =
   /\b(girls?|women|woman|wife|girlfriend|gf|lesbians?|milf|she|her|pussy|tits|boobs|brunettes?|blondes?|redheads?|babes?|bisexual|bi|madison|karlie|courtney)\b/i;
 
+/** Words for bisexual scenes. */
+const BISEXUAL = /\b(bi ?sex\w*|bisexual|bi ?(guys?|boys?|men|male)|mmf bi|swing both ways)\b/i;
+
 /** Whether a full video fits the viewer's pairing, by its words (trans and femboy, gay scenes). */
 export function fullFitsPairing(v: FullVideo, pair: Pairing): boolean {
   if (pair === "all") return true;
   const tags = captionTags(`${v.title}, ${v.keywords.join(", ")}`);
+  // Bisexual scenes (two men together) aren't Straight.
+  if (pair === "straight" && BISEXUAL.test(`${v.title} ${v.keywords.join(" ")}`)) return false;
   // Both sources' Gay and Lesbian searches also find other scenes: Pornhub's Gay only from its own
   // Gay segment, Lesbian only from videos tagged lesbian; none naming a woman (Gay) or a man
   // (Lesbian) in the title.
@@ -4020,7 +4025,7 @@ export type RelatedTerm = { term: string; weight: number };
 
 /** Tags that say nothing about what a video shows: never matched or searched on. */
 const RELATED_NOISE =
-  /^(porn|sex|video|videos|xxx|hd|4k|full|amateur|homemade|pornstar|babe|hardcore|exclusive|popular with women|verified amateurs|verified couples|verified models|closed captions|60fps 1|60fps|new|new asian|for women|jav|intimate|sensual|adult|erotic|sexy|hot|indoor|indoors|nude|naked)$/;
+  /^(porn|sex|video|videos|xxx|hd|4k|full|amateur|homemade|pornstar|babe|hardcore|exclusive|popular with women|verified amateurs|verified couples|verified models|closed captions|60fps 1|60fps|new|new asian|for women|jav|intimate|sensual|adult|erotic|sexy|hot|indoor|indoors|nude|naked|couple|couples|intercourse|passionate|kissing|bedroom|sex scene)$/;
 
 /** Terms most adult videos share: they count for half in matching. */
 const RELATED_COMMON =
@@ -4047,9 +4052,10 @@ export function relatedTerms(seed: FullVideo, seen: string[]): RelatedTerm[] {
     const weight = RELATED_COMMON.test(c) ? w * 0.5 : w;
     out.set(c, Math.max(out.get(c) ?? 0, weight));
   };
-  // The AI lists the most distinctive first.
-  seen.slice(0, 8).forEach((t, i) => add(t, Math.max(1, 1.8 - 0.15 * i)));
-  seed.keywords.slice(0, 14).forEach((t, i) => add(t, i < 5 ? 1.2 : 0.8));
+  // The source's own tags say best what the video is; the AI's terms (most distinctive first) add
+  // what the picture shows.
+  seed.keywords.slice(0, 14).forEach((t, i) => add(t, i < 4 ? 1.5 : 0.8));
+  seen.slice(0, 8).forEach((t, i) => add(t, Math.max(0.8, 1.6 - 0.15 * i)));
   return [...out.entries()]
     .map(([term, weight]) => ({ term, weight }))
     .sort((a, b) => b.weight - a.weight);
@@ -4063,7 +4069,7 @@ export function relatedQueries(seed: FullVideo, seen: string[]): string[] {
   const useful = (t: string) => t.length > 1 && t.length <= 30 && !RELATED_NOISE.test(t);
   const tags = seed.keywords.map(cleanTerm).filter(useful);
   const look = seen.map(cleanTerm).filter(useful);
-  const qs = [[...tags.slice(0, 1), ...look.slice(0, 3)], look.slice(0, 3), tags.slice(0, 3)].map(
+  const qs = [[...tags.slice(0, 2), ...look.slice(0, 1)], tags.slice(0, 3), look.slice(0, 3)].map(
     (ws) => [...new Set(ws)].join(" ").slice(0, 80),
   );
   return [...new Set(qs.filter(Boolean))];
@@ -4075,6 +4081,10 @@ const TASTE_NOISE = new Set(
     " ",
   ),
 );
+
+/** Words for scenes with more than two people. */
+const GROUP_SCENE =
+  /\b(3 ?some|threesome|foursome|ffm|mmf|fmm|mfm|group|gangbang|orgy|gang bang|throuple)\b/i;
 
 /** Whether a video's tags or title name a term (whole words). */
 function namesTerm(v: { keywords: string[]; title: string }, term: string): boolean {
@@ -4096,6 +4106,9 @@ export function rankRelated(
   limit = 12,
 ): FullVideo[] {
   const scored = new Map<string, { v: FullVideo; s: number }>();
+  const group = GROUP_SCENE.test(
+    `${seed.title} ${seed.keywords.join(" ")} ${terms.map((t) => t.term).join(" ")}`,
+  );
   // The same video uploaded twice has the same title: one copy, and never the watched one again.
   const titles = new Set([cleanTerm(seed.title)]);
   for (const v of pool) {
@@ -4113,6 +4126,8 @@ export function rankRelated(
       likes += (taste.get(`k:${w}`) ?? 0) + (taste.get(`v:${w}`) ?? 0);
     }
     s += Math.max(-1, Math.min(likes * 0.15, 1.5));
+    // A group scene isn't like a scene of two (and the other way round).
+    if (GROUP_SCENE.test(`${v.title} ${v.keywords.join(" ")}`) !== group) s -= 1.5;
     s += 0.2 * Math.log10(v.views + 1);
     scored.set(v.id, { v, s });
   }
