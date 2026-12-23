@@ -1,13 +1,17 @@
 // Saved videos and watch history, persisted in localStorage (the web app has no accounts).
 import { useSyncExternalStore } from "react";
 import type { Video } from "./types";
+import type { FullVideo } from "./api";
 
 export type Entry = { video: Video; at: string };
-export type Library = { saved: Entry[]; history: Entry[]; voted: string[] };
+/** A liked full video (Eporner, Pornhub). */
+export type FullEntry = { video: FullVideo; at: string };
+export type Library = { saved: Entry[]; history: Entry[]; voted: string[]; full: FullEntry[] };
 
 const KEY = "twitpic.library.v1";
 const HISTORY_MAX = 200;
-const EMPTY: Library = { saved: [], history: [], voted: [] };
+const EMPTY: Library = { saved: [], history: [], voted: [], full: [] };
+const FULL_MAX = 500;
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
@@ -20,7 +24,12 @@ export function parseLibrary(raw: string | null): Library {
       typeof e === "object" &&
       typeof (e as Entry).at === "string" &&
       typeof (e as Entry).video?.id === "string";
+    const okFull = (e: unknown): e is FullEntry =>
+      ok(e) &&
+      typeof (e as unknown as FullEntry).video.embed === "string" &&
+      typeof (e as unknown as FullEntry).video.title === "string";
     return {
+      full: Array.isArray(v.full) ? v.full.filter(okFull) : [],
       saved: Array.isArray(v.saved) ? v.saved.filter(ok) : [],
       history: Array.isArray(v.history) ? v.history.filter(ok) : [],
       voted: Array.isArray(v.voted)
@@ -39,6 +48,17 @@ export function toggleSaved(lib: Library, video: Video, now = new Date()): Libra
     saved: exists
       ? lib.saved.filter((e) => e.video.id !== video.id)
       : [{ video, at: now.toISOString() }, ...lib.saved],
+  };
+}
+
+/** Likes a full video, or takes the like back. */
+export function toggleSavedFull(lib: Library, video: FullVideo, now = new Date()): Library {
+  const exists = lib.full.some((e) => e.video.id === video.id);
+  return {
+    ...lib,
+    full: exists
+      ? lib.full.filter((e) => e.video.id !== video.id)
+      : [{ video, at: now.toISOString() }, ...lib.full].slice(0, FULL_MAX),
   };
 }
 

@@ -4,6 +4,7 @@ import {
   addHistory,
   clearHistory,
   parseLibrary,
+  toggleSavedFull,
   setVoted,
   toggleSaved,
 } from "@/lib/twitpic/library";
@@ -88,12 +89,23 @@ describe("library", () => {
     expect(setVoted(lib, "1", false).voted).toEqual([]);
   });
   it("survives corrupt storage", () => {
-    expect(parseLibrary("{not json")).toEqual({ saved: [], history: [], voted: [] });
+    expect(parseLibrary("{not json")).toEqual({ saved: [], history: [], voted: [], full: [] });
     expect(parseLibrary(JSON.stringify({ saved: [{ bad: 1 }], history: "x" }))).toEqual({
       saved: [],
       history: [],
       voted: [],
+      full: [],
     });
+  });
+  it("keeps liked full videos, newest first, and takes a like back", () => {
+    const v = (id: string) =>
+      ({ id, title: id, embed: `https://x/${id}`, url: "", thumb: "", keywords: [] }) as never;
+    let lib = parseLibrary(null);
+    lib = toggleSavedFull(lib, v("a"));
+    lib = toggleSavedFull(lib, v("b"));
+    expect(lib.full.map((e) => e.video.id)).toEqual(["b", "a"]);
+    expect(parseLibrary(JSON.stringify(lib)).full).toHaveLength(2);
+    expect(toggleSavedFull(lib, v("a")).full.map((e) => e.video.id)).toEqual(["b"]);
   });
 });
 

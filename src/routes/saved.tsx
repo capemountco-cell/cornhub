@@ -4,6 +4,7 @@ import { AppShell } from "@/components/twitpic/AppShell";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, pillButton } from "@/components/twitpic/StatusMessage";
 import { VideoTile } from "@/components/twitpic/VideoTile";
+import { FullTile } from "@/components/twitpic/SeoPage";
 import { EyeIcon, HeartIcon } from "@/components/twitpic/icons";
 import { clearHistory, updateLibrary, useLibrary } from "@/lib/twitpic/library";
 
@@ -25,6 +26,7 @@ function SavedPage() {
   const [open, setOpen] = useState<number | null>(null);
   const entries = tab === "saved" ? lib.saved : lib.history;
   const videos = entries.map((e) => e.video);
+  const full = tab === "saved" ? lib.full.map((e) => e.video) : [];
 
   return (
     <AppShell>
@@ -50,7 +52,7 @@ function SavedPage() {
         >
           {(
             [
-              ["saved", "Liked", lib.saved.length, HeartIcon],
+              ["saved", "Liked", lib.saved.length + lib.full.length, HeartIcon],
               ["history", "Watched", lib.history.length, EyeIcon],
             ] as const
           ).map(([id, label, count, Icon]) => {
@@ -81,7 +83,16 @@ function SavedPage() {
             );
           })}
         </div>
-        {videos.length === 0 ? (
+        {full.length > 0 && (
+          <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {full.map((v) => (
+              <li key={v.id}>
+                <FullTile video={v} />
+              </li>
+            ))}
+          </ol>
+        )}
+        {videos.length === 0 && full.length === 0 ? (
           <StatusMessage
             icon={
               tab === "saved" ? <HeartIcon className="size-10" /> : <EyeIcon className="size-10" />
@@ -97,7 +108,7 @@ function SavedPage() {
               ? "Tap the heart on any video to keep it here. Liked videos stay on this device."
               : "Videos you watch show up here."}
           </StatusMessage>
-        ) : (
+        ) : videos.length === 0 ? null : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {videos.map((v, i) => (
               <VideoTile key={v.id} video={v} onOpen={() => setOpen(i)} />
