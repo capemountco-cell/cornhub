@@ -78,14 +78,14 @@ export function AgeGate() {
         <button
           type="button"
           onClick={() => choose("adult")}
-          className="mt-3.5 h-14 w-full rounded-full bg-[#1d9bf0] text-[17px] font-bold text-white outline-none transition-colors hover:bg-[#1a8cd8] focus-visible:ring-2 focus-visible:ring-[#1d9bf0] focus-visible:ring-offset-2"
+          className="mt-3.5 h-14 w-full rounded-full bg-[#EC5D5E] text-[17px] font-bold text-white outline-none transition-colors hover:bg-[#d94c4d] focus-visible:ring-2 focus-visible:ring-[#EC5D5E] focus-visible:ring-offset-2"
         >
           {ADULT_SITE ? "I'm 18 or older: enter" : "I'm 18 or older"}
         </button>
         <button
           type="button"
           onClick={() => choose("minor")}
-          className="h-11 rounded-full px-4 text-[16px] font-semibold text-[#1d78bf] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#1d9bf0]"
+          className="h-11 rounded-full px-4 text-[16px] font-semibold text-[#c43d3e] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#EC5D5E]"
         >
           {ADULT_SITE ? "I'm under 18: leave" : "I'm under 18: safe videos only"}
         </button>
