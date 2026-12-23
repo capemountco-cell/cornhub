@@ -115,6 +115,16 @@ export function HeartIcon({ className, filled }: IconProps) {
   );
 }
 
+/** "Trending": a line rising to the right. */
+export function TrendingIcon({ className }: IconProps) {
+  return (
+    <Glyph className={className} stroke={1.9}>
+      <path d="M3 17l6-6 4 4 8-8" />
+      <path d="M15 7h6v6" />
+    </Glyph>
+  );
+}
+
 export function EyeIcon({ className }: IconProps) {
   return (
     <Glyph className={className}>

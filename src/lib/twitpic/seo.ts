@@ -39,6 +39,12 @@ export function webSite() {
     name: SITE_NAME,
     alternateName: ["Cornhub", "cornhub-videos.lovable.app"],
     url: `${SITE}/`,
+    // The site's search, so Google can send a search straight to it.
+    potentialAction: {
+      "@type": "SearchAction",
+      target: { "@type": "EntryPoint", urlTemplate: `${SITE}/search?q={search_term_string}` },
+      "query-input": "required name=search_term_string",
+    },
   };
 }
 
