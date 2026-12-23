@@ -3360,6 +3360,11 @@ const POOL_FRESH_MS = 60_000;
 const POOL_STALE_MS = 10 * 60_000;
 /** At most one such pull per device this often, and each account at most this often. */
 const TOPUP_EVERY_MIN = 4;
+/**
+ * Whether For You pulls more from X when a viewer runs low. Off: every other slide is a full video
+ * (Eporner, Pornhub: free and endless), and each top-up spent GetXAPI credits.
+ */
+const FORYOU_TOPUPS = false;
 const TOPUP_AUTHOR_EVERY_H = 3;
 /** Accounts read per pull (one timeline page of up to 20 posts each). */
 const TOPUP_AUTHORS = 16;
@@ -3915,9 +3920,10 @@ async function forYou(req: Request, p: URLSearchParams, retried = false): Promis
   const related = (vs: Video[]) =>
     vs.filter((v) => (kindBoost[kindOf(v)] ?? 1) >= 1 || relatedCount([v], taste) > 0);
   if (
-    unseen.length < FORYOU_LOW_WATER ||
-    videos.length < limit ||
-    (taste.size > 0 && relatedCount(related(unseen), taste) < FORYOU_LOW_WATER)
+    FORYOU_TOPUPS &&
+    (unseen.length < FORYOU_LOW_WATER ||
+      videos.length < limit ||
+      (taste.size > 0 && relatedCount(related(unseen), taste) < FORYOU_LOW_WATER))
   ) {
     // Running out: pull more from the accounts this device likes (and new ones of its favourite
     // kind). At the very end, wait for it once and rank again, instead of repeating videos.

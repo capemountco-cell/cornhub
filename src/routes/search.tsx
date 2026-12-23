@@ -1,4 +1,5 @@
 import { track } from "@/lib/twitpic/taste";
+import { everyOther, type Mixed } from "@/lib/twitpic/mix";
 import { Spinner } from "@/components/twitpic/Spinner";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -69,23 +70,10 @@ const FULL_ORDER: Record<SearchSort, FullOrder> = {
   newest: "latest",
 };
 
-/** One full-length video after every this many search results from X. */
-const SEARCH_FULL_EVERY = 3;
+type Result = Mixed<Video, FullVideo>;
 
-type Result = { kind: "own"; video: Video; index: number } | { kind: "full"; video: FullVideo };
-
-/** The results from X with a full video after every SEARCH_FULL_EVERY; the rest come last. */
-function mixResults(own: Video[], full: FullVideo[]): Result[] {
-  const out: Result[] = [];
-  let f = 0;
-  own.forEach((video, index) => {
-    out.push({ kind: "own", video, index });
-    if ((index + 1) % SEARCH_FULL_EVERY === 0 && f < full.length)
-      out.push({ kind: "full", video: full[f++]! });
-  });
-  for (; f < full.length; f++) out.push({ kind: "full", video: full[f]! });
-  return out;
-}
+/** The results: a full video first, then every other one (see everyOther). */
+const mixResults = (own: Video[], full: FullVideo[]): Result[] => everyOther(own, full);
 
 function SearchPage() {
   const { q = "", go: typedNow } = Route.useSearch();

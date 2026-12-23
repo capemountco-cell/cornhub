@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { everyOther } from "@/lib/twitpic/mix";
 import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
@@ -34,21 +35,14 @@ import { flushEvents, track, useWatchTracking } from "@/lib/twitpic/taste";
 import type { Video } from "@/lib/twitpic/types";
 import { dropSnapshot, readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 
-/** One full-length video (Eporner, Pornhub) comes after every this many of the feed's own: every 3rd slide. */
-const FEED_FULL_EVERY = 2;
-
 /** A slide of the feed: one of its own videos (with its place in the list), or a full video. */
 type Slide = { kind: "own"; video: Video; own: number } | { kind: "full"; video: FullVideo };
 
-/** The feed's own videos with a full video after every FEED_FULL_EVERY of them. */
+/** The feed's slides: a full video first, then every other one (see everyOther). */
 function buildSlides(list: Video[], full: FullVideo[]): Slide[] {
-  const out: Slide[] = [];
-  list.forEach((video, own) => {
-    out.push({ kind: "own", video, own });
-    const extra = (own + 1) % FEED_FULL_EVERY === 0 ? full[(own + 1) / FEED_FULL_EVERY - 1] : null;
-    if (extra) out.push({ kind: "full", video: extra });
-  });
-  return out;
+  return everyOther(list, full).map((m) =>
+    m.kind === "own" ? { kind: "own", video: m.video, own: m.index } : m,
+  );
 }
 
 /** Unreached For You videos older than this are not shown on the next visit. */
@@ -196,7 +190,7 @@ function Feed() {
   }, [list, active, content]);
   // More full videos once the feed's own reach past what's loaded.
   useEffect(() => {
-    const need = Math.floor(list.length / FEED_FULL_EVERY) + 1;
+    const need = list.length + 2;
     if (full.length >= need || fullBusy.current || fullPage.current >= 100) return;
     fullBusy.current = true;
     fetchFull({ q: "", order: "top-weekly", page: fullPage.current + 1 })
@@ -279,7 +273,7 @@ function Feed() {
     return () => document.removeEventListener("keydown", onKey);
   }, [chrome]);
 
-  const loading = meta.loading && !list.length;
+  const loading = meta.loading && !list.length && !full.length;
   // Loading, an error or an empty feed keep everything on, so the viewer can always get elsewhere.
   const showChrome = chrome || !list.length;
   const hidden = showChrome ? "" : "pointer-events-none opacity-0";
@@ -320,7 +314,7 @@ function Feed() {
           <div className="grid h-full place-items-center">
             <Spinner size={40} label="Loading videos" />
           </div>
-        ) : !list.length ? (
+        ) : !slides.length ? (
           <div className="grid h-full place-items-center [&_p]:text-white/70">
             <StatusMessage
               icon={<OfflineIcon className="size-10" />}

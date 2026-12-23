@@ -1,4 +1,5 @@
 import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { everyOther } from "@/lib/twitpic/mix";
 import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +19,6 @@ import { canonical, jsonLd, webSite } from "@/lib/twitpic/seo";
 import { parseRange, parseSort } from "../../backend/twitpic-api/parse.ts";
 
 /** One full-length video (from Eporner or Pornhub) is placed after every this many of the ranking's. */
-const FULL_EVERY = 6;
 
 /** A saved ranking older than this is not shown while the live one loads. */
 const SNAPSHOT_MAX_AGE = 3 * 86_400_000;
@@ -101,14 +101,32 @@ function Ranking() {
   // "Portrait Only": just the vertical ones.
   const videos = useMemo(() => (tallOnly ? all.filter((v) => isTall(v)) : all), [all, tallOnly]);
   const first = q.data?.pages[0];
-  // Full-length videos (Eporner, Pornhub), one after every FULL_EVERY of the ranking's (newest for New).
-  const full = useQuery({
+  // Full-length videos (Eporner, Pornhub): the first tile and every other one (newest for New).
+  const full = useInfiniteQuery({
     queryKey: ["full-home", sort, contentKey(content)],
-    queryFn: ({ signal }) =>
-      fetchFull({ q: "", order: sort === "latest" ? "latest" : "most-popular", page: 1 }, signal),
+    queryFn: ({ signal, pageParam }) =>
+      fetchFull(
+        { q: "", order: sort === "latest" ? "latest" : "most-popular", page: pageParam },
+        signal,
+      ),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.more && last.videos.length ? last.page + 1 : undefined),
     staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
   });
-  const fullVideos = full.data?.videos ?? [];
+  const fullVideos = useMemo(() => {
+    const seen = new Set<string>();
+    return (full.data?.pages ?? [])
+      .flatMap((pg) => pg.videos)
+      .filter((v) => !seen.has(v.id) && !!seen.add(v.id));
+  }, [full.data]);
+  // Enough full videos for every other tile: the next page once the ranking's pass them.
+  useEffect(() => {
+    if (fullVideos.length <= videos.length && full.hasNextPage && !full.isFetchingNextPage)
+      void full.fetchNextPage();
+  }, [fullVideos.length, videos.length, full]);
+  const tiles = useMemo(() => everyOther(videos, fullVideos), [videos, fullVideos]);
 
   return (
     <AppShell
@@ -194,31 +212,37 @@ function Ranking() {
         ) : (
           <>
             <ol className="max-md:[&>li:nth-child(-n+2)_.top-2]:top-[calc(env(safe-area-inset-top)+7.25rem)] grid grid-cols-2 gap-0.5 sm:gap-4 md:mt-4 md:grid-cols-3 lg:grid-cols-4 max-md:[&_.rounded-2xl]:rounded-none">
-              {videos.map((v, i) => {
-                const extra =
-                  (i + 1) % FULL_EVERY === 0 ? fullVideos[(i + 1) / FULL_EVERY - 1] : null;
-                return [
-                  <li key={v.id}>
+              {tiles.map((t) =>
+                t.kind === "own" ? (
+                  <li key={t.video.id}>
                     <VideoTile
-                      video={v}
-                      rank={sort === "latest" ? undefined : i + 1}
-                      onOpen={() => setOpen(i)}
+                      video={t.video}
+                      rank={sort === "latest" ? undefined : t.index + 1}
+                      onOpen={() => setOpen(t.index)}
                     />
-                  </li>,
-                  extra && (
-                    <li key={`e:${extra.id}`}>
-                      <FullTile video={extra} tall />
-                    </li>
-                  ),
-                ];
-              })}
+                  </li>
+                ) : (
+                  <li key={`e:${t.video.id}`}>
+                    <FullTile video={t.video} tall />
+                  </li>
+                ),
+              )}
             </ol>
-            {q.hasNextPage && !q.isPlaceholderData && (
+            {q.hasNextPage && !q.isPlaceholderData ? (
               <LoadMore
                 busy={q.isFetchingNextPage}
                 failed={q.isFetchNextPageError}
                 onMore={() => void q.fetchNextPage()}
               />
+            ) : (
+              // Past the end of the ranking, full videos keep coming.
+              full.hasNextPage && (
+                <LoadMore
+                  busy={full.isFetchingNextPage}
+                  failed={full.isFetchNextPageError}
+                  onMore={() => void full.fetchNextPage()}
+                />
+              )
             )}
           </>
         )}
