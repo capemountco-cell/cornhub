@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore, FullSection, FullThumb } from "@/components/twitpic/SeoPage";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
@@ -6,12 +6,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { FULL_SOURCES, fetchFullRelated } from "@/lib/twitpic/api";
 import { track } from "@/lib/twitpic/taste";
+import { rememberFull, rememberedFull } from "@/lib/twitpic/fullMemory";
+import { contentParams, readSettings } from "@/lib/twitpic/settings";
 import { OpenIcon } from "@/components/twitpic/icons";
 import { usePanic } from "@/lib/twitpic/panic";
 import {
   SEO_TOPICS,
   canonical,
   compactCount,
+  fetchFullReplacement,
   fetchFullVideo,
   fetchFullVideos,
   fullVideoObject,
@@ -36,10 +39,21 @@ export const Route = createFileRoute("/e/$id")({
     try {
       video = await fetchFullVideo(params.id);
     } catch {
-      markUpstreamDown();
-      return { video: null, related: [] as FullVideo[] };
+      // The source can't answer just now: the same video elsewhere, or the closest, stands in.
     }
-    if (!video) return { video: null, related: [] as FullVideo[] };
+    if (!video) {
+      // Gone (or its source is down): never a "no longer available" page. The same video at
+      // another source when its title is known, else the most relevant one, takes its place.
+      const browser = typeof window !== "undefined";
+      const stand = await fetchFullReplacement(
+        params.id,
+        browser ? rememberedFull(params.id) : null,
+        browser ? contentParams(readSettings()).pair : undefined,
+      );
+      if (stand) throw redirect({ to: "/e/$id", params: { id: stand.id }, replace: true });
+      markUpstreamDown();
+      throw redirect({ to: "/", replace: true });
+    }
     const first = video.keywords.find((k) => k.length > 2) ?? "";
     const related = await fetchFullVideos(first)
       .then((vs) => vs.filter((v) => v.id !== video.id).slice(0, 12))
@@ -88,24 +102,13 @@ function FullWatchPage() {
   // Staying on a full video's page counts as watching it: its tags teach this viewer's taste.
   useEffect(() => {
     if (!v) return;
+    rememberFull(v);
     const t = setTimeout(() => track({ kind: "watch", id: v.id, value: 1 }), 20_000);
     return () => clearTimeout(t);
   }, [v]);
   const panic = usePanic();
-  if (!v) {
-    return (
-      <AppShell>
-        <main className="mx-auto max-w-3xl px-4 pb-32 pt-10 text-center">
-          <h1 className="text-[24px] font-bold">This video is no longer available</h1>
-          <p className="mt-2 text-muted-foreground">It may have been removed by its source.</p>
-          <Link to="/" className="mt-6 inline-block font-semibold text-primary underline">
-            Back to the top videos
-          </Link>
-          <Explore />
-        </main>
-      </AppShell>
-    );
-  }
+  // The loader always finds a video (or goes home), so this is only a guard.
+  if (!v) return <Navigate to="/" replace />;
   const topics = topicsFor(v);
   return (
     <AppShell>

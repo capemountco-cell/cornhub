@@ -61,6 +61,8 @@ import {
   fullFitsPairing,
   parseEpornerOrder,
   sortFull,
+  sameTitle,
+  titleQuery,
   type FullVideo,
   embedRatio,
   coverCity,
@@ -2063,6 +2065,41 @@ async function fullVideo(p: URLSearchParams): Promise<Response> {
     console.error("full_one", String(e));
     return json({ error: "Unavailable right now" }, 502);
   }
+}
+
+/**
+ * GET ?action=full_replace&id=&title=&kw=&pair=: a video to show in place of one its source no
+ * longer has (or can't answer for). The same video at the other source (or the same one, uploaded
+ * again) when its title can be found; else the most relevant to its title and tags; else the most
+ * popular. The title comes from the viewer (the tile they tapped) or the sitemap's list.
+ */
+async function fullReplace(p: URLSearchParams): Promise<Response> {
+  const id = p.get("id") ?? "";
+  const pair = parsePairing(p.get("pair"));
+  let title = (p.get("title") ?? "").slice(0, 200);
+  const kw = (p.get("kw") ?? "")
+    .split(",")
+    .map((k) => k.trim())
+    .filter((k) => k.length > 2)
+    .slice(0, 6);
+  if (!title) {
+    const map = await fullSitemapSoon(1500);
+    title = map.images.find((x) => x.id === id)?.title ?? "";
+  }
+  const fits = (vs: FullVideo[]) => vs.filter((v) => v.id !== id);
+  // The title, then the tags, then (knowing nothing) the most popular.
+  const tries = [titleQuery(title), kw.slice(0, 3).join(" "), kw[0] ?? ""].filter(
+    (q, i, all) => q && all.indexOf(q) === i,
+  );
+  for (const q of [...tries, ""]) {
+    const vs = fits(
+      await fullBoth(q, pair, q ? "relevant" : "most-popular", 1).catch(() => [] as FullVideo[]),
+    );
+    if (!vs.length) continue;
+    const same = title ? vs.find((v) => sameTitle(v.title, title)) : undefined;
+    return json({ video: same ?? vs[0], same: !!same }, 200, 60);
+  }
+  return json({ error: "No video to show right now" }, 502);
 }
 
 /** One page of a source's search, checked, for 5 minutes (as Eporner asks results to be kept). */
@@ -5613,6 +5650,8 @@ Deno.serve(async (req) => {
         return await fullVideos(p);
       case "full_one":
         return await fullVideo(p);
+      case "full_replace":
+        return await fullReplace(p);
       case "full_related":
         return await fullRelated(req, p);
       case "cover":

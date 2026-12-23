@@ -1,4 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
+import { rememberFull } from "@/lib/twitpic/fullMemory";
 import { Play } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Spinner } from "./Spinner";
@@ -208,6 +209,7 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
       <Link
         to="/e/$id"
         params={{ id: v.id }}
+        onClick={() => rememberFull(v)}
         className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div
