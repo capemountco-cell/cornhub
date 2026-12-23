@@ -143,12 +143,29 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
 }
 
 /** A section of full videos on an SEO page, with the credit their sources' terms ask for. */
-export function FullSection({ heading, videos }: { heading: string; videos: FullVideo[] }) {
+export function FullSection({
+  heading,
+  videos,
+  divider = false,
+}: {
+  heading: string;
+  videos: FullVideo[];
+  /** The heading centered between two thin lines, as a break under a video. */
+  divider?: boolean;
+}) {
   if (!videos.length) return null;
   const sources = [...new Set(videos.map((v) => v.source ?? "eporner"))];
   return (
-    <section className="mt-10">
-      <h2 className="text-[20px] font-bold">{heading}</h2>
+    <section className={divider ? "mt-6" : "mt-10"}>
+      {divider ? (
+        <h2 className="flex items-center gap-4 text-[15px] font-semibold text-muted-foreground">
+          <span aria-hidden className="h-px flex-1 bg-line" />
+          {heading}
+          <span aria-hidden className="h-px flex-1 bg-line" />
+        </h2>
+      ) : (
+        <h2 className="text-[20px] font-bold">{heading}</h2>
+      )}
       <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {videos.map((v) => (
           <li key={v.id}>
