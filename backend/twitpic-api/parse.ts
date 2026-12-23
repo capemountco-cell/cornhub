@@ -4222,6 +4222,32 @@ const TRAIT_WORD: Record<string, string> = {
 };
 
 /**
+ * Searches for more videos with the watched video's defining traits, when the first searches
+ * found too few: the traits alone, and with its main act or look ("bbw", "ebony milf").
+ */
+export function traitQueries(seed: FullVideo, seen: string[]): string[] {
+  const traits = [...traitsOf(seed)].map((t) => TRAIT_WORD[t] ?? t);
+  if (!traits.length) return [];
+  const words = traits.slice(0, 2).join(" ");
+  const extra = [...seed.keywords, ...seen]
+    .map(cleanTerm)
+    .filter((t) => t.length > 2 && t.split(" ").length <= 2 && !RELATED_NOISE.test(t))
+    .filter((t) => traitsOf({ title: t, keywords: [] }).size === 0)
+    .slice(0, 2);
+  const each =
+    traits.length > 1 ? traits.slice(0, 2).map((t) => `${t} ${extra[0] ?? ""}`.trim()) : [];
+  return [...new Set([words, ...extra.map((t) => `${words} ${t}`), ...each])].slice(0, 4);
+}
+
+/** Whether a video has a defining trait the watched one has (or the watched one has none). */
+export function hasTraitsOf(seed: FullVideo, v: FullVideo): boolean {
+  const want = traitsOf(seed);
+  if (!want.size) return true;
+  const has = traitsOf(v);
+  return [...want].some((t) => has.has(t));
+}
+
+/**
  * The searches that gather candidates, each on its own so one narrow search can't starve the
  * rest: the title's own words (closest scenes), the defining traits with the main tag, the first
  * performer's other videos, and what the picture shows with the traits.
@@ -4323,7 +4349,10 @@ export function rankRelated(
     // A group scene isn't like a scene of two (and the other way round).
     if (GROUP_SCENE.test(`${v.title} ${v.keywords.join(" ")}`) !== group) s -= 1.5;
     s += 0.2 * Math.log10(v.views + 1);
-    scored.set(v.id, { v, s });
+    // Those with more of the watched video's defining traits always come first (all of them, then
+    // all but one…), so a mix like ebony and Latina still leads with ebony or Latina videos.
+    const tier = [...traits].filter((t) => has.has(t)).length;
+    scored.set(v.id, { v, s: s + tier * 1000 });
   }
   return [...scored.values()]
     .sort((a, b) => b.s - a.s)
