@@ -202,7 +202,11 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
                     // bar a solid black to match).
                     "border-transparent bg-gradient-to-t bg-origin-border from-background via-background/80 to-transparent pt-8"
               }`
-        } ${hidden ? "pointer-events-none translate-y-4 bg-none opacity-0" : ""} transition-[opacity,transform] duration-300`}
+        } ${
+          // Once faded, the bar is taken out of view (invisible), not just transparent: Safari
+          // otherwise still reads a bar at the bottom edge and paints its own toolbar to match.
+          hidden ? "pointer-events-none invisible translate-y-4 bg-none opacity-0" : ""
+        } transition-[opacity,transform,visibility] duration-300`}
       >
         <div className="flex items-center gap-3">
           <form
