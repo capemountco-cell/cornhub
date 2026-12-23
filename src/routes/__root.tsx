@@ -79,6 +79,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
+    // Google Tag Manager (analytics): the data layer first, then the container, loaded async.
+    scripts: [
+      {
+        children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});`,
+      },
+      { src: `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`, async: true },
+    ],
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
     // twitter:image here: every page without its own would inherit the root's preview image.
@@ -141,6 +148,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
+
+/** The site's Google Tag Manager container. */
+const GTM_ID = "GTM-M2N3M9CQ";
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
