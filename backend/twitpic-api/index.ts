@@ -62,6 +62,11 @@ import {
   parseEpornerOrder,
   type FullVideo,
   embedRatio,
+  coverCity,
+  parseMetWeather,
+  parseWikiFeed,
+  type CoverWeather,
+  type CoverNews,
   hasSideBars,
   isWidescreen,
   type Pairing,
@@ -1920,6 +1925,48 @@ async function fullLook(v: FullVideo): Promise<string[]> {
  * thumbnail, those terms and the source's tags search both sources, and the candidates are ranked
  * by what they share with it and by this device's taste.
  */
+// ---------- the panic cover: weather and news ----------
+
+/** Identifies the site to MET Norway and Wikipedia, as both ask. */
+const COVER_UA = "Cornhub/1.0 (https://cornhub-videos.lovable.app)";
+
+/**
+ * Weather near the viewer (a city in their browser's time zone, from MET Norway) and today's news
+ * (Wikipedia's "In the news", featured article and "On this day"), for the panic cover. Each is
+ * kept 15 minutes; one failing leaves the other.
+ */
+async function cover(p: URLSearchParams): Promise<Response> {
+  const place = coverCity(p.get("tz"));
+  const day = new Date().toISOString().slice(0, 10).replace(/-/g, "/");
+  const [weather, news] = await Promise.allSettled([
+    cached(`cover-w|${place.city}|${place.fahrenheit}`, 900_000, 3_600_000, async () => {
+      const res = await fetch(
+        `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${place.lat.toFixed(4)}&lon=${place.lon.toFixed(4)}`,
+        { headers: { "User-Agent": COVER_UA }, signal: AbortSignal.timeout(8_000) },
+      );
+      if (!res.ok) throw new Error(`met ${res.status}`);
+      const w = parseMetWeather(await res.json(), place);
+      if (!w) throw new Error("met: no forecast");
+      return w;
+    }),
+    cached(`cover-n|${day}`, 900_000, 6 * 3_600_000, async () => {
+      const res = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/featured/${day}`, {
+        headers: { "User-Agent": COVER_UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!res.ok) throw new Error(`wikipedia ${res.status}`);
+      return parseWikiFeed(await res.json());
+    }),
+  ]);
+  if (weather.status === "rejected") console.error("cover weather", String(weather.reason));
+  if (news.status === "rejected") console.error("cover news", String(news.reason));
+  const body: { weather?: CoverWeather; news?: CoverNews } = {
+    ...(weather.status === "fulfilled" ? { weather: weather.value } : {}),
+    ...(news.status === "fulfilled" ? { news: news.value } : {}),
+  };
+  return json(body, 200, 300);
+}
+
 async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> {
   if (p.get("adult") === "hide") return json({ videos: [] });
   const pair = parsePairing(p.get("pair"));
@@ -5489,6 +5536,8 @@ Deno.serve(async (req) => {
         return await fullVideo(p);
       case "full_related":
         return await fullRelated(req, p);
+      case "cover":
+        return await cover(p);
       case "foryou":
         // Any visit can start the daily warm-up; it runs after the answer is sent.
         {

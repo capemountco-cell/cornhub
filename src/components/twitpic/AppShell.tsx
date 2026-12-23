@@ -1,3 +1,4 @@
+import { PanicButton, PanicCover } from "@/components/twitpic/Panic";
 import { ADULT_SITE } from "@/lib/twitpic/config";
 import { LegalLinks } from "./LegalLinks";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -75,6 +76,7 @@ export function AppShell({
                 Trending
               </Link>
             </nav>
+            <PanicButton className="col-start-1 row-start-1 justify-self-start md:hidden" />
             <Link
               to="/"
               aria-label="Cornhub home"
@@ -86,6 +88,7 @@ export function AppShell({
             </Link>
             <div className="col-start-3 flex items-center justify-end gap-2">
               {headerLeft && <div className="flex items-center gap-2">{headerLeft}</div>}
+              <PanicButton className="max-md:hidden" />
             </div>
           </div>
         </header>
@@ -101,6 +104,7 @@ export function AppShell({
         )}
       </main>
       <AgeGate />
+      <PanicCover />
       <MobileBar dark={bare} hidden={hideBar || scrollingDown} />
     </div>
   );

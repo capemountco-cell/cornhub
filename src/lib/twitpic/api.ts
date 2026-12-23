@@ -2,6 +2,7 @@ import { API_BASE } from "./config";
 import { voterId } from "./library";
 import { contentParams, readSettings, type ContentChoice } from "./settings";
 import type { FeedPage, Range, Sort, Video } from "./types";
+import type { CoverNews, CoverWeather } from "../../../backend/twitpic-api/parse.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -351,4 +352,18 @@ export async function fetchFull(
   u.searchParams.set("page", String(p.page));
   withContent(u);
   return await get(u.toString(), signal);
+}
+
+export type { CoverNews, CoverWeather };
+
+/** Weather near the viewer (by their time zone) and today's news, for the panic cover. */
+export async function fetchCover(
+  signal?: AbortSignal,
+): Promise<{ weather?: CoverWeather; news?: CoverNews }> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "cover");
+  u.searchParams.set("tz", Intl.DateTimeFormat().resolvedOptions().timeZone ?? "");
+  const res = await fetch(u.toString(), signal ? { signal } : {});
+  if (!res.ok) throw new ApiError(`Request failed (${res.status})`, res.status);
+  return (await res.json()) as { weather?: CoverWeather; news?: CoverNews };
 }
