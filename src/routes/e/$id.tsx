@@ -14,7 +14,8 @@ import { FULL_SOURCES, fetchFullRelated } from "@/lib/twitpic/api";
 import { track } from "@/lib/twitpic/taste";
 import { rememberFull, rememberedFull } from "@/lib/twitpic/fullMemory";
 import { contentParams, readSettings } from "@/lib/twitpic/settings";
-import { OpenIcon } from "@/components/twitpic/icons";
+import { HeartIcon } from "@/components/twitpic/icons";
+import { toggleSavedFull, updateLibrary, useLibrary } from "@/lib/twitpic/library";
 import { usePanic } from "@/lib/twitpic/panic";
 import {
   SEO_TOPICS,
@@ -142,7 +143,7 @@ function FullWatchPage() {
             />
           )}
         </div>
-        <div className="mt-4 flex items-start gap-3">
+        <div className="mt-4 flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <h1
               title={v.title}
@@ -151,20 +152,19 @@ function FullWatchPage() {
               {v.title}
             </h1>
             <p className="mt-1 text-[14px] text-muted-foreground">
-              {v.length} · {compactCount(v.views)} views
+              {v.length} · {compactCount(v.views)} views ·{" "}
+              {/* The credit and link back to the source its terms ask for. */}
+              <a
+                href={v.url}
+                target="_blank"
+                rel="noopener"
+                className="hover:text-foreground hover:underline"
+              >
+                {FULL_SOURCES[v.source ?? "eporner"].name}
+              </a>
             </p>
           </div>
-          {/* The link back to the source its terms ask for, as an icon. */}
-          <a
-            href={v.url}
-            target="_blank"
-            rel="noopener"
-            aria-label={`Watch on ${FULL_SOURCES[v.source ?? "eporner"].name}`}
-            title={`Watch on ${FULL_SOURCES[v.source ?? "eporner"].name}`}
-            className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-muted-foreground/50 hover:text-muted-foreground"
-          >
-            <OpenIcon className="size-4" />
-          </a>
+          <FullLike video={v} />
         </div>
         {/* A skeleton while the picks are found, then they fade in. */}
         {related ? (
@@ -202,5 +202,27 @@ function FullWatchPage() {
         <Explore />
       </main>
     </AppShell>
+  );
+}
+
+/** The heart: keeps the video in the Library's Liked tab (on this device) and teaches the taste. */
+function FullLike({ video }: { video: FullVideo }) {
+  const liked = useLibrary().full.some((e) => e.video.id === video.id);
+  return (
+    <button
+      type="button"
+      aria-pressed={liked}
+      aria-label={liked ? "Liked: remove from your library" : "Like: save to your library"}
+      title={liked ? "Liked" : "Like"}
+      onClick={() => {
+        updateLibrary((l) => toggleSavedFull(l, video));
+        track({ kind: liked ? "unlike" : "like", id: video.id });
+      }}
+      className={`-mr-2 grid size-11 shrink-0 place-items-center rounded-full transition-colors active:scale-95 ${
+        liked ? "text-like" : "text-muted-foreground hover:text-foreground"
+      }`}
+    >
+      <HeartIcon className="size-6" filled={liked} />
+    </button>
   );
 }
