@@ -153,12 +153,12 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
   const [focused, setFocused] = useState(false);
   const suggestions = useSuggestions(text, focused);
   const input = useRef<HTMLInputElement>(null);
-  // Once the field is tapped the bar rises to the top of the screen, its suggestions drop down from
-  // it, and the page behind is covered. The same input stays mounted, so the keyboard stays up.
+  // Once the field is tapped the bar stays where it is and rides up on the keyboard, with its
+  // suggestions in a card above it: the page stays in view behind. The tabs step aside meanwhile.
   const typing = focused && !hidden;
   const view = useVisibleArea(typing);
-  // With the keyboard up, iPhones scroll the page so a field at the bottom stays in sight; "the top
-  // of the page" is then off screen. The search screen fills the area actually visible instead.
+  // With the keyboard up, iPhones scroll the page so a field at the bottom stays in sight, and the
+  // bottom of the layout is under the keyboard. The bar sits at the bottom of the visible area.
   const place: CSSProperties | undefined = typing
     ? { top: view.top, height: view.height, bottom: "auto" }
     : undefined;
@@ -171,28 +171,24 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
   return (
     <>
       {typing && (
-        // An opaque sheet behind the search screen, past every edge of the screen. The visible area
-        // Safari reports ends above its keyboard bar, so without it a strip of the page showed
-        // between the search screen and the keyboard.
+        // Clear: the page shows through. A tap on it closes search (and doesn't open what's under it).
         <div
           aria-hidden
           onPointerDown={() => input.current?.blur()}
-          className="fixed inset-x-0 -top-[50vh] -bottom-[50vh] z-40 bg-background md:hidden"
+          className="fixed inset-x-0 -top-[50vh] -bottom-[50vh] z-40 md:hidden"
         />
       )}
       <div
         inert={hidden}
         aria-hidden={hidden || undefined}
         style={place}
-        // A tap on the empty area under the suggestions closes search, as on any phone search screen.
-        // On touch-down, not click: the tap that focuses the field moves it to the top, and its click
-        // then lands on this empty area.
+        // A tap on the clear area above the bar closes search. On touch-down, not click, as for the sheet.
         onPointerDown={(e) => {
           if (typing && e.target === e.currentTarget) input.current?.blur();
         }}
-        className={`fixed inset-x-0 z-40 space-y-2.5 overflow-y-auto px-4 transition-opacity duration-200 md:hidden ${
+        className={`fixed inset-x-0 z-40 space-y-2.5 px-4 transition-opacity duration-200 md:hidden ${
           typing
-            ? "bg-background pt-[calc(env(safe-area-inset-top)+0.75rem)] animate-in fade-in duration-200"
+            ? "flex flex-col justify-end pb-2"
             : `bottom-0 border-t pt-3 pb-[max(0px,calc(env(safe-area-inset-bottom)-16px))] ${
                 // Over the feed the bar has no edge: a shadow fades up from the bottom so the video runs behind it.
                 dark
@@ -227,12 +223,8 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
                 search(q);
               }}
               onFill={(q) => setText(`${q} `)}
-              plain={typing}
-              className={
-                typing
-                  ? "absolute inset-x-0 top-full mt-3.5 animate-in fade-in duration-200"
-                  : "absolute inset-x-0 bottom-full mb-2"
-              }
+              above
+              className="absolute inset-x-0 bottom-full mb-2 max-h-[40vh] overflow-y-auto animate-in fade-in duration-200"
             />
             <SearchIcon className="size-5" />
             <input

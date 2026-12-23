@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpLeft, Search } from "lucide-react";
+import { ArrowDownLeft, ArrowUpLeft, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fetchSuggestions } from "@/lib/twitpic/api";
 
@@ -38,6 +38,7 @@ export function SuggestionList({
   onFill,
   className = "",
   plain = false,
+  above = false,
 }: {
   items: string[];
   typed: string;
@@ -46,6 +47,8 @@ export function SuggestionList({
   className?: string;
   /** Plain rows in the page's own style (no card), where they replace the Recent list. */
   plain?: boolean;
+  /** Shown above the field: the fill-in arrows point down to it. */
+  above?: boolean;
 }) {
   if (!items.length) return null;
   const t = typed.trim().toLowerCase();
@@ -95,7 +98,11 @@ export function SuggestionList({
                 plain ? "-mr-3 text-muted-foreground" : "text-[#8b98a5] hover:text-white"
               }`}
             >
-              <ArrowUpLeft className="size-4" aria-hidden />
+              {above ? (
+                <ArrowDownLeft className="size-4" aria-hidden />
+              ) : (
+                <ArrowUpLeft className="size-4" aria-hidden />
+              )}
             </button>
           </li>
         );
