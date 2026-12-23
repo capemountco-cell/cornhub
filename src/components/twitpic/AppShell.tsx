@@ -4,7 +4,15 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AgeGate } from "./AgeGate";
-import { ForYouIcon, HeartIcon, Logo, SearchIcon, TopIcon, type IconProps } from "./icons";
+import {
+  ForYouIcon,
+  HeartIcon,
+  Logo,
+  SearchIcon,
+  TopIcon,
+  TrendingIcon,
+  type IconProps,
+} from "./icons";
 import { SuggestionList, useSuggestions } from "./Suggestions";
 
 const TABS = [
@@ -52,12 +60,20 @@ export function AppShell({
                   key={to}
                   to={to}
                   activeOptions={{ exact: to === "/" }}
-                  className="group flex min-h-11 items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground data-[status=active]:text-foreground"
+                  className="group flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-[15px] font-semibold xl:px-3 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground data-[status=active]:text-foreground"
                 >
-                  <Icon className="size-5 group-data-[status=active]:text-primary" />
+                  <Icon className="size-5 max-xl:hidden group-data-[status=active]:text-primary" />
                   {label}
                 </Link>
               ))}
+              <Link
+                to="/trending/$period"
+                params={{ period: "today" }}
+                className="group flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-[15px] font-semibold xl:px-3 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground data-[status=active]:text-foreground"
+              >
+                <TrendingIcon className="size-5 max-xl:hidden group-data-[status=active]:text-primary" />
+                Trending
+              </Link>
             </nav>
             <Link
               to="/"
