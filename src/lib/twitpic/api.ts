@@ -310,6 +310,10 @@ export type FullVideo = {
   added: string;
   /** The video's real width over height when it isn't widescreen (its thumbnail is stretched to 16:9). */
   ratio?: number;
+  /** How well liked it is, 0 to 1, when the source says. */
+  rating?: number;
+  /** The performers' names (lower case), when the source lists them. */
+  performers?: string[];
 };
 
 export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly" | "relevant";
@@ -320,12 +324,17 @@ export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly" |
  * tags, ranked by this browser's taste (so it sends its device id).
  */
 export async function fetchFullRelated(
-  id: string,
+  v: FullVideo,
   signal?: AbortSignal,
 ): Promise<{ videos: FullVideo[]; seen?: string[] }> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "full_related");
-  u.searchParams.set("id", id);
+  u.searchParams.set("id", v.id);
+  // What the page shows of the video, for when its source can't be asked just now.
+  u.searchParams.set("title", v.title.slice(0, 200));
+  u.searchParams.set("kw", v.keywords.slice(0, 30).join(","));
+  u.searchParams.set("thumb", v.thumb);
+  if (v.performers?.length) u.searchParams.set("names", v.performers.join(","));
   withContent(u);
   const res = await fetch(u.toString(), {
     headers: { "X-Twitpic-Device": voterId() },
@@ -339,6 +348,33 @@ export async function fetchFullRelated(
   if (!res.ok || !body)
     throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
   return { videos: body.videos ?? [], ...(body.seen ? { seen: body.seen } : {}) };
+}
+
+/**
+ * Full videos for For You, picked by this browser's taste (so it sends its device id), with the
+ * week's most watched among them.
+ */
+export async function fetchFullForYou(
+  page: number,
+  signal?: AbortSignal,
+): Promise<{ videos: FullVideo[]; page: number; more: boolean }> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "full_foryou");
+  u.searchParams.set("page", String(page));
+  withContent(u);
+  const res = await fetch(u.toString(), {
+    headers: { "X-Twitpic-Device": voterId() },
+    ...(signal ? { signal } : {}),
+  });
+  const body = (await res.json().catch(() => null)) as {
+    videos?: FullVideo[];
+    page?: number;
+    more?: boolean;
+    error?: string;
+  } | null;
+  if (!res.ok || !body)
+    throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
+  return { videos: body.videos ?? [], page: body.page ?? page, more: body.more ?? false };
 }
 
 export async function fetchFull(

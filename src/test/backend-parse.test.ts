@@ -1490,12 +1490,14 @@ describe("related full videos", () => {
     expect(t.find((x) => x.term === "asian")?.weight).toBe(1.5);
   });
 
-  it("searches the closest match first, then each side alone", () => {
+  it("searches the title, the defining traits, and what the picture shows, each on its own", () => {
     expect(relatedQueries(seed, seen)).toEqual([
-      "asian pregnant lactating",
+      "pregnant asian milf sucks",
       "asian pregnant big tits",
-      "lactating blowjob big tits",
+      "asian lactating blowjob",
     ]);
+    const named = { ...seed, performers: ["connie perignon"] };
+    expect(relatedQueries(named, seen)).toContain("connie perignon");
   });
 
   it("ranks the closest videos first, tilted by the viewer's taste", () => {
@@ -1509,12 +1511,12 @@ describe("related full videos", () => {
     expect(ranked.map((v) => v.id)).toEqual(["MATCH1", "HALF1a", "POPx1a"]);
     // Taste reorders equally close matches (it never outweighs what the video shows).
     const close = [
-      fv("BLND1a", "Blonde lactating blowjob", ["blonde", "lactating", "blowjob"]),
-      fv("EBNY1a", "Ebony lactating blowjob", ["ebony", "lactating", "blowjob"]),
+      fv("BLND1a", "Asian blonde lactating blowjob", ["asian", "blonde", "lactating", "blowjob"]),
+      fv("EBNY1a", "Asian redhead lactating blowjob", ["asian", "redhead", "lactating", "blowjob"]),
     ];
     const terms = relatedTerms(seed, seen);
     const likes = (w: string) => new Map([[`k:${w}`, 5]]);
-    expect(rankRelated(seed, close, terms, likes("ebony")).map((v) => v.id)).toEqual([
+    expect(rankRelated(seed, close, terms, likes("redhead")).map((v) => v.id)).toEqual([
       "EBNY1a",
       "BLND1a",
     ]);
@@ -1528,7 +1530,40 @@ describe("related full videos", () => {
     const copy = fv("COPY1a", "Pregnant Asian milf sucks", ["asian", "pregnant"]);
     expect(rankRelated(seed, [copy], relatedTerms(seed, seen), new Map())).toEqual([]);
     const amateur = fv("AMAT1a", "x", ["amateur", "asian", "pregnant"]);
-    expect(relatedQueries(amateur, ["blowjob"])[0]).toBe("asian pregnant blowjob");
+    expect(relatedQueries(amateur, ["blowjob"])[0]).toBe("asian pregnant");
+  });
+
+  it("keeps what defines the watched video, and favours the same performer", () => {
+    const asian = fv("ASIA1a", "Cheating Asian wife has a wet dream", [
+      "asian",
+      "cheating",
+      "wife",
+    ]);
+    const pool = [
+      fv("WHIT1a", "Cheating wife has a wet dream", ["cheating", "wife"], 30_000_000),
+      fv("JAPN1a", "Japanese wife cheats", ["japanese", "cheating", "wife"]),
+    ];
+    expect(rankRelated(asian, pool, relatedTerms(asian, []), new Map())[0]?.id).toBe("JAPN1a");
+    const star = { ...seed, performers: ["mia khalifa"] };
+    const same = {
+      ...fv("SAME1a", "Busty blowjob", ["blowjob", "asian", "pregnant"]),
+      performers: ["mia khalifa"],
+    };
+    const other = fv("OTHR1a", "Busty sloppy blowjob", [
+      "blowjob",
+      "asian",
+      "pregnant",
+      "big tits",
+    ]);
+    expect(rankRelated(star, [other, same], relatedTerms(star, []), new Map())[0]?.id).toBe(
+      "SAME1a",
+    );
+  });
+
+  it("keeps lesbian scenes off Straight", () => {
+    const lez = fv("LEZB1a", "LEZ BE BAD - Bikini Tanning", ["lesbian-interracial", "bikini"]);
+    expect(fullFitsPairing(lez, "straight")).toBe(false);
+    expect(fullFitsPairing(lez, "all")).toBe(true);
   });
 
   it("ranks group scenes below scenes of two, and keeps bisexual scenes off Straight", () => {

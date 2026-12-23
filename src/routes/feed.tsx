@@ -22,7 +22,7 @@ import { shareVideo, useLike } from "@/components/twitpic/VideoActions";
 import {
   FULL_SOURCES,
   fetchForYou,
-  fetchFull,
+  fetchFullForYou,
   recordView,
   reportStart,
   type FullVideo,
@@ -193,7 +193,7 @@ function Feed() {
     const need = list.length + 2;
     if (full.length >= need || fullBusy.current || fullPage.current >= 100) return;
     fullBusy.current = true;
-    fetchFull({ q: "", order: "top-weekly", page: fullPage.current + 1 })
+    fetchFullForYou(fullPage.current + 1)
       .then((r) => {
         fullPage.current += 1;
         setFull((cur) => {

@@ -62,6 +62,8 @@ import {
   parseEpornerOrder,
   sortFull,
   sameTitle,
+  tasteTerms,
+  rankFullForYou,
   titleQuery,
   type FullVideo,
   embedRatio,
@@ -2035,7 +2037,9 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
   if (p.get("adult") === "hide") return json({ videos: [] });
   const pair = parsePairing(p.get("pair"));
   try {
-    const seed = await fullOne(p.get("id") ?? "");
+    // The page sends what it shows of the video, for when its source can't be asked just now
+    // (Pornhub paused after refusing us): the picks then still follow the video.
+    const seed = (await fullOne(p.get("id") ?? "").catch(() => null)) ?? seedFromPage(p);
     if (!seed) return json({ error: "Video not found" }, 404);
     const device = deviceOf(req);
     const [seen, taste] = await Promise.all([
@@ -2043,9 +2047,7 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
       device ? tasteOf(device) : Promise.resolve(new Map<string, number>()),
     ]);
     const queries = relatedQueries(seed, seen);
-    const pages = await Promise.allSettled(
-      queries.map((q) => fullBoth(q, pair, "most-popular", 1)),
-    );
+    const pages = await Promise.allSettled(queries.map((q) => fullBoth(q, pair, "relevant", 1)));
     const pool = pages.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
     const videos = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 12);
     // Personal (taste) answers aren't shared through caches.
@@ -2053,6 +2055,75 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
   } catch (e) {
     console.error("full related", String(e));
     return json({ error: "Related videos are unavailable right now." }, 502);
+  }
+}
+
+/** The video a watch page describes (id, title, tags, thumbnail), when it is one of ours to look up. */
+function seedFromPage(p: URLSearchParams): FullVideo | null {
+  const id = p.get("id") ?? "";
+  const parts = fullIdParts(id);
+  const title = (p.get("title") ?? "").slice(0, 200);
+  const thumb = p.get("thumb") ?? "";
+  if (!parts || !title) return null;
+  const host = (() => {
+    try {
+      return new URL(thumb).hostname;
+    } catch {
+      return "";
+    }
+  })();
+  const okThumb = /(^|\.)(phncdn\.com|eporner\.com|pornhub\.com)$/.test(host);
+  const keywords = (p.get("kw") ?? "")
+    .split(",")
+    .map((k) => k.trim())
+    .filter((k) => k && k.length <= 60)
+    .slice(0, 30);
+  const performers = (p.get("names") ?? "")
+    .split(",")
+    .map((n) => n.trim().toLowerCase())
+    .filter((n) => n.length > 3 && n.length <= 60)
+    .slice(0, 6);
+  return {
+    id,
+    source: parts[0],
+    title,
+    keywords,
+    views: 0,
+    lengthSec: 0,
+    length: "",
+    thumb: okThumb ? thumb : "",
+    embed: "",
+    url: "",
+    added: "",
+    ...(performers.length ? { performers } : {}),
+  };
+}
+
+/**
+ * GET ?action=full_foryou&page=: full videos for For You, from what this device likes: searches
+ * for its strongest tastes, ranked by them, with the week's most watched mixed in (and in place
+ * of them for a device with no taste yet).
+ */
+async function fullForYou(req: Request, p: URLSearchParams): Promise<Response> {
+  if (p.get("adult") === "hide") return json({ videos: [], page: 1, more: false });
+  const pair = parsePairing(p.get("pair"));
+  const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 50));
+  const device = deviceOf(req);
+  const taste = device ? await tasteOf(device) : new Map<string, number>();
+  const likes = tasteTerms(taste, 4);
+  try {
+    const searches = [
+      ...likes.map((t) => fullBoth(t, pair, "relevant", page)),
+      fullBoth("", pair, "top-weekly", page),
+    ];
+    const pages = await Promise.allSettled(searches);
+    const pool = pages.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    if (!pool.length && pages.every((r) => r.status === "rejected")) throw new Error("no source");
+    const videos = rankFullForYou(pool, taste);
+    return json({ videos, page, more: page < 50 }, 200, device ? 0 : 300);
+  } catch (e) {
+    console.error("full foryou", String(e));
+    return json({ error: "Full videos are unavailable right now." }, 502);
   }
 }
 
@@ -5654,6 +5725,8 @@ Deno.serve(async (req) => {
         return await fullReplace(p);
       case "full_related":
         return await fullRelated(req, p);
+      case "full_foryou":
+        return await fullForYou(req, p);
       case "cover":
         return await cover(p);
       case "foryou":
