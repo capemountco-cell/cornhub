@@ -47,6 +47,8 @@ import {
   pornhubSearchUrl,
   fullIdParts,
   interleaveFull,
+  sortFull,
+  type FullVideo,
   fullFitsPairing,
   parseEpornerOrder,
   pairingHides,
@@ -1648,5 +1650,39 @@ describe("panic cover", () => {
     expect(n.featured).toEqual({ title: "Topic", text: "About it." });
     expect(n.onThisDay).toEqual([{ year: 1990, text: "Something happened." }]);
     expect(parseWikiFeed(null)).toEqual({ stories: [], onThisDay: [] });
+  });
+});
+
+describe("sortFull", () => {
+  const v = (id: string, views: number, added: string, title: string, rating?: number) =>
+    ({
+      id,
+      source: "eporner",
+      title,
+      keywords: [],
+      views,
+      lengthSec: 0,
+      length: "",
+      thumb: "",
+      embed: "",
+      url: "",
+      added,
+      ...(rating ? { rating } : {}),
+    }) as FullVideo;
+  const list = [
+    v("a", 10, "2024-01-01 10:00:00", "deepthroat", 0.9),
+    v("b", 500, "2026-01-01 10:00:00", "sloppy blowjob", 0.6),
+    v("c", 90, "2025-06-01", "blowjob sloppy", 0.95),
+  ];
+  const ids = (o: Parameters<typeof sortFull>[1], q = "") =>
+    sortFull(list, o, q)
+      .map((x) => x.id)
+      .join("");
+  it("orders across both sources by what was asked", () => {
+    expect(ids("most-popular")).toBe("bca");
+    expect(ids("latest")).toBe("bca");
+    expect(ids("top-rated")).toBe("cab");
+    expect(ids("relevant", "sloppy blowjob")).toBe("bca");
+    expect(ids("top-weekly")).toBe("abc");
   });
 });

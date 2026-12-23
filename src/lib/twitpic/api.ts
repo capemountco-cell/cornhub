@@ -312,7 +312,7 @@ export type FullVideo = {
   ratio?: number;
 };
 
-export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly";
+export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly" | "relevant";
 
 /** A page of full videos from Eporner and Pornhub, following the viewer's 18+ and pairing settings. */
 /**

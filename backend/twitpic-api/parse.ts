@@ -3710,6 +3710,8 @@ export type FullVideo = {
   embed: string;
   url: string;
   added: string;
+  /** How well liked it is, 0 to 1 (Eporner's stars over 5, Pornhub's percent), when known. */
+  rating?: number;
   /**
    * The video's real width over height, when it isn't widescreen. Eporner stretches every
    * thumbnail to 16:9, so a tile draws it back at this shape.
@@ -3751,7 +3753,17 @@ export function hasSideBars(data: Uint8Array, width: number, height: number): bo
 export const isWidescreen = (ratio: number): boolean => Math.abs(ratio - 16 / 9) < 0.08;
 
 export const EPORNER_API = "https://www.eporner.com/api/v2/video/search/";
-export const EPORNER_ORDERS = ["most-popular", "latest", "top-rated", "top-weekly"] as const;
+/**
+ * The orders a list of full videos can ask for. "relevant" (search's default) and "top-rated" have
+ * no good match at the sources: see sourceOrder and sortFull.
+ */
+export const EPORNER_ORDERS = [
+  "most-popular",
+  "latest",
+  "top-rated",
+  "top-weekly",
+  "relevant",
+] as const;
 export type EpornerOrder = (typeof EPORNER_ORDERS)[number];
 export const FULL_PER_PAGE = 30;
 
@@ -3763,6 +3775,19 @@ export const parseEpornerOrder = (v: string | null): EpornerOrder =>
  * pairing: left out for Straight and Lesbian, only gay for Gay, both for All. Lesbian adds
  * "lesbian" to the words searched.
  */
+/**
+ * What each order asks Eporner for. It has no relevance order, so "relevant" takes the most popular
+ * and sortFull ranks them by the words searched. Its own "top-rated" is mostly years-old videos with
+ * a few hundred views, so "top-rated" also takes the most popular, ranked by rating.
+ */
+const EPORNER_SOURCE_ORDER: Record<EpornerOrder, string> = {
+  "most-popular": "most-popular",
+  latest: "latest",
+  "top-rated": "most-popular",
+  "top-weekly": "top-weekly",
+  relevant: "most-popular",
+};
+
 export function epornerSearchUrl(
   query: string,
   pair: Pairing,
@@ -3775,7 +3800,7 @@ export function epornerSearchUrl(
   u.searchParams.set("query", q || "all");
   u.searchParams.set("per_page", String(FULL_PER_PAGE));
   u.searchParams.set("page", String(Math.max(1, Math.min(page, 100))));
-  u.searchParams.set("order", order);
+  u.searchParams.set("order", EPORNER_SOURCE_ORDER[order]);
   u.searchParams.set("thumbsize", "big");
   u.searchParams.set("gay", pair === "gay" ? "2" : pair === "all" ? "1" : "0");
   u.searchParams.set("lq", "1");
@@ -3840,7 +3865,13 @@ export function toFullVideo(raw: unknown): FullVideo | null {
     embed,
     url,
     added: typeof r["added"] === "string" ? r["added"] : "",
+    ...ratingOf(Number(r["rate"]) / 5),
   };
+}
+
+/** A rating field when the number is one (0 to 1), else nothing. */
+function ratingOf(n: number): { rating?: number } {
+  return Number.isFinite(n) && n > 0 && n <= 1 ? { rating: n } : {};
 }
 
 /** Whether a title and tags point to minors or family role-play (the video is then left out). */
@@ -3865,11 +3896,13 @@ export function fullIdParts(id: string): [FullSource, string] | null {
   return /^[A-Za-z0-9]{6,20}$/.test(id) ? ["eporner", id] : null;
 }
 
+/** Pornhub's ordering for each order; none ("") is its own relevance. As for Eporner, see above. */
 const PORNHUB_ORDER: Record<EpornerOrder, string> = {
   "most-popular": "mostviewed",
   latest: "newest",
-  "top-rated": "rating",
+  "top-rated": "mostviewed",
   "top-weekly": "mostviewed",
+  relevant: "",
 };
 
 /**
@@ -3887,7 +3920,7 @@ export function pornhubSearchUrl(
   const u = new URL(`${PORNHUB_API}search`);
   const q = `${words} ${extra}`.trim();
   if (q) u.searchParams.set("search", q);
-  u.searchParams.set("ordering", PORNHUB_ORDER[order]);
+  if (PORNHUB_ORDER[order]) u.searchParams.set("ordering", PORNHUB_ORDER[order]);
   if (order === "top-weekly") u.searchParams.set("period", "weekly");
   u.searchParams.set("page", String(Math.max(1, Math.min(page, 100))));
   u.searchParams.set("thumbsize", "large_hd");
@@ -3950,7 +3983,33 @@ export function toPornhubVideo(raw: unknown): FullVideo | null {
     embed: `https://www.pornhub.com/embed/${key}`,
     url,
     added: typeof r["publish_date"] === "string" ? r["publish_date"] : "",
+    ...ratingOf(Number(r["rating"]) / 100),
   };
+}
+
+/**
+ * A page of full videos from both sources in the order asked for, across the two: most viewed
+ * first, newest first, best rated (of the popular ones asked for) or, for "relevant", those whose
+ * title and tags hold the most of the words searched. Ties keep the order they came in.
+ */
+export function sortFull(videos: FullVideo[], order: EpornerOrder, query: string): FullVideo[] {
+  const by = (score: (v: FullVideo) => number) =>
+    videos
+      .map((v, i) => ({ v, i, s: score(v) }))
+      .sort((a, b) => b.s - a.s || a.i - b.i)
+      .map((x) => x.v);
+  if (order === "top-weekly") return videos; // For You's: the two sources kept in turn.
+  if (order === "most-popular") return by((v) => v.views);
+  if (order === "latest") return by((v) => Date.parse(v.added.replace(" ", "T")) || 0);
+  if (order === "top-rated") return by((v) => v.rating ?? 0);
+  const words = [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])];
+  if (!words.length) return videos;
+  return by((v) => {
+    const text = ` ${[v.title, ...v.keywords].join(" ").toLowerCase()} `;
+    const has = words.filter((w) => text.includes(w)).length;
+    // Every word, then the whole phrase, outranks more views; views break the rest.
+    return has * 10 + (text.includes(words.join(" ")) ? 5 : 0) + Math.log10(v.views + 1) / 10;
+  });
 }
 
 /** Two sources' lists, one from each in turn (their own order kept). */

@@ -64,7 +64,7 @@ export const Route = createFileRoute("/search")({
 
 /** The full videos' order for each way of sorting the results. */
 const FULL_ORDER: Record<SearchSort, FullOrder> = {
-  relevant: "most-popular",
+  relevant: "relevant",
   likes: "top-rated",
   views: "most-popular",
   newest: "latest",
