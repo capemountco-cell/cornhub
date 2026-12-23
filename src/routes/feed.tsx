@@ -291,12 +291,16 @@ function Feed() {
         />
         <div
           inert={!showChrome}
-          className={`absolute inset-x-4 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex items-center gap-2 transition-opacity duration-200 ${hidden}`}
+          className={`absolute inset-x-4 top-[max(0.75rem,env(safe-area-inset-top))] z-20 grid grid-cols-[1fr_auto_1fr] items-center gap-2 transition-opacity duration-200 ${hidden}`}
         >
-          <Link to="/" aria-label="Cornhub home" className="flex min-h-11 items-center drop-shadow">
+          <Link
+            to="/"
+            aria-label="Cornhub home"
+            className="col-start-2 flex min-h-11 items-center justify-center drop-shadow"
+          >
             <Logo className="h-5 opacity-70" />
           </Link>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="col-start-3 flex items-center justify-end gap-2">
             <button
               type="button"
               aria-label={muted ? "Unmute" : "Mute"}
