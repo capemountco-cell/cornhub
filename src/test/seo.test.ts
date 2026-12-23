@@ -56,10 +56,10 @@ describe("seo", () => {
 });
 
 describe("site name", () => {
-  it("names the site Cornhub for Google, not the domain's registrar", () => {
+  it("names the site Xtube for Google, not the domain's registrar", () => {
     const w = webSite();
     expect(w["@type"]).toBe("WebSite");
-    expect(w.name).toBe("Cornhub");
+    expect(w.name).toBe("Xtube");
     expect(w.url).toBe("https://cornhub-videos.lovable.app/");
   });
 });

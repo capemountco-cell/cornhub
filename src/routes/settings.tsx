@@ -13,7 +13,7 @@ import { ADULT_SITE } from "@/lib/twitpic/config";
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
-      { title: "Settings — Cornhub" },
+      { title: "Settings — Xtube" },
       { name: "description", content: "Content, playback and recommendation settings." },
     ],
   }),

@@ -53,9 +53,9 @@ export const Route = createFileRoute("/search")({
       : {},
   head: () => ({
     meta: [
-      { title: "Search videos — Cornhub" },
+      { title: "Search videos — Xtube" },
       { name: "description", content: "Find videos on X by topic." },
-      { property: "og:title", content: "Search videos — Cornhub" },
+      { property: "og:title", content: "Search videos — Xtube" },
       { property: "og:description", content: "Find videos on X by topic." },
     ],
   }),

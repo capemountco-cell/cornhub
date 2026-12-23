@@ -34,9 +34,9 @@ export const Route = createFileRoute("/trends/$slug")({
     const description = intro(t.q, t.traffic, t.at);
     return {
       meta: [
-        { title: `${heading} — Cornhub` },
+        { title: `${heading} — Xtube` },
         { name: "description", content: description },
-        { property: "og:title", content: `${heading} — Cornhub` },
+        { property: "og:title", content: `${heading} — Xtube` },
         { property: "og:description", content: description },
         ...(loaderData.videos.length < TREND_MIN_VIDEOS
           ? [{ name: "robots", content: "noindex, follow" }]

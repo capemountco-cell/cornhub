@@ -22,9 +22,9 @@ export const Route = createFileRoute("/stars/")({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: `${HEADING} — Cornhub` },
+      { title: `${HEADING} — Xtube` },
       { name: "description", content: BLURB },
-      { property: "og:title", content: `${HEADING} — Cornhub` },
+      { property: "og:title", content: `${HEADING} — Xtube` },
       { property: "og:description", content: BLURB },
       ...((loaderData?.stars.filter((s) => s.videos >= STAR_MIN_VIDEOS).length ?? 0) === 0
         ? [{ name: "robots", content: "noindex, follow" }]

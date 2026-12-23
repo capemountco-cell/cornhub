@@ -37,12 +37,12 @@ export const Route = createFileRoute("/topic/$slug")({
     if (!loaderData || !topic) return {};
     const heading = topicHeading(topic);
     const path = `/topic/${topic.slug}`;
-    const description = `The most liked ${topic.name} videos on X, collected and ranked by Cornhub. Watch them in one place.`;
+    const description = `The most liked ${topic.name} videos on X, collected and ranked by Xtube. Watch them in one place.`;
     return {
       meta: [
-        { title: `${heading} — Cornhub` },
+        { title: `${heading} — Xtube` },
         { name: "description", content: description },
-        { property: "og:title", content: `${heading} — Cornhub` },
+        { property: "og:title", content: `${heading} — Xtube` },
         { property: "og:description", content: description },
         // Too few videos to be worth a search result yet.
         ...(loaderData.videos.length + loaderData.full.length < 4

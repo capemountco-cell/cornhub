@@ -41,12 +41,12 @@ export const Route = createFileRoute("/star/$slug")({
       : `${star.name}: videos on X`;
     const description = star.handle
       ? `Videos ${star.name} posted on X from @${star.handle}, most liked first.`
-      : `Videos ${star.name} posts on X, collected by Cornhub.`;
+      : `Videos ${star.name} posts on X, collected by Xtube.`;
     return {
       meta: [
-        { title: `${heading} — Cornhub` },
+        { title: `${heading} — Xtube` },
         { name: "description", content: description },
-        { property: "og:title", content: `${heading} — Cornhub` },
+        { property: "og:title", content: `${heading} — Xtube` },
         { property: "og:description", content: description },
         // Listed once the account is known and has enough to show.
         ...(!star.handle || videos.length < STAR_MIN_VIDEOS

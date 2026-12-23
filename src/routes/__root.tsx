@@ -85,7 +85,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Cornhub" },
+      { title: "Xtube" },
       {
         name: "description",
         content: ADULT_SITE
@@ -103,15 +103,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // X's video server refuses any request whose Referer is another site (403), and <video> has no
       // per-element referrer setting, so the whole page sends none. API calls still send Origin.
       { name: "referrer", content: "no-referrer" },
-      { property: "og:title", content: "Cornhub" },
+      { property: "og:title", content: "Xtube" },
       {
         property: "og:description",
         content: "Explicit videos from adult creators on X, ranked and refreshed live. 18+ only.",
       },
       { property: "og:type", content: "website" },
       // The site's name for link previews and Google's site name (with the home page's WebSite data).
-      { property: "og:site_name", content: "Cornhub" },
-      { name: "application-name", content: "Cornhub" },
+      { property: "og:site_name", content: "Xtube" },
+      { name: "application-name", content: "Xtube" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
@@ -130,7 +130,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap",
       },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { rel: "icon", href: "/favicon-64.png", type: "image/png", sizes: "64x64" },
       { rel: "icon", href: "/favicon.ico", sizes: "any" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
     ],

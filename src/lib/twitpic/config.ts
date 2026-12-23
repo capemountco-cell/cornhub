@@ -3,7 +3,7 @@
 export const API_BASE = "https://tbwbcxacblsasjcxqwqh.supabase.co/functions/v1/twitpic-api";
 
 /** The site's name everywhere it is shown. A placeholder until the brand is chosen. */
-export const BRAND = "Cornhub";
+export const BRAND = "Xtube";
 
 /** The 18+ build switch (explicit videos only, from approved creators), shared with the backend. */
 export { ADULT_SITE, COINS } from "../../../backend/twitpic-api/parse.ts";

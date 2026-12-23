@@ -32,7 +32,7 @@ export type Video = {
   lang: string | null;
   sensitive: boolean;
   createdAt: string; // ISO 8601
-  /** Thumbs-up votes from Cornhub viewers. */
+  /** Thumbs-up votes from Xtube viewers. */
   votes: number;
   /** 64-bit difference hash of the poster, 16 hex digits; finds re-uploads of the same video. */
   posterHash?: string;
@@ -855,7 +855,7 @@ export function isAllowedOrigin(origin: string | null | undefined, extra: string
   if (extra.includes(origin)) return true;
   if (u.protocol === "http:") return u.hostname === "localhost" || u.hostname === "127.0.0.1";
   if (u.protocol !== "https:") return false;
-  // Cornhub's own domains.
+  // Xtube's own domains.
   if (SITE_HOSTS.has(u.hostname)) return true;
   return [".lovable.app", ".lovableproject.com", ".lovable.dev"].some((d) =>
     u.hostname.endsWith(d),
@@ -1287,7 +1287,7 @@ export function fxVideo(body: J): Video["video"] | null {
 }
 
 /**
- * A whole video from FxTwitter's status API, for a shared link to a post Cornhub never stored.
+ * A whole video from FxTwitter's status API, for a shared link to a post Xtube never stored.
  * Null when the post has no video or the answer is unusable.
  */
 export function fxStatusToVideo(body: J): Video | null {
@@ -1354,7 +1354,7 @@ export function trendScore(
   gravity = DEFAULT_FEED.gravity,
 ): number {
   const s = v.stats;
-  // By default an Cornhub vote counts like 50 likes on X, so viewers can lift a video.
+  // By default an Xtube vote counts like 50 likes on X, so viewers can lift a video.
   const engagement =
     w.votes * (v.votes ?? 0) +
     w.likes * s.likes +
@@ -2841,7 +2841,7 @@ export function parseGoogleSuggest(body: unknown): string[] {
   return body[1].filter((s: unknown): s is string => typeof s === "string" && !!s.trim());
 }
 
-/** Past Cornhub searches from their cache keys ("search:busty|sensitive" → "busty"). */
+/** Past Xtube searches from their cache keys ("search:busty|sensitive" → "busty"). */
 export function searchesFromKeys(keys: string[]): string[] {
   return keys
     .filter((k) => k.startsWith("search:"))
@@ -2850,7 +2850,7 @@ export function searchesFromKeys(keys: string[]): string[] {
 }
 
 /**
- * Autocomplete for what the viewer typed: searches that already found videos on Cornhub first,
+ * Autocomplete for what the viewer typed: searches that already found videos on Xtube first,
  * then Google's. No repeats (letter case ignored), never the typed text itself, at most `max`.
  */
 export function mergeSuggestions(typed: string, ours: string[], google: string[], max = 8) {

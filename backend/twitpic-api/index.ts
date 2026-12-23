@@ -1,4 +1,4 @@
-// twitpic-api: public read API for the Cornhub iOS and web apps.
+// twitpic-api: public read API for the Xtube iOS and web apps.
 //
 //   GET  ?action=feed&range=live|24h|3d|7d&sort=trending|likes|views|latest&limit=30&offset=0
 //        &safe=1 (X-safe only, default) | 0 (everything) | only (only videos X marks sensitive)
@@ -245,7 +245,7 @@ async function getLimits(): Promise<Limits> {
   } catch (e) {
     console.error("limits", e);
   }
-  // Cornhub has no coins: searches and filters cost nothing, and there are no packs to sell.
+  // Xtube has no coins: searches and filters cost nothing, and there are no packs to sell.
   if (!COINS) {
     value = {
       ...value,
@@ -676,7 +676,7 @@ async function refreshTrends(): Promise<void> {
 }
 
 /**
- * Search autocomplete, free: past Cornhub searches that found videos, then Google's suggestions.
+ * Search autocomplete, free: past Xtube searches that found videos, then Google's suggestions.
  * Spends no coins and no GetXAPI credits.
  */
 async function suggest(p: URLSearchParams): Promise<Response> {
@@ -1776,7 +1776,7 @@ async function fullEmbeds(v: FullVideo): Promise<boolean> {
   if (Date.now() < fullPausedUntil.pornhub) return true;
   const turn = fullQueues.pornhub.then(async () => {
     const res = await fetch(v.embed, {
-      headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "text/html" },
+      headers: { "User-Agent": "Xtube/1.0 (video browser)", Accept: "text/html" },
       signal: AbortSignal.timeout(10_000),
     });
     if (res.status === 403 || res.status === 429)
@@ -1831,7 +1831,7 @@ async function fullRatio(v: FullVideo): Promise<number | null> {
   ratioReads++;
   try {
     const res = await fetch(v.embed, {
-      headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "text/html" },
+      headers: { "User-Agent": "Xtube/1.0 (video browser)", Accept: "text/html" },
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) throw new Error(`eporner embed ${res.status}`);
@@ -1884,7 +1884,7 @@ async function fullGet(url: string): Promise<unknown> {
     let res: Response;
     try {
       res = await fetch(url, {
-        headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "application/json" },
+        headers: { "User-Agent": "Xtube/1.0 (video browser)", Accept: "application/json" },
         signal: AbortSignal.timeout(15_000),
       });
     } catch (e) {
@@ -1996,7 +1996,7 @@ async function fullLook(v: FullVideo): Promise<string[]> {
 // ---------- the panic cover: weather and news ----------
 
 /** Identifies the site to MET Norway and Wikipedia, as both ask. */
-const COVER_UA = "Cornhub/1.0 (https://cornhub-videos.lovable.app)";
+const COVER_UA = "Xtube/1.0 (https://cornhub-videos.lovable.app)";
 
 /**
  * Weather near the viewer (a city in their browser's time zone, from MET Norway) and today's news
@@ -2589,7 +2589,7 @@ const notEnough = (balance: number, cost: number) =>
 const budgetSpent = () =>
   json(
     {
-      error: "Cornhub has used today's search allowance. Try again tomorrow.",
+      error: "Xtube has used today's search allowance. Try again tomorrow.",
       code: "budget",
     },
     503,
@@ -3220,8 +3220,8 @@ async function checkout(req: Request): Promise<Response> {
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(pack.cents),
-    "line_items[0][price_data][product_data][name]": `${pack.coins} Cornhub coins`,
-    "line_items[0][price_data][product_data][description]": `Use coins to search and refresh rankings on Cornhub.`,
+    "line_items[0][price_data][product_data][name]": `${pack.coins} Xtube coins`,
+    "line_items[0][price_data][product_data][description]": `Use coins to search and refresh rankings on Xtube.`,
   });
   try {
     const session = await stripe("checkout/sessions", f);
@@ -4685,7 +4685,7 @@ async function trendStep(): Promise<void> {
   if (await claim(GT_LIST, GT_REFRESH_MIN)) {
     try {
       const r = await fetch("https://trends.google.com/trending/rss?geo=US", {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; Cornhub/1.0)" },
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Xtube/1.0)" },
         signal: AbortSignal.timeout(10000),
       });
       const trends = r.ok ? parseTrendsRss(await r.text()) : [];
@@ -5539,7 +5539,7 @@ async function video(p: URLSearchParams): Promise<Response> {
   const rows = await loadRows(`select=*&tweet_id=eq.${id}`);
   if (rows[0]) return json({ video: rows[0] }, 200, 60);
   // A share link must open whether or not the video is still trending. Videos are never deleted,
-  // so a miss is either a code cut short when it was pasted, or a post Cornhub never stored.
+  // so a miss is either a code cut short when it was pasted, or a post Xtube never stored.
   for (const [lo, hi] of truncatedIdRanges(id)) {
     const near = await loadRows(`select=*&tweet_id=gte.${lo}&tweet_id=lte.${hi}&limit=2`);
     if (near.length === 1) return json({ video: near[0] }, 200, 60);
@@ -5657,7 +5657,7 @@ Deno.serve(async (req) => {
   const p = new URL(req.url).searchParams;
   const action = p.get("action") ?? "feed";
   await loadRemoved().catch(() => {});
-  // Cornhub has no coins: nothing to buy, refresh, unlock or grant.
+  // Xtube has no coins: nothing to buy, refresh, unlock or grant.
   if (
     !COINS &&
     ["refresh", "unlock", "checkout", "claim", "admin_grant", "wallet", "checkout_done"].includes(
@@ -5751,7 +5751,7 @@ Deno.serve(async (req) => {
       case "checkout_done":
         return checkoutDone(p);
       case "search":
-        return json({ error: "Update Cornhub: search now costs coins." }, 410);
+        return json({ error: "Update Xtube: search now costs coins." }, 410);
       case "video":
         return await video(p);
       case "og":

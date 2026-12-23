@@ -11,7 +11,7 @@ export function useWallet() {
     queryKey: WALLET_KEY,
     queryFn: ({ signal }) => fetchWallet(signal),
     staleTime: 60_000,
-    // Cornhub has no coins: nothing to load.
+    // Xtube has no coins: nothing to load.
     enabled: COINS,
   });
 }

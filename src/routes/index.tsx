@@ -37,13 +37,13 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "Cornhub — explicit videos from adult creators, ranked live" },
+      { title: "Xtube — explicit videos from adult creators, ranked live" },
       {
         name: "description",
         content:
           "The hottest explicit videos from adult creators on X, ranked and refreshed live. 18+ only.",
       },
-      { property: "og:title", content: "Cornhub — explicit videos from adult creators" },
+      { property: "og:title", content: "Xtube — explicit videos from adult creators" },
       {
         property: "og:description",
         content: "The hottest explicit videos from adult creators on X, ranked live. 18+ only.",
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/")({
     ],
     // ?range= and ?sort= views are the same page to search engines.
     links: [canonical("/")],
-    // Tells Google the site's name ("Cornhub"); without it Google shows the registrar, it.com Domains.
+    // Tells Google the site's name ("Xtube"); without it Google shows the registrar, it.com Domains.
     scripts: [jsonLd(webSite())],
   }),
   component: Ranking,
@@ -206,7 +206,7 @@ function Ranking() {
             }
           >
             {first?.error
-              ? "Cornhub couldn't reach X just now. The ranking fills in automatically as soon as it's back."
+              ? "Xtube couldn't reach X just now. The ranking fills in automatically as soon as it's back."
               : "Nothing has crossed the like threshold in this window yet. Try a longer range."}
           </StatusMessage>
         ) : (

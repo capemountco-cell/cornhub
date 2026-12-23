@@ -8,7 +8,7 @@
 const TV_UA =
   /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|Android TV|GoogleTV|AFT[A-Z]|CrKey|Roku|Viera|AppleTV|Opera TV|PhilipsTV|VIDAA|Hisense|DTV|TV Safari|Large Screen/i;
 
-const STORE = "Cornhub:tv";
+const STORE = "Xtube:tv";
 
 export function isTvUserAgent(ua: string): boolean {
   return TV_UA.test(ua);

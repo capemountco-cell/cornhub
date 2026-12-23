@@ -74,11 +74,11 @@ export function AppShell({
             <PanicButton className="col-start-1 row-start-1 justify-self-start md:hidden" />
             <Link
               to="/"
-              aria-label="Cornhub home"
+              aria-label="Xtube home"
               className="col-start-2 flex min-h-11 items-center justify-center"
             >
               <Logo
-                className={`max-md:h-[22px] ${overlay ? "max-md:drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]" : ""}`}
+                className={`max-md:h-[30px] ${overlay ? "max-md:drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]" : ""}`}
               />
             </Link>
             <div className="col-start-3 flex items-center justify-end gap-2">

@@ -19,7 +19,7 @@ import {
 /**
  * /creator/<handle>: a creator's profile page, built only from their own public X posts. It names
  * them, shows their X bio, picture and own link (their link-in-bio), and their most viral videos.
- * It says plainly that it is Cornhub's page about them, not theirs.
+ * It says plainly that it is Xtube's page about them, not theirs.
  */
 export const Route = createFileRoute("/creator/$handle")({
   loader: async ({ params }) => {
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/creator/$handle")({
     const spelled = profile?.handle ?? videos[0]?.author.handle ?? handle;
     const name = profile?.name || videos[0]?.author.name || `@${spelled}`;
     const path = `/creator/${spelled}`;
-    const title = `${name} (@${spelled}): viral videos & latest clips on X — Cornhub`;
+    const title = `${name} (@${spelled}): viral videos & latest clips on X — Xtube`;
     const description = (
       `Watch the most viral videos from ${name} (@${spelled}) on X, ranked by likes.` +
       (profile?.bio ? ` ${profile.bio}` : "")
@@ -178,7 +178,7 @@ function CreatorPage() {
             </p>
           ) : null}
           <p className="mt-3 text-[12px] text-muted-foreground">
-            Fan page by Cornhub, built from @{spelled}&apos;s public posts on X. Not affiliated with
+            Fan page by Xtube, built from @{spelled}&apos;s public posts on X. Not affiliated with
             or run by @{spelled}.
           </p>
         </div>

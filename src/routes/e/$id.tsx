@@ -65,12 +65,12 @@ export const Route = createFileRoute("/e/$id")({
     if (!v) {
       return {
         meta: [
-          { title: "Video not found — Cornhub" },
+          { title: "Video not found — Xtube" },
           { name: "robots", content: "noindex, follow" },
         ],
       };
     }
-    const title = `${v.title} — Cornhub`;
+    const title = `${v.title} — Xtube`;
     const description = `Watch ${v.title} (${v.length}). ${v.keywords.slice(0, 8).join(", ")}.`;
     return {
       meta: [

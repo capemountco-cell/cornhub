@@ -2,17 +2,17 @@ import { BRAND } from "@/lib/twitpic/config";
 import { BadgeCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** The site's wordmark: its name in heavy italic, the second half on the accent color. */
+/** The site's logo: the red brush-stroke X and "TUBE" in white, for dark backgrounds. */
 export function Logo({ className = "" }: { className?: string }) {
-  const half = Math.ceil(BRAND.length / 2);
   return (
-    <span
-      className={`select-none text-[22px] font-black italic leading-6 tracking-tight ${className}`}
-      aria-label={BRAND}
-    >
-      <span className="text-white">{BRAND.slice(0, half)}</span>
-      <span className="rounded bg-primary px-1 text-primary-foreground">{BRAND.slice(half)}</span>
-    </span>
+    <img
+      src="/xtube-logo.png"
+      alt={BRAND}
+      width={735}
+      height={370}
+      draggable={false}
+      className={`h-8 w-auto select-none ${className}`}
+    />
   );
 }
 
@@ -32,7 +32,7 @@ export function CoinIcon({ className = "size-[18px]" }: { className?: string }) 
 }
 
 /*
- * The Cornhub icon set: a 24px grid, 1.8 stroke, round ends. Tab icons take `filled` for their
+ * The Xtube icon set: a 24px grid, 1.8 stroke, round ends. Tab icons take `filled` for their
  * selected state (a solid glyph instead of a colour change alone).
  */
 export type IconProps = { className?: string | undefined; filled?: boolean | undefined };
