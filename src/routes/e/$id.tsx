@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
-import { Explore, FullSection, FullThumb } from "@/components/twitpic/SeoPage";
+import { Explore, FullSection, FullSectionSkeleton, FullThumb } from "@/components/twitpic/SeoPage";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -94,11 +94,14 @@ function FullWatchPage() {
   // the page was served with (which search engines read).
   const picked = useQuery({
     queryKey: ["full-related", v?.id],
-    queryFn: ({ signal }) => fetchFullRelated(v!.id, signal),
+    queryFn: ({ signal }) => fetchFullRelated(v!, signal),
     enabled: !!v,
     staleTime: 10 * 60_000,
   });
-  const related = picked.data?.videos.length ? picked.data.videos : firstRelated;
+  // Until the picks arrive, a skeleton (not the plain list, which then jumped to the picks); the
+  // plain list only if they can't be had.
+  const failed = picked.isError || (picked.isSuccess && !picked.data.videos.length);
+  const related = picked.data?.videos.length ? picked.data.videos : failed ? firstRelated : null;
   // Staying on a full video's page counts as watching it: its tags teach this viewer's taste.
   useEffect(() => {
     if (!v) return;
@@ -152,13 +155,14 @@ function FullWatchPage() {
             <OpenIcon className="size-4" />
           </a>
         </div>
-        {/* The picked videos fade in over the plain list rather than jumping in. */}
-        <div
-          key={picked.data?.videos.length ? "picked" : "first"}
-          className={picked.data?.videos.length ? "animate-in fade-in duration-700" : ""}
-        >
-          <FullSection heading="Videos you might like" videos={related} divider />
-        </div>
+        {/* A skeleton while the picks are found, then they fade in. */}
+        {related ? (
+          <div className="animate-in fade-in duration-700">
+            <FullSection heading="Videos you might like" videos={related} divider />
+          </div>
+        ) : (
+          <FullSectionSkeleton heading="Videos you might like" />
+        )}
         {v.keywords.length > 0 && (
           <ul className="mt-8 flex flex-wrap gap-2" aria-label="Tags">
             {v.keywords.slice(0, 16).map((k) => {

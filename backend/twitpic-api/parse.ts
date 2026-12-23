@@ -3712,6 +3712,8 @@ export type FullVideo = {
   added: string;
   /** How well liked it is, 0 to 1 (Eporner's stars over 5, Pornhub's percent), when known. */
   rating?: number;
+  /** The performers' names, when the source lists them (lower case). */
+  performers?: string[];
   /**
    * The video's real width over height, when it isn't widescreen. Eporner stretches every
    * thumbnail to 16:9, so a tile draws it back at this shape.
@@ -3866,7 +3868,16 @@ export function toFullVideo(raw: unknown): FullVideo | null {
     url,
     added: typeof r["added"] === "string" ? r["added"] : "",
     ...ratingOf(Number(r["rate"]) / 5),
+    ...performersOf(keywords.filter((k) => EPORNER_NAME.test(k)).map((k) => k.replace(/-/g, " "))),
   };
+}
+
+/** Eporner lists performers among its tags as capitalized words joined by hyphens: "Connie-Perignon". */
+const EPORNER_NAME = /^\p{Lu}[\p{L}'.]*(?:-\p{Lu}[\p{L}'.]*){1,3}$/u;
+
+function performersOf(names: string[]): { performers?: string[] } {
+  const list = [...new Set(names.map((n) => n.toLowerCase().trim()).filter((n) => n.length > 3))];
+  return list.length ? { performers: list.slice(0, 6) } : {};
 }
 
 /** A rating field when the number is one (0 to 1), else nothing. */
@@ -3984,6 +3995,7 @@ export function toPornhubVideo(raw: unknown): FullVideo | null {
     url,
     added: typeof r["publish_date"] === "string" ? r["publish_date"] : "",
     ...ratingOf(Number(r["rating"]) / 100),
+    ...performersOf(namesOf(r["pornstars"], "pornstar_name")),
   };
 }
 
@@ -4082,11 +4094,17 @@ const WITH_A_WOMAN =
 const BISEXUAL = /\b(bi ?sex\w*|bisexual|bi ?(guys?|boys?|men|male)|mmf bi|swing both ways)\b/i;
 
 /** Whether a full video fits the viewer's pairing, by its words (trans and femboy, gay scenes). */
+/** A scene of women only, by its tags or its studio's name. */
+const WOMEN_ONLY =
+  /\blesbians?\b|\blez be bad\b|\bgirlsway\b|\bgirls way\b|\bwebyoung\b|\ball girl\b/i;
+
 export function fullFitsPairing(v: FullVideo, pair: Pairing): boolean {
   if (pair === "all") return true;
   const tags = captionTags(`${v.title}, ${v.keywords.join(", ")}`);
   // Bisexual scenes (two men together) aren't Straight.
   if (pair === "straight" && BISEXUAL.test(`${v.title} ${v.keywords.join(" ")}`)) return false;
+  // Nor are lesbian scenes, however a source tags them ("lesbian-interracial", "LEZ BE BAD - …").
+  if (pair === "straight" && WOMEN_ONLY.test(`${v.title} ${v.keywords.join(" ")}`)) return false;
   // Both sources' Gay and Lesbian searches also find other scenes: Pornhub's Gay only from its own
   // Gay segment, Lesbian only from videos tagged lesbian; none naming a woman (Gay) or a man
   // (Lesbian) in the title.
@@ -4167,16 +4185,68 @@ export function relatedTerms(seed: FullVideo, seen: string[]): RelatedTerm[] {
 }
 
 /**
- * The searches that gather candidates: the most distinctive terms together (finds the closest
- * matches), what the picture shows on its own, and the source's first tags on their own.
+ * What defines a video beyond its acts: who is in it (ethnicity, body, age group) or what kind of
+ * video it is. A video like it has the same. Each trait with the words the sources use for it.
+ */
+const TRAITS: [string, RegExp][] = [
+  ["asian", /\b(asian|japanese|jav|chinese|korean|thai|filipina|pinay|vietnamese|taiwanese)\b/],
+  ["indian", /\b(indian|desi|bhabhi|hindi|pakistani)\b/],
+  ["arab", /\b(arab|arabic|hijab|egyptian|middle eastern)\b/],
+  ["ebony", /\b(ebony|black girl|black woman|black women)\b/],
+  ["latina", /\b(latina|latin|brazilian|colombian|mexican)\b/],
+  ["bbw", /\b(bbw|chubby|ssbbw|plumper)\b/],
+  ["mature", /\b(mature|granny|gilf|grandpa|old man|older man|old men|elderly|old young)\b/],
+  ["pregnant", /\b(pregnant|preggo)\b/],
+  ["animated", /\b(hentai|cartoon|anime|animated|animation|3d)\b/],
+  ["interracial", /\b(interracial|bbc|big black cock)\b/],
+];
+
+/** The defining traits a video has, by its title and tags. */
+export function traitsOf(v: { title: string; keywords: string[] }): Set<string> {
+  const text = ` ${cleanTerm(`${v.title} ${v.keywords.join(" ")}`)} `;
+  return new Set(TRAITS.filter(([, re]) => re.test(text)).map(([t]) => t));
+}
+
+/** The search word for each trait (what the sources file it under). */
+const TRAIT_WORD: Record<string, string> = {
+  asian: "asian",
+  indian: "indian",
+  arab: "arab",
+  ebony: "ebony",
+  latina: "latina",
+  bbw: "bbw",
+  mature: "mature",
+  pregnant: "pregnant",
+  animated: "hentai",
+  interracial: "interracial",
+};
+
+/**
+ * The searches that gather candidates, each on its own so one narrow search can't starve the
+ * rest: the title's own words (closest scenes), the defining traits with the main tag, the first
+ * performer's other videos, and what the picture shows with the traits.
  */
 export function relatedQueries(seed: FullVideo, seen: string[]): string[] {
-  const useful = (t: string) => t.length > 1 && t.length <= 30 && !RELATED_NOISE.test(t);
-  const tags = seed.keywords.map(cleanTerm).filter(useful);
+  const names = new Set(seed.performers ?? []);
+  const useful = (t: string) =>
+    t.length > 1 &&
+    t.length <= 24 &&
+    t.split(" ").length <= 2 &&
+    !RELATED_NOISE.test(t) &&
+    !names.has(t);
+  const traits = [...traitsOf(seed)].map((t) => TRAIT_WORD[t] ?? t).slice(0, 2);
+  const tags = seed.keywords
+    .map(cleanTerm)
+    .filter(useful)
+    .filter((t) => !RELATED_COMMON.test(t) && traitsOf({ title: t, keywords: [] }).size === 0);
+  const common = seed.keywords.map(cleanTerm).filter((t) => RELATED_COMMON.test(t));
   const look = seen.map(cleanTerm).filter(useful);
-  const qs = [[...tags.slice(0, 2), ...look.slice(0, 1)], tags.slice(0, 3), look.slice(0, 3)].map(
-    (ws) => [...new Set(ws)].join(" ").slice(0, 80),
-  );
+  const qs = [
+    titleQuery(seed.title).split(" ").slice(0, 5).join(" "),
+    [...traits, tags[0] ?? common[0] ?? ""].join(" "),
+    seed.performers?.[0] ?? "",
+    [...traits.slice(0, 1), ...look.slice(0, 2)].join(" "),
+  ].map((q) => q.replace(/\s+/g, " ").trim().slice(0, 80));
   return [...new Set(qs.filter(Boolean))];
 }
 
@@ -4216,13 +4286,32 @@ export function rankRelated(
   );
   // The same video uploaded twice has the same title: one copy, and never the watched one again.
   const titles = new Set([cleanTerm(seed.title)]);
+  const traits = traitsOf(seed);
+  const names = new Set(seed.performers ?? []);
+  const titleWordsOf = (t: string) =>
+    new Set(
+      titleQuery(t)
+        .split(" ")
+        .filter((w) => w.length > 2),
+    );
+  const seedWords = titleWordsOf(seed.title);
   for (const v of pool) {
     if (v.id === seed.id || scored.has(v.id)) continue;
     const title = cleanTerm(v.title);
-    if (titles.has(title)) continue;
+    if (titles.has(title) || sameTitle(v.title, seed.title)) continue;
     titles.add(title);
     let s = 0;
     for (const t of terms) if (namesTerm(v, t.term)) s += t.weight;
+    // What defines the watched video (Asian, mature, BBW…) must be there: a video without it
+    // isn't like it, however many acts they share. One the watched video doesn't have counts
+    // against, less.
+    const has = traitsOf(v);
+    for (const t of traits) if (!has.has(t)) s -= 3;
+    for (const t of has) if (!traits.has(t)) s -= 1;
+    // The same performer, and the same words in the title (the scene's story), count for a lot.
+    if ((v.performers ?? []).some((n) => names.has(n))) s += 2.5;
+    const shared = [...titleWordsOf(v.title)].filter((w) => seedWords.has(w)).length;
+    s += Math.min(shared * 0.5, 2);
     // Taste tilts the order among close matches; it never outweighs what the video shows. Words
     // nearly every video has ("big", "tits") say nothing about a viewer and are left out.
     let likes = 0;
@@ -4240,6 +4329,80 @@ export function rankRelated(
     .sort((a, b) => b.s - a.s)
     .slice(0, limit)
     .map((x) => x.v);
+}
+
+/** Body, clothing and setting words that make a good search on their own. */
+const TASTE_SEARCHABLE =
+  /^(pawgs?|curvy|thick|booty|big booty|lingerie|stockings|tattoos?|tattooed|feet|shower|bathroom|car|outdoor|public|office|massage|oiled|redhead|blonde|brunette|squirt|squirting|creampie|swallow|deepthroat|anal|milf|cosplay|yoga)$/;
+
+/**
+ * A viewer's strongest likes as searches: the tag words (k:) and looks (v:) they liked, watched
+ * and searched for most, without the words nearly every video has. Strongest first.
+ */
+export function tasteTerms(taste: Map<string, number>, n: number): string[] {
+  return (
+    [...taste.entries()]
+      .filter(([f, w]) => w > 0.3 && /^[kvh]:/.test(f))
+      .map(
+        ([f, w]) =>
+          [
+            f
+              .slice(2)
+              .replace(/_/g, " ")
+              .replace(/^bigbooty$/, "big booty"),
+            w,
+          ] as const,
+      )
+      .filter(([t]) => t.length > 2 && !TASTE_NOISE.has(t) && !RELATED_NOISE.test(t))
+      // Only what reads as a taste in porn: an adult word, a defining trait, a body or setting word
+      // ("love", "subject", "pair-mf" say nothing to search on).
+      .filter(
+        ([t]) =>
+          !/[^a-z ]/.test(t) &&
+          (adultSuggestion(t) ||
+            traitsOf({ title: t, keywords: [] }).size > 0 ||
+            TASTE_SEARCHABLE.test(t)),
+      )
+      .sort((a, b) => b[1] - a[1])
+      .map(([t]) => t)
+      .filter((t, i, all) => all.indexOf(t) === i)
+      .slice(0, n)
+  );
+}
+
+/**
+ * Full videos for For You, by this viewer's taste: the words and looks they like in each video's
+ * title and tags, then popularity. One copy of a title. The sources take turns among equals.
+ */
+export function rankFullForYou(pool: FullVideo[], taste: Map<string, number>): FullVideo[] {
+  const seen = new Set<string>();
+  const scored: { v: FullVideo; s: number; i: number }[] = [];
+  pool.forEach((v, i) => {
+    const t = cleanTerm(v.title);
+    if (seen.has(v.id) || seen.has(t)) return;
+    seen.add(v.id);
+    seen.add(t);
+    let likes = 0;
+    const text = ` ${cleanTerm(`${v.title} ${v.keywords.join(" ")}`)} `;
+    for (const w of keywords(`${v.title} ${v.keywords.join(" ")}`, 20)) {
+      if (TASTE_NOISE.has(w)) continue;
+      likes += (taste.get(`k:${w}`) ?? 0) + (taste.get(`v:${w}`) ?? 0);
+    }
+    // Liked phrases ("big ass", "sloppy blowjob") as whole phrases too.
+    for (const [f, w] of taste)
+      if (
+        /^[kv]:/.test(f) &&
+        f.includes("_") &&
+        text.includes(` ${f.slice(2).replace(/_/g, " ")} `)
+      )
+        likes += w;
+    scored.push({
+      v,
+      s: Math.max(-2, Math.min(likes * 0.3, 4)) + 0.25 * Math.log10(v.views + 1),
+      i,
+    });
+  });
+  return scored.sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.v);
 }
 
 /** A full video's id (Pornhub's "ph-…" or Eporner's letters and digits), not a post's number. */

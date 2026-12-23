@@ -238,6 +238,29 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
 }
 
 /** A section of full videos on an SEO page, with the credit their sources' terms ask for. */
+/** FullSection's shape while its videos load: grey tiles in place of thumbnails and titles. */
+export function FullSectionSkeleton({ heading, count = 6 }: { heading: string; count?: number }) {
+  return (
+    <section className="mt-6" aria-busy="true" aria-label={`${heading}, loading`}>
+      <h2 className="flex items-center gap-4 text-[15px] font-semibold text-muted-foreground">
+        <span aria-hidden className="h-px flex-1 bg-line" />
+        {heading}
+        <span aria-hidden className="h-px flex-1 bg-line" />
+      </h2>
+      <ol aria-hidden className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: count }, (_, i) => (
+          <li key={i} className="animate-pulse">
+            <div className="aspect-video w-full rounded-2xl bg-secondary" />
+            <div className="mt-2.5 h-4 w-11/12 rounded bg-secondary" />
+            <div className="mt-2 h-4 w-2/3 rounded bg-secondary" />
+            <div className="mt-2 h-3 w-1/4 rounded bg-secondary" />
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export function FullSection({
   heading,
   videos,
