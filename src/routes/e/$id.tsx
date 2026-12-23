@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
-import { Explore, FullSection } from "@/components/twitpic/SeoPage";
+import { Explore, FullSection, FullThumb } from "@/components/twitpic/SeoPage";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -110,7 +110,9 @@ function FullWatchPage() {
   return (
     <AppShell>
       <main className="mx-auto max-w-5xl px-4 pb-32 pt-4">
-        <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+          {/* The video's thumbnail, shown while the player loads (and the page's image for search). */}
+          <FullThumb video={v} box={16 / 9} fit="contain" alt={v.title} />
           {/* The source's own player, unmodified (their terms); off the page under the panic cover. */}
           {!panic && (
             <iframe
@@ -119,7 +121,7 @@ function FullWatchPage() {
               allowFullScreen
               allow="autoplay; fullscreen; picture-in-picture"
               referrerPolicy="origin"
-              className="size-full border-0"
+              className="relative size-full border-0"
             />
           )}
         </div>
