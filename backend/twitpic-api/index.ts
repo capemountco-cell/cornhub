@@ -62,6 +62,8 @@ import {
   parseEpornerOrder,
   sortFull,
   sameTitle,
+  traitQueries,
+  hasTraitsOf,
   tasteTerms,
   rankFullForYou,
   titleQuery,
@@ -2049,6 +2051,13 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
     const queries = relatedQueries(seed, seen);
     const pages = await Promise.allSettled(queries.map((q) => fullBoth(q, pair, "relevant", 1)));
     const pool = pages.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    // Too few with the video's defining traits (Asian, BBW, ebony…): search for those too.
+    if (pool.filter((v) => v.id !== seed.id && hasTraitsOf(seed, v)).length < 8) {
+      const more = await Promise.allSettled(
+        traitQueries(seed, seen).map((q) => fullBoth(q, pair, "relevant", 1)),
+      );
+      pool.push(...more.flatMap((r) => (r.status === "fulfilled" ? r.value : [])));
+    }
     const videos = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 12);
     // Personal (taste) answers aren't shared through caches.
     return json({ videos, seen, queries }, 200, device ? 0 : 300);
