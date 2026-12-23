@@ -312,6 +312,32 @@ export type FullVideo = {
 export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly";
 
 /** A page of full videos from Eporner and Pornhub, following the viewer's 18+ and pairing settings. */
+/**
+ * "Videos you might like" for a full video: picked by what the AI sees in its thumbnail and its
+ * tags, ranked by this browser's taste (so it sends its device id).
+ */
+export async function fetchFullRelated(
+  id: string,
+  signal?: AbortSignal,
+): Promise<{ videos: FullVideo[]; seen?: string[] }> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "full_related");
+  u.searchParams.set("id", id);
+  withContent(u);
+  const res = await fetch(u.toString(), {
+    headers: { "X-Twitpic-Device": voterId() },
+    ...(signal ? { signal } : {}),
+  });
+  const body = (await res.json().catch(() => null)) as {
+    videos?: FullVideo[];
+    seen?: string[];
+    error?: string;
+  } | null;
+  if (!res.ok || !body)
+    throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
+  return { videos: body.videos ?? [], ...(body.seen ? { seen: body.seen } : {}) };
+}
+
 export async function fetchFull(
   p: { q: string; order: FullOrder; page: number },
   signal?: AbortSignal,

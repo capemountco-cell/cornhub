@@ -38,6 +38,11 @@ import {
   captionTags,
   epornerSearchUrl,
   toFullVideo,
+  relatedTerms,
+  relatedQueries,
+  rankRelated,
+  isFullId,
+  parseEvents,
   toPornhubVideo,
   pornhubSearchUrl,
   fullIdParts,
@@ -1449,5 +1454,87 @@ describe("full videos: Pornhub", () => {
       { ...v, id: "b2" },
     ];
     expect(interleaveFull(a, b).map((v) => v.id)).toEqual(["ph-6b0110af97471", "b1", "b2"]);
+  });
+});
+
+describe("related full videos", () => {
+  const fv = (id: string, title: string, keywords: string[], views = 1000) => ({
+    id,
+    source: "eporner" as const,
+    title,
+    keywords,
+    views,
+    lengthSec: 600,
+    length: "10:00",
+    thumb: "https://x/t.jpg",
+    embed: "https://www.eporner.com/embed/" + id + "/",
+    url: "https://www.eporner.com/video-" + id + "/",
+    added: "2025-01-01 00:00:00",
+  });
+  const seed = fv("SEED1a", "Pregnant Asian milf sucks", [
+    "asian",
+    "pregnant",
+    "big tits",
+    "blowjob",
+  ]);
+  const seen = ["lactating", "blowjob", "big tits"];
+
+  it("weights what the AI saw over the source's later tags", () => {
+    const t = relatedTerms(seed, seen);
+    expect(t[0]).toEqual({ term: "lactating", weight: 1.8 });
+    expect(t.find((x) => x.term === "blowjob")?.weight).toBeCloseTo(0.83);
+    expect(t.find((x) => x.term === "asian")?.weight).toBe(1.2);
+  });
+
+  it("searches the closest match first, then each side alone", () => {
+    expect(relatedQueries(seed, seen)).toEqual([
+      "asian lactating blowjob big tits",
+      "lactating blowjob big tits",
+      "asian pregnant big tits",
+    ]);
+  });
+
+  it("ranks the closest videos first, tilted by the viewer's taste", () => {
+    const pool = [
+      fv("POPx1a", "Blonde gets fucked", ["blonde", "doggystyle"], 9_000_000),
+      fv("MATCH1", "Asian lactating wife blowjob", ["asian", "lactating", "blowjob", "big tits"]),
+      fv("HALF1a", "Busty blowjob", ["blowjob", "big tits"]),
+      seed,
+    ];
+    const ranked = rankRelated(seed, pool, relatedTerms(seed, seen), new Map());
+    expect(ranked.map((v) => v.id)).toEqual(["MATCH1", "HALF1a", "POPx1a"]);
+    // Taste reorders equally close matches (it never outweighs what the video shows).
+    const close = [
+      fv("BLND1a", "Blonde lactating blowjob", ["blonde", "lactating", "blowjob"]),
+      fv("EBNY1a", "Ebony lactating blowjob", ["ebony", "lactating", "blowjob"]),
+    ];
+    const terms = relatedTerms(seed, seen);
+    const likes = (w: string) => new Map([[`k:${w}`, 5]]);
+    expect(rankRelated(seed, close, terms, likes("ebony")).map((v) => v.id)).toEqual([
+      "EBNY1a",
+      "BLND1a",
+    ]);
+    expect(rankRelated(seed, close, terms, likes("blonde")).map((v) => v.id)).toEqual([
+      "BLND1a",
+      "EBNY1a",
+    ]);
+  });
+
+  it("leaves out another upload of the watched video and generic tags", () => {
+    const copy = fv("COPY1a", "Pregnant Asian milf sucks", ["asian", "pregnant"]);
+    expect(rankRelated(seed, [copy], relatedTerms(seed, seen), new Map())).toEqual([]);
+    const amateur = fv("AMAT1a", "x", ["amateur", "asian", "pregnant"]);
+    expect(relatedQueries(amateur, ["blowjob"])[0]).toBe("asian blowjob");
+  });
+
+  it("takes full-video ids in events, not other text", () => {
+    expect(isFullId("ph-6123abc")).toBe(true);
+    expect(isFullId("GCaO93J3CbE")).toBe(true);
+    expect(isFullId("1999999999999999999")).toBe(false);
+    const ev = parseEvents([
+      { kind: "watch", id: "GCaO93J3CbE", value: 1 },
+      { kind: "watch", id: "bad id!", value: 1 },
+    ]);
+    expect(ev.map((e) => e.id)).toEqual(["GCaO93J3CbE"]);
   });
 });

@@ -18,6 +18,7 @@ import {
   FULL_SOURCES,
   fetchForYou,
   fetchFull,
+  fetchFullRelated,
   recordView,
   reportStart,
   type FullVideo,
@@ -388,14 +389,20 @@ function FullSlide({ video, index, active }: { video: FullVideo; index: number; 
   useEffect(() => setCurrent(video), [video]);
   const v = current;
   const source = FULL_SOURCES[v.source ?? "eporner"];
-  // More like this slide's video: its first tag, read once the slide is on screen.
-  const words = video.keywords.find((k) => k.length > 2) ?? "";
+  // More like this slide's video, picked by what the AI sees in it and this viewer's taste, read
+  // once the slide is on screen.
   const related = useQuery({
     queryKey: ["full-related", video.id],
-    queryFn: ({ signal }) => fetchFull({ q: words, order: "most-popular", page: 1 }, signal),
+    queryFn: ({ signal }) => fetchFullRelated(video.id, signal),
     enabled: active,
     staleTime: 10 * 60_000,
   });
+  // Staying on a full video counts as watching it: its tags teach this viewer's taste.
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => track({ kind: "watch", id: v.id, value: 1 }), 20_000);
+    return () => clearTimeout(t);
+  }, [active, v.id]);
   const more = (related.data?.videos ?? []).filter((r) => r.id !== v.id).slice(0, 6);
   return (
     <section
