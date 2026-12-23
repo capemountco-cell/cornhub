@@ -1,3 +1,4 @@
+import { ADULT_SITE } from "@/lib/twitpic/config";
 import { Link, useRouter } from "@tanstack/react-router";
 import { rememberFull } from "@/lib/twitpic/fullMemory";
 import { Play } from "lucide-react";
@@ -13,6 +14,7 @@ import {
 } from "@/lib/twitpic/seo";
 import type { Video } from "@/lib/twitpic/types";
 import type { FullVideo } from "@/lib/twitpic/api";
+import type { Category } from "@/lib/twitpic/seo";
 
 /**
  * A page written for search engines as much as for people: a heading, a line on what it is, and
@@ -308,6 +310,16 @@ export function Explore() {
             Trending searches
           </Link>
         </li>
+        {ADULT_SITE && (
+          <li>
+            <Link
+              to="/categories"
+              className="inline-flex min-h-10 items-center rounded-full bg-surface px-4 text-[14px] font-semibold hover:bg-secondary"
+            >
+              Categories
+            </Link>
+          </li>
+        )}
         <li>
           <Link
             to="/stars"
@@ -343,6 +355,27 @@ export function Explore() {
               className="inline-flex min-h-10 items-center rounded-full bg-surface px-4 text-[14px] font-semibold capitalize hover:bg-secondary"
             >
               {t.name} videos
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** A row of category links. */
+export function CategoryChips({ label, list }: { label: string; list: Category[] }) {
+  return (
+    <nav aria-label={label} className="mt-4">
+      <ul className="flex flex-wrap gap-2">
+        {list.map((r) => (
+          <li key={r.slug}>
+            <Link
+              to="/category/$slug"
+              params={{ slug: r.slug }}
+              className="inline-flex min-h-9 items-center rounded-full bg-surface px-3 text-[13px] font-semibold hover:bg-secondary"
+            >
+              {r.name}
             </Link>
           </li>
         ))}

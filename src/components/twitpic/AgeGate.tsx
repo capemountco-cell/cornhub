@@ -94,24 +94,26 @@ export function AgeGate() {
   );
 }
 
-/** Xtube's play tile, peeking over the top of the sheet. */
+/** Xtube's mark, the red brush-stroke X on its dark tile (the app icon), peeking over the sheet. */
 function PlayMascot({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 150 150" className={className} aria-hidden>
-      <rect x="20" y="26" width="110" height="110" rx="32" fill="#5B8CFF" />
-      <path
-        d="M60 60c0-5 5.4-8.1 9.7-5.6l35 20.3c4.3 2.5 4.3 8.7 0 11.2l-35 20.3C65.4 108.7 60 105.6 60 100.6z"
-        fill="#fff"
+    <span className={`grid place-items-center ${className}`} aria-hidden>
+      <img
+        src="/apple-touch-icon.png"
+        alt=""
+        width={180}
+        height={180}
+        className="size-[110px] drop-shadow-[0_6px_16px_rgba(0,0,0,0.25)]"
       />
-    </svg>
+    </span>
   );
 }
 
-/** The 18+ sign: a blue octagon. */
+/** The 18+ sign: an octagon in the logo's red. */
 function Badge18({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 56 56" className={className} role="img" aria-label="18 plus">
-      <path d="M17 2 H39 L54 17 V39 L39 54 H17 L2 39 V17 Z" fill="#5B8CFF" />
+      <path d="M17 2 H39 L54 17 V39 L39 54 H17 L2 39 V17 Z" fill="#EC5D5E" />
       <text
         x="28"
         y="35"

@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ADULT_SITE } from "@/lib/twitpic/config";
 import {
+  CATEGORIES,
   SITE,
   TRENDING,
   fetchSitemapData,
@@ -36,6 +38,12 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...(data.weeks ?? []).map((w) => entry(`/articles/${w}`, undefined, "weekly", "0.7")),
           ...(data.trends ?? []).map((t) => entry(`/trends/${t}`, undefined, "daily", "0.7")),
           ...data.topics.map((t) => entry(`/topic/${t}`, now, "daily", "0.8")),
+          ...(ADULT_SITE
+            ? [
+                entry("/categories", now, "weekly", "0.8"),
+                ...CATEGORIES.map((c) => entry(`/category/${c.slug}`, now, "daily", "0.8")),
+              ]
+            : []),
           ...((data.stars ?? []).length ? [entry("/stars", now, "daily", "0.8")] : []),
           ...(data.stars ?? []).map((t) => entry(`/star/${t}`, undefined, "daily", "0.7")),
           ...data.creators

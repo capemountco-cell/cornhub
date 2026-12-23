@@ -1996,7 +1996,7 @@ async function fullLook(v: FullVideo): Promise<string[]> {
 // ---------- the panic cover: weather and news ----------
 
 /** Identifies the site to MET Norway and Wikipedia, as both ask. */
-const COVER_UA = "Xtube/1.0 (https://cornhub-videos.lovable.app)";
+const COVER_UA = "Xtube/1.0 (https://xtube.fit)";
 
 /**
  * Weather near the viewer (a city in their browser's time zone, from MET Norway) and today's news

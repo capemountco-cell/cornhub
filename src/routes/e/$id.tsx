@@ -1,6 +1,12 @@
 import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
-import { Explore, FullSection, FullSectionSkeleton, FullThumb } from "@/components/twitpic/SeoPage";
+import {
+  CategoryChips,
+  Explore,
+  FullSection,
+  FullSectionSkeleton,
+  FullThumb,
+} from "@/components/twitpic/SeoPage";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -20,6 +26,8 @@ import {
   fullVideoObject,
   jsonLd,
   type FullVideo,
+  categoriesOf,
+  categoryBySlug,
 } from "@/lib/twitpic/seo";
 
 /** Topic pages whose name is one of this video's keywords, for links search engines can follow. */
@@ -113,6 +121,9 @@ function FullWatchPage() {
   // The loader always finds a video (or goes home), so this is only a guard.
   if (!v) return <Navigate to="/" replace />;
   const topics = topicsFor(v);
+  const categories = categoriesOf(v)
+    .slice(0, 8)
+    .map((slug) => categoryBySlug(slug)!);
   return (
     <AppShell>
       <main className="mx-auto max-w-5xl px-4 pb-32 pt-4">
@@ -163,6 +174,7 @@ function FullWatchPage() {
         ) : (
           <FullSectionSkeleton heading="Videos you might like" />
         )}
+        {categories.length > 0 && <CategoryChips label="Video categories" list={categories} />}
         {v.keywords.length > 0 && (
           <ul className="mt-8 flex flex-wrap gap-2" aria-label="Tags">
             {v.keywords.slice(0, 16).map((k) => {
