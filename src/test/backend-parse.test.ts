@@ -1549,7 +1549,12 @@ describe("related full videos", () => {
       ...fv("SAME1a", "Busty blowjob", ["blowjob", "asian", "pregnant"]),
       performers: ["mia khalifa"],
     };
-    const other = fv("OTHR1a", "Busty sloppy blowjob", ["blowjob", "asian", "pregnant", "big tits"]);
+    const other = fv("OTHR1a", "Busty sloppy blowjob", [
+      "blowjob",
+      "asian",
+      "pregnant",
+      "big tits",
+    ]);
     expect(rankRelated(star, [other, same], relatedTerms(star, []), new Map())[0]?.id).toBe(
       "SAME1a",
     );
