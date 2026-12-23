@@ -197,9 +197,12 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
                 // Over the feed the bar has no edge: a shadow fades up from the bottom so the video runs behind it.
                 dark
                   ? "border-transparent bg-gradient-to-t bg-origin-border from-black/85 via-black/55 to-transparent pt-8 text-white"
-                  : "bg-background/95 backdrop-blur"
+                  : // Like the top bar: no edge and no solid colour, a shade fading up from the
+                    // bottom with the page running behind it (Safari then doesn't paint its own
+                    // bar a solid black to match).
+                    "border-transparent bg-gradient-to-t bg-origin-border from-background via-background/80 to-transparent pt-8"
               }`
-        } ${hidden ? "pointer-events-none translate-y-4 opacity-0" : ""} transition-[opacity,transform] duration-300`}
+        } ${hidden ? "pointer-events-none translate-y-4 bg-none opacity-0" : ""} transition-[opacity,transform] duration-300`}
       >
         <div className="flex items-center gap-3">
           <form

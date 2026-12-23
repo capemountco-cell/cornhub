@@ -77,7 +77,7 @@ const hourLabel = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {
 
 function Weather({ w }: { w: CoverWeather }) {
   return (
-    <section aria-label="Weather" className="rounded-[18px] bg-[#3b7bd8] p-[18px] text-white">
+    <section aria-label="Weather" className="rounded-[18px] bg-[#1b1b22] p-[18px] text-[#f2f2f5]">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-[14px] font-semibold">{w.city}</p>
@@ -136,30 +136,30 @@ export function PanicCover() {
   return (
     <div
       onClick={closePanic}
-      className="fixed inset-0 z-[1000] overflow-y-auto bg-[#f6f7f9] font-sans text-[#111318]"
+      className="fixed inset-0 z-[1000] overflow-y-auto bg-[#0b0b0f] font-sans text-[#f2f2f5]"
     >
       <button ref={back} type="button" onClick={closePanic} className="sr-only">
         Back
       </button>
       <div className="mx-auto max-w-xl pb-10 pt-[max(1.25rem,env(safe-area-inset-top))]">
         <header className="px-5 pb-3 text-center">
-          <p className="text-[13px] font-semibold text-[#5b616e]">{today}</p>
+          <p className="text-[13px] font-semibold text-[#9a9aa6]">{today}</p>
           <h1 className="mt-0.5 text-[30px] font-bold tracking-tight">Today</h1>
         </header>
         <div className="flex flex-col gap-3 px-4">
           {weather && <Weather w={weather} />}
           {!q.data && (
-            <div className="h-[178px] animate-pulse rounded-[18px] bg-[#e3e6eb]" aria-hidden />
+            <div className="h-[178px] animate-pulse rounded-[18px] bg-[#1b1b22]" aria-hidden />
           )}
           {news?.stories.length ? (
-            <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#5b616e]">
+            <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#9a9aa6]">
               In the news
             </h2>
           ) : null}
           {news?.stories.map((s, i) => (
             <article
               key={s.text}
-              className={`overflow-hidden rounded-2xl bg-white ${i === 0 && s.image ? "" : "flex items-center gap-3 p-3.5"}`}
+              className={`overflow-hidden rounded-2xl bg-[#1b1b22] ${i === 0 && s.image ? "" : "flex items-center gap-3 p-3.5"}`}
             >
               {i === 0 && s.image ? (
                 <>
@@ -170,14 +170,14 @@ export function PanicCover() {
                     className="h-44 w-full object-cover"
                   />
                   <div className="p-3.5">
-                    <p className="text-[12px] font-semibold text-[#5b616e]">{s.title}</p>
+                    <p className="text-[12px] font-semibold text-[#9a9aa6]">{s.title}</p>
                     <h3 className="mt-1 text-[17px] font-bold leading-snug">{s.text}</h3>
                   </div>
                 </>
               ) : (
                 <>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[12px] font-semibold text-[#5b616e]">{s.title}</p>
+                    <p className="text-[12px] font-semibold text-[#9a9aa6]">{s.title}</p>
                     <h3 className="mt-0.5 text-[15px] font-semibold leading-snug">{s.text}</h3>
                   </div>
                   {s.image && (
@@ -194,13 +194,13 @@ export function PanicCover() {
           ))}
           {news?.featured && (
             <>
-              <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#5b616e]">
+              <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#9a9aa6]">
                 Featured article
               </h2>
-              <article className="flex gap-3 rounded-2xl bg-white p-3.5">
+              <article className="flex gap-3 rounded-2xl bg-[#1b1b22] p-3.5">
                 <div className="min-w-0 flex-1">
                   <h3 className="text-[15px] font-bold leading-snug">{news.featured.title}</h3>
-                  <p className="mt-1 line-clamp-4 text-[14px] leading-snug text-[#3d424d]">
+                  <p className="mt-1 line-clamp-4 text-[14px] leading-snug text-[#c4c4cc]">
                     {news.featured.text}
                   </p>
                 </div>
@@ -217,10 +217,10 @@ export function PanicCover() {
           )}
           {news?.onThisDay.length ? (
             <>
-              <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#5b616e]">
+              <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#9a9aa6]">
                 On this day
               </h2>
-              <ul className="flex flex-col divide-y divide-[#eceef1] rounded-2xl bg-white px-3.5">
+              <ul className="flex flex-col divide-y divide-[#2a2a33] rounded-2xl bg-[#1b1b22] px-3.5">
                 {news.onThisDay.map((o) => (
                   <li key={`${o.year}${o.text}`} className="py-3 text-[14px] leading-snug">
                     <span className="font-bold">{o.year}</span> · {o.text}
@@ -230,7 +230,7 @@ export function PanicCover() {
             </>
           ) : null}
           {q.data && (
-            <p className="mt-4 px-1 text-[12px] text-[#5b616e]">
+            <p className="mt-4 px-1 text-[12px] text-[#9a9aa6]">
               News from Wikipedia (CC BY-SA). Weather based on data from MET Norway.
             </p>
           )}
