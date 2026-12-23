@@ -106,6 +106,67 @@ export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
 }
 
 /**
+ * A full video's thumbnail in a box of shape `box` (width over height). Eporner stretches every
+ * thumbnail to 16:9; when the video's real shape is known (`ratio`) the picture is drawn back at
+ * it: whole, over a blurred copy, for "contain", or filling the box for "cover". Without a known
+ * shape it fills the box as it is.
+ */
+export function FullThumb({
+  video: v,
+  box,
+  fit,
+  alt = "",
+  className = "",
+}: {
+  video: Pick<FullVideo, "thumb" | "ratio">;
+  alt?: string;
+  box: number;
+  fit: "contain" | "cover";
+  className?: string;
+}) {
+  const r = v.ratio;
+  if (!r) {
+    return (
+      <img
+        src={v.thumb}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className={`size-full object-cover ${className}`}
+      />
+    );
+  }
+  // The picture's size as a share of the box, keeping the shape r.
+  const wider = r > box;
+  const grow = fit === "cover" ? !wider : wider;
+  const size = grow
+    ? { width: "100%", height: `${(box / r) * 100}%` }
+    : { height: "100%", width: `${(r / box) * 100}%` };
+  return (
+    <>
+      {fit === "contain" && (
+        <img
+          src={v.thumb}
+          alt=""
+          aria-hidden
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl"
+        />
+      )}
+      <img
+        src={v.thumb}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        style={size}
+        className={`absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 ${className}`}
+      />
+    </>
+  );
+}
+
+/**
  * A full-length video (from Eporner or Pornhub) as a link to its watch page: a widescreen thumbnail with its
  * length, or a tall crop of it (`tall`) to sit in the home grid.
  */
@@ -120,12 +181,12 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
         <div
           className={`relative w-full overflow-hidden rounded-2xl bg-surface ${tall ? "aspect-[9/16]" : "aspect-video"}`}
         >
-          <img
-            src={v.thumb}
+          <FullThumb
+            video={v}
+            box={tall ? 9 / 16 : 16 / 9}
+            fit={tall ? "cover" : "contain"}
             alt={v.title}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            className="transition-transform duration-300 group-hover:scale-[1.02]"
           />
           <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-white">
             {v.length}

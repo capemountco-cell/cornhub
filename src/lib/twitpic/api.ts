@@ -307,6 +307,8 @@ export type FullVideo = {
   embed: string;
   url: string;
   added: string;
+  /** The video's real width over height when it isn't widescreen (its thumbnail is stretched to 16:9). */
+  ratio?: number;
 };
 
 export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly";

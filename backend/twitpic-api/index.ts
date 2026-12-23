@@ -61,6 +61,9 @@ import {
   fullFitsPairing,
   parseEpornerOrder,
   type FullVideo,
+  embedRatio,
+  hasSideBars,
+  isWidescreen,
   type Pairing,
   type FullSource,
   type EpornerOrder,
@@ -1744,9 +1747,67 @@ async function fullEmbeds(v: FullVideo): Promise<boolean> {
   }
 }
 
-/** A full video is shown when its thumbnail is safe and it plays on our pages. */
+/** Each Eporner video's real shape (width over height), kept for the life of the instance. */
+const fullRatios = new Map<string, number | null>();
+/** Eporner embed pages being read now, and those waiting for a turn (a few at a time). */
+let ratioReads = 0;
+const ratioWaiting: (() => void)[] = [];
+
+/** Whether a thumbnail has black bars down its sides; false if it can't be read. */
+async function thumbPadded(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    if (!res.ok) return false;
+    const pic = jpeg.decode(new Uint8Array(await res.arrayBuffer()), {
+      useTArray: true,
+      maxResolutionInMP: 2,
+      maxMemoryUsageInMB: 32,
+    });
+    return hasSideBars(pic.data, pic.width, pic.height);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An Eporner video's real shape, read once from its embed page, at most four at a time. Eporner
+ * stretches every thumbnail to 16:9; with this a tile draws a square or upright video at its own
+ * shape. Null when unknown or when the thumbnail is padded rather than stretched (the tile then shows
+ * it as it is).
+ */
+async function fullRatio(v: FullVideo): Promise<number | null> {
+  if (v.source !== "eporner") return null;
+  if (fullRatios.has(v.id)) return fullRatios.get(v.id) ?? null;
+  if (ratioReads >= 4) await new Promise<void>((go) => ratioWaiting.push(go));
+  ratioReads++;
+  try {
+    const res = await fetch(v.embed, {
+      headers: { "User-Agent": "Cornhub/1.0 (video browser)", Accept: "text/html" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) throw new Error(`eporner embed ${res.status}`);
+    let r = embedRatio(await res.text());
+    // Most upright videos' thumbnails are padded with black bars, not stretched: those keep their shape.
+    if (r && !isWidescreen(r) && (await thumbPadded(v.thumb))) r = null;
+    fullRatios.set(v.id, r);
+    if (fullRatios.size > 20_000) fullRatios.delete(fullRatios.keys().next().value!);
+    return r;
+  } catch (e) {
+    console.error("full ratio", String(e));
+    return null;
+  } finally {
+    ratioReads--;
+    ratioWaiting.shift()?.();
+  }
+}
+
+/**
+ * A full video is shown when its thumbnail is safe and it plays on our pages. Its real shape is
+ * read alongside, and set on it when it isn't widescreen.
+ */
 async function fullShowable(v: FullVideo): Promise<boolean> {
-  const [safe, plays] = await Promise.all([fullThumbSafe(v), fullEmbeds(v)]);
+  const [safe, plays, ratio] = await Promise.all([fullThumbSafe(v), fullEmbeds(v), fullRatio(v)]);
+  if (ratio && !isWidescreen(ratio)) v.ratio = ratio;
   return safe && plays;
 }
 

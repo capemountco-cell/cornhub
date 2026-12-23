@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
+import { FullThumb } from "@/components/twitpic/SeoPage";
 import {
   HeartIcon,
   Logo,
@@ -414,7 +415,7 @@ function FullSlide({ video, index, active }: { video: FullVideo; index: number; 
       aria-label={v.title}
       className="relative flex h-dvh snap-start snap-always flex-col bg-black pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))]"
     >
-      <div className="relative aspect-video w-full bg-black">
+      <div className="relative aspect-video w-full overflow-hidden bg-black">
         {active ? (
           <iframe
             key={v.id}
@@ -426,13 +427,7 @@ function FullSlide({ video, index, active }: { video: FullVideo; index: number; 
             className="size-full border-0"
           />
         ) : (
-          <img
-            src={v.thumb}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="size-full object-cover opacity-80"
-          />
+          <FullThumb video={v} box={16 / 9} fit="contain" className="opacity-80" />
         )}
       </div>
       <div className="flex items-start gap-3 px-4 pt-3">
@@ -465,13 +460,7 @@ function FullSlide({ video, index, active }: { video: FullVideo; index: number; 
                 aria-label={`Play ${r.title}`}
                 className="relative aspect-video overflow-hidden rounded-lg bg-white/5 text-left"
               >
-                <img
-                  src={r.thumb}
-                  alt=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="size-full object-cover"
-                />
+                <FullThumb video={r} box={16 / 9} fit="contain" />
                 <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[10px] font-bold tabular-nums">
                   {r.length}
                 </span>

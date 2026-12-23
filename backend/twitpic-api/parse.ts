@@ -3710,7 +3710,45 @@ export type FullVideo = {
   embed: string;
   url: string;
   added: string;
+  /**
+   * The video's real width over height, when it isn't widescreen. Eporner stretches every
+   * thumbnail to 16:9, so a tile draws it back at this shape.
+   */
+  ratio?: number;
 };
+
+/**
+ * A video's real shape (width over height) from its Eporner embed page, which describes the video
+ * in its JSON-LD; null if the page doesn't say or the numbers are implausible.
+ */
+export function embedRatio(html: string): number | null {
+  const w = /"width"\s*:\s*"?(\d{2,5})"?/.exec(html);
+  const h = /"height"\s*:\s*"?(\d{2,5})"?/.exec(html);
+  if (!w || !h) return null;
+  const r = Number(w[1]) / Number(h[1]);
+  return r >= 0.3 && r <= 3 ? Math.round(r * 1000) / 1000 : null;
+}
+
+/**
+ * Whether a decoded picture (RGBA) has black bars down both sides: Eporner pads many upright
+ * videos' thumbnails so, which already keeps their shape (only the others are stretched).
+ */
+export function hasSideBars(data: Uint8Array, width: number, height: number): boolean {
+  const dark = (x: number) => {
+    let sum = 0;
+    let n = 0;
+    for (let y = 0; y < height; y += 4) {
+      const i = (y * width + x) * 4;
+      sum += 0.3 * (data[i] ?? 0) + 0.59 * (data[i + 1] ?? 0) + 0.11 * (data[i + 2] ?? 0);
+      n++;
+    }
+    return n > 0 && sum / n < 14;
+  };
+  return width > 20 && dark(Math.floor(width * 0.03)) && dark(Math.floor(width * 0.97));
+}
+
+/** Whether a shape is widescreen enough for a 16:9 thumbnail to be undistorted. */
+export const isWidescreen = (ratio: number): boolean => Math.abs(ratio - 16 / 9) < 0.08;
 
 export const EPORNER_API = "https://www.eporner.com/api/v2/video/search/";
 export const EPORNER_ORDERS = ["most-popular", "latest", "top-rated", "top-weekly"] as const;
