@@ -387,7 +387,44 @@ export async function fetchFull(
   u.searchParams.set("order", p.order);
   u.searchParams.set("page", String(p.page));
   withContent(u);
-  return await get(u.toString(), signal);
+  // Pornhub's page too, from xtube.fit's own server, where Pornhub serves the viewer's state or
+  // country (empty elsewhere, and if it fails): one from each source in turn.
+  const [ep, ph] = await Promise.all([
+    get<{ videos: FullVideo[]; page: number; more: boolean; total?: number | null }>(
+      u.toString(),
+      signal,
+    ),
+    fetchPornhub(u, signal),
+  ]);
+  return { ...ep, videos: interleave(ep.videos, ph) };
+}
+
+async function fetchPornhub(eporner: URL, signal?: AbortSignal): Promise<FullVideo[]> {
+  if (typeof window === "undefined") return [];
+  try {
+    const u = new URL("/api/ph", window.location.origin);
+    for (const k of ["q", "order", "page", "pair", "adult"]) {
+      const v = eporner.searchParams.get(k);
+      if (v) u.searchParams.set(k, v);
+    }
+    const res = await fetch(u, { signal: signal ?? null });
+    if (!res.ok) return [];
+    return ((await res.json()) as { videos?: FullVideo[] }).videos ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function interleave(a: FullVideo[], b: FullVideo[]): FullVideo[] {
+  const seen = new Set<string>();
+  const out: FullVideo[] = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++)
+    for (const v of [a[i], b[i]])
+      if (v && !seen.has(v.id)) {
+        seen.add(v.id);
+        out.push(v);
+      }
+  return out;
 }
 
 export type { CoverNews, CoverWeather };
