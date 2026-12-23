@@ -1538,3 +1538,38 @@ describe("related full videos", () => {
     expect(ev.map((e) => e.id)).toEqual(["GCaO93J3CbE"]);
   });
 });
+
+describe("full video shape", () => {
+  it("reads the real shape from an Eporner embed page", async () => {
+    const { embedRatio, isWidescreen } = await import("../../backend/twitpic-api/parse");
+    expect(embedRatio('{"@type":"VideoObject","width": "540","height": "540"}')).toBe(1);
+    expect(embedRatio('"width": "1080", "height": "1920"')).toBe(0.563);
+    expect(embedRatio('"width":1280,"height":720')).toBeCloseTo(1.778);
+    expect(embedRatio("<html>no data</html>")).toBeNull();
+    expect(embedRatio('"width": "5000", "height": "100"')).toBeNull();
+    expect(isWidescreen(1.778)).toBe(true);
+    expect(isWidescreen(1)).toBe(false);
+    expect(isWidescreen(0.563)).toBe(false);
+  });
+});
+
+describe("padded thumbnails", () => {
+  it("tells black side bars from a picture that fills the frame", async () => {
+    const { hasSideBars } = await import("../../backend/twitpic-api/parse");
+    const w = 64;
+    const h = 36;
+    const pic = (bars: boolean) => {
+      const d = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const v = bars && (x < 20 || x > 43) ? 0 : 150;
+          d[i] = d[i + 1] = d[i + 2] = v;
+          d[i + 3] = 255;
+        }
+      return d;
+    };
+    expect(hasSideBars(pic(true), w, h)).toBe(true);
+    expect(hasSideBars(pic(false), w, h)).toBe(false);
+  });
+});
