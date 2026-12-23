@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
@@ -170,7 +171,9 @@ function VideoPage() {
     <AppShell>
       <section className="mx-auto max-w-[560px] px-0 pt-0 sm:px-4 sm:pt-5">
         {q.isPending ? (
-          <div className="aspect-[9/12] w-full animate-pulse bg-secondary sm:rounded-2xl" />
+          <div className="grid aspect-[9/12] w-full place-items-center bg-secondary sm:rounded-2xl">
+            <Spinner size={40} label="Loading video" />
+          </div>
         ) : blocked ? (
           <StatusMessage
             title="Hidden by your settings"
@@ -183,7 +186,9 @@ function VideoPage() {
             This video is marked sensitive or 18+. Turn those videos on in Settings to watch it.
           </StatusMessage>
         ) : !video ? (
-          <div className="aspect-[9/12] w-full animate-pulse bg-secondary sm:rounded-2xl" />
+          <div className="grid aspect-[9/12] w-full place-items-center bg-secondary sm:rounded-2xl">
+            <Spinner size={40} label="Loading video" />
+          </div>
         ) : (
           <article className="overflow-hidden sm:rounded-2xl sm:border">
             <div className="relative">

@@ -1,4 +1,5 @@
 import { track } from "@/lib/twitpic/taste";
+import { Spinner } from "@/components/twitpic/Spinner";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search as SearchIcon, X } from "lucide-react";
@@ -6,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage } from "@/components/twitpic/StatusMessage";
-import { TileSkeleton, VideoTile } from "@/components/twitpic/VideoTile";
+import { VideoTile } from "@/components/twitpic/VideoTile";
 import {
   fetchFull,
   fetchTopics,
@@ -232,14 +233,7 @@ function SearchPage() {
               <h2 className="text-[17px] font-extrabold">Trending now</h2>
             )}
             <div className="mt-3 flex flex-wrap gap-2" aria-busy={trends.isPending}>
-              {trends.isPending &&
-                [72, 96, 64, 110, 84, 70].map((w, i) => (
-                  <span
-                    key={i}
-                    className="h-11 animate-pulse rounded-full bg-secondary"
-                    style={{ width: w }}
-                  />
-                ))}
+              {trends.isPending && <Spinner label="Loading trends" />}
               {(trends.data ?? []).map((s) => (
                 <button
                   key={s}
@@ -256,10 +250,8 @@ function SearchPage() {
             </div>
           </div>
         ) : res.isPending && !fullVideos.length ? (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-            {Array.from({ length: 10 }, (_, i) => (
-              <TileSkeleton key={i} />
-            ))}
+          <div className="grid min-h-[50vh] place-items-center">
+            <Spinner size={40} label="Searching" />
           </div>
         ) : res.isError && !fullVideos.length ? (
           <StatusMessage title="Search didn't work">{res.error.message}</StatusMessage>
@@ -312,10 +304,8 @@ function SearchPage() {
             </div>
             <div ref={moreRef} aria-hidden="true" className="h-px" />
             {fullRes.isFetchingNextPage && (
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-                {Array.from({ length: 4 }, (_, i) => (
-                  <TileSkeleton key={i} />
-                ))}
+              <div className="grid place-items-center py-8">
+                <Spinner label="Loading more videos" />
               </div>
             )}
           </>

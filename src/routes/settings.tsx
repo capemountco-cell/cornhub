@@ -3,7 +3,6 @@ import { AppShell } from "@/components/twitpic/AppShell";
 import { BackIcon } from "@/components/twitpic/icons";
 import {
   ContentSettings,
-  TopicSettings,
   PairingSettings,
   PeopleSettings,
   PlaybackSettings,
@@ -39,7 +38,6 @@ function SettingsPage() {
           <h1 className="font-display text-[26px] font-semibold tracking-[-0.01em]">Settings</h1>
         </div>
         {!ADULT_SITE && <ContentSettings />}
-        <TopicSettings />
         <PairingSettings />
         <PeopleSettings />
         <PlaybackSettings />

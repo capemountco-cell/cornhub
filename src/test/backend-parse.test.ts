@@ -1479,18 +1479,18 @@ describe("related full videos", () => {
   ]);
   const seen = ["lactating", "blowjob", "big tits"];
 
-  it("weights what the AI saw over the source's later tags", () => {
+  it("weights the source's first tags and what the AI saw most", () => {
     const t = relatedTerms(seed, seen);
-    expect(t[0]).toEqual({ term: "lactating", weight: 1.8 });
-    expect(t.find((x) => x.term === "blowjob")?.weight).toBeCloseTo(0.83);
-    expect(t.find((x) => x.term === "asian")?.weight).toBe(1.2);
+    expect(t[0]).toEqual({ term: "lactating", weight: 1.6 });
+    expect(t.find((x) => x.term === "blowjob")?.weight).toBeCloseTo(0.75);
+    expect(t.find((x) => x.term === "asian")?.weight).toBe(1.5);
   });
 
   it("searches the closest match first, then each side alone", () => {
     expect(relatedQueries(seed, seen)).toEqual([
-      "asian lactating blowjob big tits",
-      "lactating blowjob big tits",
+      "asian pregnant lactating",
       "asian pregnant big tits",
+      "lactating blowjob big tits",
     ]);
   });
 
@@ -1524,7 +1524,23 @@ describe("related full videos", () => {
     const copy = fv("COPY1a", "Pregnant Asian milf sucks", ["asian", "pregnant"]);
     expect(rankRelated(seed, [copy], relatedTerms(seed, seen), new Map())).toEqual([]);
     const amateur = fv("AMAT1a", "x", ["amateur", "asian", "pregnant"]);
-    expect(relatedQueries(amateur, ["blowjob"])[0]).toBe("asian blowjob");
+    expect(relatedQueries(amateur, ["blowjob"])[0]).toBe("asian pregnant blowjob");
+  });
+
+  it("ranks group scenes below scenes of two, and keeps bisexual scenes off Straight", () => {
+    const two = fv("TWO1aa", "Couple anal", ["anal", "big ass"]);
+    const pool = [
+      fv("GRP1aa", "Hot 3some anal", ["anal", "big ass", "3some"], 9_000_000),
+      fv("PAIR1a", "Anal with her boyfriend", ["anal", "big ass"]),
+    ];
+    expect(rankRelated(two, pool, relatedTerms(two, []), new Map()).map((v) => v.id)).toEqual([
+      "PAIR1a",
+      "GRP1aa",
+    ]);
+    expect(fullFitsPairing(fv("BI1aaa", "Couple with bisex guys", ["anal"]), "straight")).toBe(
+      false,
+    );
+    expect(fullFitsPairing(fv("BI1aaa", "Couple with bisex guys", ["anal"]), "all")).toBe(true);
   });
 
   it("takes full-video ids in events, not other text", () => {

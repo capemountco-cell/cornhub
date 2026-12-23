@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +22,6 @@ import {
   FULL_SOURCES,
   fetchForYou,
   fetchFull,
-  fetchFullRelated,
   recordView,
   reportStart,
   type FullVideo,
@@ -318,7 +318,7 @@ function Feed() {
 
         {loading ? (
           <div className="grid h-full place-items-center">
-            <div className="size-10 animate-spin rounded-full border-4 border-white/20 border-t-white" />
+            <Spinner size={40} label="Loading videos" />
           </div>
         ) : !list.length ? (
           <div className="grid h-full place-items-center [&_p]:text-white/70">
@@ -386,94 +386,71 @@ function Feed() {
 }
 
 /**
- * A full-length video in the feed: its source's own player (unmodified, as their terms ask) in a
- * widescreen band, loaded only while it is on screen so nothing plays after a swipe. Below it, more
- * like it load by themselves; a tap plays one in the band. The space around the player is where a
- * swipe goes on (a swipe on the player stays in it).
+ * A full-length video in the feed: its source's own player (unmodified, as their terms ask), sized
+ * to fit the screen on phones and desktop alike, loaded only while it is on screen so nothing plays
+ * after a swipe. The space around the player is where a swipe goes on (a swipe on the player stays
+ * in it).
  */
-function FullSlide({ video, index, active }: { video: FullVideo; index: number; active: boolean }) {
-  // The video in the band: this slide's, or the related one tapped.
-  const [current, setCurrent] = useState(video);
-  useEffect(() => setCurrent(video), [video]);
-  const v = current;
+function FullSlide({
+  video: v,
+  index,
+  active,
+}: {
+  video: FullVideo;
+  index: number;
+  active: boolean;
+}) {
   const source = FULL_SOURCES[v.source ?? "eporner"];
-  // More like this slide's video, picked by what the AI sees in it and this viewer's taste, read
-  // once the slide is on screen.
-  const related = useQuery({
-    queryKey: ["full-related", video.id],
-    queryFn: ({ signal }) => fetchFullRelated(video.id, signal),
-    enabled: active,
-    staleTime: 10 * 60_000,
-  });
   // Staying on a full video counts as watching it: its tags teach this viewer's taste.
   useEffect(() => {
     if (!active) return;
     const t = setTimeout(() => track({ kind: "watch", id: v.id, value: 1 }), 20_000);
     return () => clearTimeout(t);
   }, [active, v.id]);
-  const more = (related.data?.videos ?? []).filter((r) => r.id !== v.id).slice(0, 6);
   // The panic cover takes the player off the page, so nothing plays behind it.
   const panic = usePanic();
   return (
     <section
       data-index={index}
       aria-label={v.title}
-      className="relative flex h-dvh snap-start snap-always flex-col bg-black pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))]"
+      className="relative flex h-dvh snap-start snap-always flex-col items-center justify-center bg-black pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))]"
     >
-      <div className="relative aspect-video w-full overflow-hidden bg-black">
-        {active && !panic ? (
-          <iframe
-            key={v.id}
-            src={v.embed}
-            title={v.title}
-            allowFullScreen
-            allow="autoplay; fullscreen; picture-in-picture"
-            referrerPolicy="origin"
-            className="size-full border-0"
-          />
-        ) : (
-          <FullThumb video={v} box={16 / 9} fit="contain" className="opacity-80" />
-        )}
-      </div>
-      <div className="flex items-start gap-3 px-4 pt-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="line-clamp-2 text-[16px] font-bold leading-snug">{v.title}</h2>
-          <p className="mt-0.5 text-[13px] text-white/60">
-            {v.length} · {compact(v.views)} views
-          </p>
+      {/* As wide as fits: the full width, or less when the screen is too short for it. */}
+      <div className="w-full max-w-[calc((100dvh-15rem)*16/9)]">
+        <div className="relative aspect-video w-full overflow-hidden bg-black">
+          {active && !panic ? (
+            <iframe
+              key={v.id}
+              src={v.embed}
+              title={v.title}
+              allowFullScreen
+              allow="autoplay; fullscreen; picture-in-picture"
+              referrerPolicy="origin"
+              className="size-full border-0"
+            />
+          ) : (
+            <FullThumb video={v} box={16 / 9} fit="contain" className="opacity-80" />
+          )}
         </div>
-        {/* The link back to the source their terms ask for, as an icon. */}
-        <a
-          href={v.url}
-          target="_blank"
-          rel="noopener"
-          aria-label={`Watch on ${source.name}`}
-          title={`Watch on ${source.name}`}
-          className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-white/40"
-        >
-          <OpenIcon className="size-4" />
-        </a>
-      </div>
-      <div className="mt-3 grid grid-cols-3 gap-1.5 px-4">
-        {(more.length ? more : Array.from({ length: related.isError ? 0 : 6 }, () => null)).map(
-          (r, i) =>
-            r ? (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => setCurrent(r)}
-                aria-label={`Play ${r.title}`}
-                className="relative aspect-video overflow-hidden rounded-lg bg-white/5 text-left"
-              >
-                <FullThumb video={r} box={16 / 9} fit="contain" />
-                <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[10px] font-bold tabular-nums">
-                  {r.length}
-                </span>
-              </button>
-            ) : (
-              <div key={i} className="aspect-video animate-pulse rounded-lg bg-white/5" />
-            ),
-        )}
+        <div className="flex items-start gap-3 px-4 pt-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="line-clamp-2 text-[16px] font-bold leading-snug">{v.title}</h2>
+            <p className="mt-0.5 text-[13px] text-white/60">
+              {v.length} · {compact(v.views)} views
+            </p>
+          </div>
+          {/* The link back to the source their terms ask for, as an icon. */}
+          <a
+            href={v.url}
+            target="_blank"
+            rel="noopener"
+            aria-label={`Watch on ${source.name}`}
+            title={`Watch on ${source.name}`}
+            className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-white/40"
+          >
+            <OpenIcon className="size-4" />
+          </a>
+        </div>
       </div>
     </section>
   );

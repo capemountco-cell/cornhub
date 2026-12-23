@@ -149,7 +149,13 @@ function FullWatchPage() {
             <OpenIcon className="size-4" />
           </a>
         </div>
-        <FullSection heading="Videos you might like" videos={related} divider />
+        {/* The picked videos fade in over the plain list rather than jumping in. */}
+        <div
+          key={picked.data?.videos.length ? "picked" : "first"}
+          className={picked.data?.videos.length ? "animate-in fade-in duration-700" : ""}
+        >
+          <FullSection heading="Videos you might like" videos={related} divider />
+        </div>
         {v.keywords.length > 0 && (
           <ul className="mt-8 flex flex-wrap gap-2" aria-label="Tags">
             {v.keywords.slice(0, 16).map((k) => {
