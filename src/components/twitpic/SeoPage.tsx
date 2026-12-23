@@ -130,9 +130,6 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
           <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-white">
             {v.length}
           </span>
-          <span className="absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-            Full video
-          </span>
         </div>
         {!tall && (
           <h3 className="mt-2 line-clamp-2 text-[14px] font-semibold leading-5">{v.title}</h3>
