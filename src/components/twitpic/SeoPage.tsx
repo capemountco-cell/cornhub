@@ -1,3 +1,6 @@
+import { track } from "@/lib/twitpic/taste";
+import { toggleSavedFull, updateLibrary, useLibrary } from "@/lib/twitpic/library";
+import { HeartIcon } from "./icons";
 import { ADULT_SITE } from "@/lib/twitpic/config";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { rememberFull } from "@/lib/twitpic/fullMemory";
@@ -405,5 +408,57 @@ export function CategoryChips({ label, list }: { label: string; list: Category[]
         ))}
       </ul>
     </nav>
+  );
+}
+
+/**
+ * A full video's own player (its source's embed, unmodified as their terms ask) over its thumbnail.
+ * The embed's page paints white for a moment before its player shows, so it stays hidden until it
+ * has loaded and then fades in: the viewer sees the thumbnail, then the video, never a white box.
+ */
+export function FullPlayer({ video: v }: { video: FullVideo }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => setShown(false), [v.embed]);
+  return (
+    <>
+      {!shown && (
+        <span className="absolute inset-0 grid place-items-center">
+          <Spinner size={36} label="Loading video" className="text-white" />
+        </span>
+      )}
+      <iframe
+        key={v.id}
+        src={v.embed}
+        title={v.title}
+        allowFullScreen
+        allow="autoplay; fullscreen; picture-in-picture"
+        referrerPolicy="origin"
+        // A beat after the page loads, for its player to paint.
+        onLoad={() => setTimeout(() => setShown(true), 300)}
+        className={`absolute inset-0 size-full border-0 bg-black transition-opacity duration-300 ${shown ? "opacity-100" : "opacity-0"}`}
+      />
+    </>
+  );
+}
+
+/** The heart: keeps the video in the Library's Liked tab (on this device) and teaches the taste. */
+export function FullLike({ video, className = "" }: { video: FullVideo; className?: string }) {
+  const liked = useLibrary().full.some((e) => e.video.id === video.id);
+  return (
+    <button
+      type="button"
+      aria-pressed={liked}
+      aria-label={liked ? "Liked: remove from your library" : "Like: save to your library"}
+      title={liked ? "Liked" : "Like"}
+      onClick={() => {
+        updateLibrary((l) => toggleSavedFull(l, video));
+        track({ kind: liked ? "unlike" : "like", id: video.id });
+      }}
+      className={`-mr-2 grid size-11 ${className} shrink-0 place-items-center rounded-full transition-colors active:scale-95 ${
+        liked ? "text-like" : "text-muted-foreground hover:text-foreground"
+      }`}
+    >
+      <HeartIcon className="size-6" filled={liked} />
+    </button>
   );
 }

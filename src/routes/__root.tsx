@@ -79,11 +79,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Google Tag Manager (analytics): the data layer first, then the container, loaded async.
+    // Google Analytics and Tag Manager: the data layer first, then the scripts, loaded async.
     scripts: [
       {
-        children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});`,
+        children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});`,
       },
+      // Google Analytics 4 directly (it counts the app's page changes itself), and the Tag Manager
+      // container for anything added there later.
+      { src: `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`, async: true },
       { src: `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`, async: true },
     ],
     // Replace these placeholders with the app's name and description when first building the app.
@@ -151,6 +154,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 /** The site's Google Tag Manager container. */
 const GTM_ID = "GTM-M2N3M9CQ";
+/** The site's Google Analytics 4 measurement ID. */
+const GA_ID = "G-YT095LP81M";
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
