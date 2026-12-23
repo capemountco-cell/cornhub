@@ -1,6 +1,7 @@
 import { PanicButton, PanicCover } from "@/components/twitpic/Panic";
 import { ADULT_SITE } from "@/lib/twitpic/config";
 import { LegalLinks } from "./LegalLinks";
+import { LoadingBar } from "./LoadingBar";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -100,6 +101,7 @@ export function AppShell({
               <PanicButton className="max-md:hidden" />
             </div>
           </div>
+          <LoadingBar />
         </header>
       )}
       <main
@@ -157,6 +159,36 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
   // suggestions in a card above it: the page stays in view behind. The tabs step aside meanwhile.
   const typing = focused && !hidden;
   const view = useVisibleArea(typing);
+  // iPhones can drop the keyboard while the field keeps focus (a swipe, the keyboard's own hide):
+  // once the visible area grows back to the full screen after the keyboard was up, search ends, so
+  // the bar never stays floating mid-screen over an empty page.
+  const lowest = useRef(Infinity);
+  useEffect(() => {
+    if (!typing) {
+      lowest.current = Infinity;
+      return;
+    }
+    lowest.current = Math.min(lowest.current, view.height);
+    const full = window.innerHeight;
+    if (lowest.current < full * 0.8 && view.height > full * 0.9) input.current?.blur();
+  }, [typing, view.height]);
+  // iPhones scroll the page up to make room for the keyboard and don't always scroll it back:
+  // the page returns to where it was once search ends.
+  const scrollAtFocus = useRef<number | null>(null);
+  useEffect(() => {
+    if (typing) {
+      scrollAtFocus.current ??= window.scrollY;
+      return;
+    }
+    const y = scrollAtFocus.current;
+    scrollAtFocus.current = null;
+    if (y === null) return;
+    // After the keyboard's own animation, which scrolls the page as it closes.
+    const t = setTimeout(() => {
+      if (Math.abs(window.scrollY - y) > 2) window.scrollTo({ top: y });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [typing]);
   // With the keyboard up, iPhones scroll the page so a field at the bottom stays in sight, and the
   // bottom of the layout is under the keyboard. The bar sits at the bottom of the visible area.
   const place: CSSProperties | undefined = typing

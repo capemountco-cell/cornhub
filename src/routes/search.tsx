@@ -161,6 +161,24 @@ function SearchPage() {
   const results = mixResults(videos, fullVideos);
   // A new search starts over in relevance order.
   useEffect(() => setSort("relevant"), [q]);
+  // The results show once both kinds are in (posts and full videos), all at once in their places,
+  // with a skeleton until then; a slow full-video source is waited on for 8 seconds at most.
+  const [waitedOut, setWaitedOut] = useState(false);
+  useEffect(() => {
+    setWaitedOut(false);
+    const t = setTimeout(() => setWaitedOut(true), 8000);
+    return () => clearTimeout(t);
+  }, [q, sort]);
+  const fullWaiting = fullRes.isPending && fullRes.fetchStatus !== "idle" && !waitedOut;
+  // A search fills at least three pages of full videos straight away (about 50), not one.
+  const fullPages = fullRes.data?.pages.length ?? 0;
+  useEffect(() => {
+    if (fullPages > 0 && fullPages < 3 && fullRes.hasNextPage && !fullRes.isFetchingNextPage)
+      void fullRes.fetchNextPage();
+  }, [fullPages, fullRes]);
+  // Nothing to show yet while full videos are still on their way: the skeleton stays.
+  const waiting =
+    !!q.trim() && (res.isPending || fullWaiting || (!results.length && fullRes.isFetching));
 
   return (
     <AppShell>
@@ -237,13 +255,9 @@ function SearchPage() {
               ))}
             </div>
           </div>
-        ) : res.isPending && !fullVideos.length ? (
-          <div className="grid min-h-[50vh] place-items-center">
-            <Spinner size={40} label="Searching" />
-          </div>
-        ) : res.isError && !fullVideos.length ? (
+        ) : res.isError && !fullVideos.length && !fullWaiting ? (
           <StatusMessage title="Search didn't work">{res.error.message}</StatusMessage>
-        ) : results.length === 0 ? (
+        ) : !waiting && results.length === 0 ? (
           <StatusMessage title={`No videos for “${q}”`}>
             Try a different word or a broader topic.
           </StatusMessage>
@@ -253,9 +267,11 @@ function SearchPage() {
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-[24px] font-extrabold leading-tight">{q}</h1>
                 <p className="text-[14px] text-muted-foreground">
-                  {(fullTotal ?? 0) > fullVideos.length
-                    ? `${(videos.length + (fullTotal ?? 0)).toLocaleString()}+ videos`
-                    : `${results.length} video${results.length === 1 ? "" : "s"}`}{" "}
+                  {waiting
+                    ? "Searching…"
+                    : (fullTotal ?? 0) > fullVideos.length
+                      ? `${(videos.length + (fullTotal ?? 0)).toLocaleString()}+ videos`
+                      : `${results.length} video${results.length === 1 ? "" : "s"}`}{" "}
                   · {SEARCH_SORTS.find((x) => x.id === sort)?.heading}
                 </p>
               </div>
@@ -281,15 +297,27 @@ function SearchPage() {
                 </button>
               ))}
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-              {results.map((r) =>
-                r.kind === "own" ? (
-                  <VideoTile key={r.video.id} video={r.video} onOpen={() => setOpen(r.index)} />
-                ) : (
-                  <FullTile key={`e:${r.video.id}`} video={r.video} tall />
-                ),
-              )}
-            </div>
+            {waiting ? (
+              <div
+                aria-busy="true"
+                aria-label="Searching"
+                className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4"
+              >
+                {Array.from({ length: 8 }, (_, i) => (
+                  <div key={i} className="aspect-[9/16] animate-pulse rounded-2xl bg-surface" />
+                ))}
+              </div>
+            ) : (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+                {results.map((r) =>
+                  r.kind === "own" ? (
+                    <VideoTile key={r.video.id} video={r.video} onOpen={() => setOpen(r.index)} />
+                  ) : (
+                    <FullTile key={`e:${r.video.id}`} video={r.video} tall />
+                  ),
+                )}
+              </div>
+            )}
             <div ref={moreRef} aria-hidden="true" className="h-px" />
             {fullRes.isFetchingNextPage && (
               <div className="grid place-items-center py-8">
