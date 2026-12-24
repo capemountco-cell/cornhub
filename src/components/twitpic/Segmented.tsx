@@ -4,6 +4,7 @@ export function Segmented<T extends string>({
   onChange,
   label,
   compact = false,
+  fill = false,
 }: {
   options: { value: T; label: string }[];
   value: T;
@@ -11,12 +12,14 @@ export function Segmented<T extends string>({
   label: string;
   /** Tighter pills, for sharing a row with other controls. */
   compact?: boolean;
+  /** Spread across the full width, the options sharing it equally. */
+  fill?: boolean;
 }) {
   return (
     <div
       role="tablist"
       aria-label={label}
-      className="no-scrollbar flex min-w-0 overflow-x-auto rounded-xl bg-surface p-[3px]"
+      className={`no-scrollbar flex min-w-0 overflow-x-auto rounded-xl bg-surface p-[3px] ${fill ? "w-full" : ""}`}
     >
       {options.map((o) => (
         <button
@@ -25,7 +28,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`min-h-[38px] shrink-0 rounded-[9px] ${compact ? "px-3" : "px-4"} text-[14px] font-semibold text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-foreground aria-selected:text-background`}
+          className={`min-h-[38px] shrink-0 ${fill ? "flex-1" : ""} rounded-[9px] ${compact ? "px-3" : "px-4"} text-[14px] font-semibold text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-foreground aria-selected:text-background`}
         >
           {o.label}
         </button>

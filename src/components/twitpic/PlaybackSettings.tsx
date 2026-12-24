@@ -69,7 +69,7 @@ export function ContentSettings() {
         {rows.map((r) => (
           <div
             key={r.key}
-            className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 ${r.disabled ? "opacity-50" : ""}`}
+            className={`flex flex-col gap-3 px-4 py-3.5 ${r.disabled ? "opacity-50" : ""}`}
           >
             <div className="min-w-0 flex-1">
               <div className="text-[16px] font-semibold">{r.label}</div>
@@ -78,6 +78,7 @@ export function ContentSettings() {
             <fieldset disabled={r.disabled} className="contents">
               <Segmented
                 compact
+                fill
                 label={r.label}
                 options={LEVELS}
                 value={s[r.key]}
@@ -153,7 +154,7 @@ export function TopicSettings() {
         {TOPICS.map((t) => {
           const owned = owns(t.key);
           return (
-            <div key={t.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <div key={t.key} className="flex flex-col gap-3 px-4 py-3.5">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[16px] font-semibold">
                   {t.label}
@@ -168,6 +169,7 @@ export function TopicSettings() {
               <fieldset disabled={busy} className="contents">
                 <Segmented
                   compact
+                  fill
                   label={t.label}
                   options={LEVELS}
                   value={owned ? s[t.key] : "show"}
@@ -200,7 +202,7 @@ export function PairingSettings() {
       >
         Couples
       </h2>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[20px] border border-line bg-card px-4 py-3">
+      <div className="mt-2 flex flex-col gap-3 rounded-[20px] border border-line bg-card px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="text-[16px] font-semibold">Romance and intimacy</div>
           <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
@@ -209,6 +211,7 @@ export function PairingSettings() {
         </div>
         <Segmented
           compact
+          fill
           label="Couples"
           options={PAIRINGS}
           value={s.pairing}

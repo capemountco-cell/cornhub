@@ -294,3 +294,9 @@ html[data-tv] a:focus-visible img {
 #lovable-badge {
   display: none !important;
 }
+
+/* A video whose picture didn't load is hidden, with the grid cell holding it. */
+[data-broken],
+li:has(> [data-broken]) {
+  display: none !important;
+}

@@ -1,3 +1,4 @@
+import { useBrokenThumb } from "@/lib/twitpic/brokenThumb";
 import { track } from "@/lib/twitpic/taste";
 import { toggleSavedFull, updateLibrary, useLibrary } from "@/lib/twitpic/library";
 import { HeartIcon } from "./icons";
@@ -109,8 +110,9 @@ function Empty({ text, retry }: { text: string; retry?: boolean | undefined }) {
 
 export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
   const text = plainText(v);
+  const { isBroken, imgProps } = useBrokenThumb(v.id);
   return (
-    <article>
+    <article data-broken={isBroken || undefined}>
       <Link
         to="/v/$id"
         params={{ id: v.id }}
@@ -119,6 +121,7 @@ export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
         <div className="relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-surface">
           {v.video.poster ? (
             <img
+              {...imgProps}
               src={v.video.poster}
               alt={text ? text.slice(0, 120) : `Video by ${v.author.name}`}
               loading={rank <= 4 ? "eager" : "lazy"}
@@ -164,8 +167,11 @@ export function FullThumb({
   fit,
   alt = "",
   className = "",
+  imgProps,
 }: {
   video: Pick<FullVideo, "thumb" | "ratio">;
+  /** Passed to the main picture (to notice it failing). */
+  imgProps?: React.ComponentProps<"img">;
   alt?: string;
   box: number;
   fit: "contain" | "cover";
@@ -175,6 +181,7 @@ export function FullThumb({
   if (!r) {
     return (
       <img
+        {...imgProps}
         src={v.thumb}
         alt={alt}
         loading="lazy"
@@ -202,6 +209,7 @@ export function FullThumb({
         />
       )}
       <img
+        {...imgProps}
         src={v.thumb}
         alt={alt}
         loading="lazy"
@@ -231,8 +239,9 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
     return () => clearTimeout(t);
   }, [tapped]);
   const opening = routing || tapped;
+  const { isBroken, imgProps } = useBrokenThumb(v.id);
   return (
-    <article>
+    <article data-broken={isBroken || undefined}>
       <Link
         to="/e/$id"
         params={{ id: watchParam(v) }}
@@ -253,6 +262,7 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
             box={tall ? 9 / 16 : 16 / 9}
             fit={tall ? "cover" : "contain"}
             alt={v.title}
+            imgProps={imgProps}
             className="transition-transform duration-300 group-hover:scale-[1.02]"
           />
           <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-white">
