@@ -15,9 +15,20 @@ import {
   type StarPage,
 } from "@/lib/twitpic/seo";
 import { canWatch, useSettings } from "@/lib/twitpic/settings";
-import { getPerformer, isTheirs, longDate, type Performer } from "@/lib/twitpic/performer";
+import {
+  getPerformer,
+  getPortrait,
+  isTheirs,
+  longDate,
+  type Performer,
+} from "@/lib/twitpic/performer";
 
-type PerformerPage = StarPage & { performer: Performer | null; full: FullVideo[] };
+type PerformerPage = StarPage & {
+  performer: Performer | null;
+  full: FullVideo[];
+  /** Their picture, for a tribute (null: none found). */
+  portrait: string | null;
+};
 
 /** Fewer of their full videos than this, and no X videos: the page stays out of search results. */
 const PERFORMER_MIN_FULL = 4;
@@ -58,7 +69,7 @@ export const Route = createFileRoute("/star/$slug")({
     const performer = await getPerformer({ data: params.slug }).catch(() => null);
     if (!x && !performer) throw notFound();
     const name = performer?.name ?? x!.name;
-    const [page, full] = await Promise.all([
+    const [page, full, portrait] = await Promise.all([
       x
         ? fetchStar(x.slug).catch(() => {
             markUpstreamDown();
@@ -66,12 +77,16 @@ export const Route = createFileRoute("/star/$slug")({
           })
         : Promise.resolve(null),
       fullOf(name).catch(() => [] as FullVideo[]),
+      performer?.died
+        ? getPortrait({ data: params.slug }).catch(() => null)
+        : Promise.resolve(null),
     ]);
     return {
       star: page?.star ?? { slug: params.slug, name, handle: null },
       videos: page?.videos ?? [],
       performer,
       full,
+      portrait,
     };
   },
   head: ({ loaderData }) => {
@@ -128,6 +143,17 @@ function StarRoute() {
     <SeoPage
       heading={headingOf(data)}
       blurb={blurb}
+      header={
+        performer?.died ? (
+          <Tribute
+            name={star.name}
+            heading={headingOf(data)}
+            born={born}
+            died={died}
+            portrait={data.portrait}
+          />
+        ) : undefined
+      }
       videos={videos}
       empty={
         full.length || again.isFetching
@@ -136,19 +162,6 @@ function StarRoute() {
       }
       after={
         <>
-          {performer?.wiki && (
-            <p className="mt-8 text-[14px] text-muted-foreground">
-              About {star.name}:{" "}
-              <a
-                href={`https://en.wikipedia.org/wiki/${encodeURIComponent(performer.wiki)}`}
-                target="_blank"
-                rel="noopener nofollow"
-                className="underline"
-              >
-                Wikipedia
-              </a>
-            </p>
-          )}
           <RuledHeading as="p" className="mt-6">
             <Link to="/stars" className="hover:text-foreground hover:underline">
               All performers
@@ -214,5 +227,63 @@ function MoreBySettings({ slug, shown }: { slug: string; shown: string[] }) {
         ))}
       </ol>
     </section>
+  );
+}
+
+/**
+ * A tribute's header: their picture in a small circle, their name and dates beneath it, then the page's heading and a line remembering them.
+ */
+function Tribute({
+  name,
+  heading,
+  born,
+  died,
+  portrait,
+}: {
+  name: string;
+  heading: string;
+  born: string | null;
+  died: string | null;
+  portrait: string | null;
+}) {
+  const initials = name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("");
+  return (
+    <header className="-mx-4 -mt-6 flex flex-col items-center bg-[radial-gradient(120%_70%_at_50%_0%,#1c1c24_0%,transparent_70%)] px-4 pt-10 text-center">
+      {/* Small: their only picture is 150 px square, sharp only this size. */}
+      <div className="relative size-20 overflow-hidden rounded-full bg-surface shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_12px_40px_rgba(0,0,0,0.6)]">
+        {portrait ? (
+          <img
+            src={portrait}
+            alt={name}
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="absolute inset-0 grid place-items-center font-serif text-[28px] text-muted-foreground"
+          >
+            {initials}
+          </span>
+        )}
+      </div>
+      <p className="mt-5 font-serif text-[26px] font-semibold tracking-wide">{name}</p>
+      {(born || died) && (
+        <p className="mt-1.5 text-[14px] tracking-wide text-muted-foreground">
+          {born ?? "?"} — {died ?? "?"}
+        </p>
+      )}
+      <span aria-hidden className="mt-5 h-px w-12 bg-line" />
+      <h1 className="mt-6 max-w-2xl text-[26px] font-extrabold leading-tight tracking-tight md:text-[34px]">
+        {heading}
+      </h1>
+      <h2 className="mt-2.5 max-w-md text-[15px] font-normal leading-6 text-muted-foreground">
+        Remembering {name}. Their full-length videos, free to watch.
+      </h2>
+    </header>
   );
 }

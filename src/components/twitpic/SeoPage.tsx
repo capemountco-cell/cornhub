@@ -31,6 +31,7 @@ export function SeoPage({
   retry,
   children,
   after,
+  header,
 }: {
   heading: string;
   blurb: string;
@@ -44,14 +45,20 @@ export function SeoPage({
   children?: ReactNode;
   /** Shown under the videos (related pages, more links). */
   after?: ReactNode;
+  /** Drawn in place of the plain heading and blurb (a tribute's portrait); holds the page's h1. */
+  header?: ReactNode;
 }) {
   return (
     <AppShell>
       <main className="mx-auto max-w-6xl px-4 pb-32 pt-6">
-        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight md:text-[34px]">
-          {heading}
-        </h1>
-        <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted-foreground">{blurb}</p>
+        {header ?? (
+          <>
+            <h1 className="text-[28px] font-extrabold leading-tight tracking-tight md:text-[34px]">
+              {heading}
+            </h1>
+            <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted-foreground">{blurb}</p>
+          </>
+        )}
         {children}
         {videos.length ? (
           <ol className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
@@ -106,9 +113,9 @@ export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
       <Link
         to="/v/$id"
         params={{ id: v.id }}
-        className="group block outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl"
+        className="group block outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
       >
-        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-surface">
+        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-surface">
           {v.video.poster ? (
             <img
               src={v.video.poster}
@@ -235,10 +242,10 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
           if (!e.metaKey && !e.ctrlKey && !e.shiftKey) setTapped(true);
         }}
         aria-busy={opening || undefined}
-        className="group block rounded-2xl outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
+        className="group block rounded-lg outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
       >
         <div
-          className={`relative w-full overflow-hidden rounded-2xl bg-surface ${tall ? "aspect-[9/16]" : "aspect-video"}`}
+          className={`relative w-full overflow-hidden rounded-lg bg-surface ${tall ? "aspect-[9/16]" : "aspect-video"}`}
         >
           <FullThumb
             video={v}
@@ -247,7 +254,7 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
             alt={v.title}
             className="transition-transform duration-300 group-hover:scale-[1.02]"
           />
-          <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-white">
+          <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-white">
             {v.length}
           </span>
           {opening && (
@@ -304,7 +311,7 @@ export function FullSectionSkeleton({ heading, count = 6 }: { heading: string; c
       <ol aria-hidden className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: count }, (_, i) => (
           <li key={i} className="animate-pulse">
-            <div className="aspect-video w-full rounded-2xl bg-secondary" />
+            <div className="aspect-video w-full rounded-lg bg-secondary" />
             <div className="mt-2.5 h-4 w-11/12 rounded bg-secondary" />
             <div className="mt-2 h-4 w-2/3 rounded bg-secondary" />
             <div className="mt-2 h-3 w-1/4 rounded bg-secondary" />
