@@ -239,12 +239,57 @@ function MoreBySettings({ slug, shown }: { slug: string; shown: string[] }) {
  * The memorial fund for one who died, where the press has reported one (never a stranger's campaign):
  * the fundraiser's address, its title, and the outlet whose report links to it.
  */
-const MEMORIAL_FUNDS: Record<string, { url: string; title: string; reportedBy: string }> = {
+type MemorialFund = {
+  url: string;
+  /** The button's words. */
+  title: string;
+  /** The outlet whose report links to it. */
+  reportedBy: string;
+  /** GoFundMe shows donations as paused or closed. */
+  closed?: boolean;
+};
+
+/** Each one checked by hand: the campaign page itself, and a news report linking it. */
+const MEMORIAL_FUNDS: Record<string, MemorialFund> = {
+  // In Loving Memory of Chantal Danielle: her funeral and her daughter. TMZ, 2026-12-14.
   "chantal-danielle": {
-    // Linked from TMZ, 2026-12-14: for her funeral and her daughter.
     url: "https://www.gofundme.com/f/in-loving-memory-of-chantal-danielle",
     title: "Support her daughter",
     reportedBy: "TMZ",
+    closed: true,
+  },
+  // Remembering Kylie: by her sister, to bring her home for burial. Parade, 2025.
+  "kylie-page": {
+    url: "https://www.gofundme.com/f/remembering-kylie-help-her-loved-ones",
+    title: "Help her loved ones",
+    reportedBy: "Parade",
+  },
+  // His family's, for funeral, burial and memorial. Instinct Magazine, 2025.
+  "dino-phillips": {
+    url: "https://www.gofundme.com/f/help-us-give-dimitri-perparos-a-dignified-farewell",
+    title: "His memorial fund",
+    reportedBy: "Instinct Magazine",
+  },
+  // Sophia Leone's Memorial Fund, by her stepfather. The Daily Beast, 2024.
+  "sophia-leone": {
+    url: "https://www.gofundme.com/f/sophia-leones-memorial-fund",
+    title: "Her memorial fund",
+    reportedBy: "The Daily Beast",
+    closed: true,
+  },
+  // Kagney's Memorial, by friends for her mother. The Daily Caller, 2024.
+  "kagney-linn-karter": {
+    url: "https://www.gofundme.com/f/kagneys-memorial",
+    title: "Her memorial fund",
+    reportedBy: "The Daily Caller",
+    closed: true,
+  },
+  // By her family, to bring her home to Chicago for burial. International Business Times, 2022.
+  "angelina-please": {
+    url: "https://www.gofundme.com/f/help-bring-my-sister-home-for-burial",
+    title: "Bring her home",
+    reportedBy: "International Business Times",
+    closed: true,
   },
 };
 
@@ -261,7 +306,7 @@ function Tribute({
   born: string | null;
   died: string | null;
   portrait: string | null;
-  fund: { url: string; title: string; reportedBy: string } | null;
+  fund: MemorialFund | null;
 }) {
   const initials = name
     .split(/\s+/)
