@@ -353,9 +353,19 @@ export function Explore() {
             to="/stars"
             className="inline-flex min-h-10 items-center rounded-full bg-surface px-4 text-[14px] font-semibold hover:bg-secondary"
           >
-            Performers
+            Pornstars
           </Link>
         </li>
+        {ADULT_SITE && (
+          <li>
+            <Link
+              to="/gifs"
+              className="inline-flex min-h-10 items-center rounded-full bg-surface px-4 text-[14px] font-semibold hover:bg-secondary"
+            >
+              GIFs
+            </Link>
+          </li>
+        )}
         <li>
           <Link
             to="/articles"

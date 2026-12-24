@@ -464,3 +464,43 @@ export function fullItemList(name: string, path: string, videos: FullVideo[]) {
     })),
   };
 }
+
+// ---- GIFs (RedGIFs) ----
+
+export type Gif = {
+  id: string;
+  poster: string;
+  width: number;
+  height: number;
+  tags: string[];
+  user: string;
+  views: number;
+  duration: number;
+};
+
+/** Trending GIFs for a search (a category's words; empty for all), each checked by the backend. */
+export async function fetchGifs(q: string, page = 1): Promise<{ gifs: Gif[]; more: boolean }> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "gifs");
+  if (q) u.searchParams.set("q", q);
+  u.searchParams.set("page", String(page));
+  u.searchParams.set("adult", "show");
+  return await getJSON<{ gifs: Gif[]; more: boolean }>(u.toString());
+}
+
+/** One GIF; null when it's gone or not safe to show. */
+export async function fetchGif(id: string): Promise<Gif | null> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "gif");
+  u.searchParams.set("id", id);
+  const res = await fetch(u.toString(), { signal: AbortSignal.timeout(10_000) });
+  if (res.status === 404 || res.status === 400) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return ((await res.json()) as { gif: Gif }).gif;
+}
+
+/** "Blowjob, Deepthroat GIF": a GIF's name from its first tags. */
+export function gifTitle(g: Gif): string {
+  const tags = g.tags.slice(0, 3).join(", ");
+  return tags ? `${tags} GIF` : "Porn GIF";
+}

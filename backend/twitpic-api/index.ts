@@ -2163,6 +2163,113 @@ async function fullForYou(req: Request, p: URLSearchParams): Promise<Response> {
   }
 }
 
+// ---------- GIFs (RedGIFs) ----------
+
+/** A GIF from RedGIFs: its picture and its player, never its files (their links expire). */
+type Gif = {
+  id: string;
+  poster: string;
+  width: number;
+  height: number;
+  tags: string[];
+  user: string;
+  views: number;
+  duration: number;
+};
+
+let redgifsToken: { token: string; at: number } | null = null;
+
+/** RedGIFs' guest token, kept for 12 hours (they last a day), fetched again when refused. */
+async function redgifs(path: string, retry = true): Promise<unknown> {
+  if (!redgifsToken || Date.now() - redgifsToken.at > 12 * 3_600_000) {
+    const r = await fetch("https://api.redgifs.com/v2/auth/temporary", {
+      headers: { "User-Agent": "Xtube/1.0" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw new Error(`redgifs auth ${r.status}`);
+    redgifsToken = { token: ((await r.json()) as { token: string }).token, at: Date.now() };
+  }
+  const r = await fetch(`https://api.redgifs.com/v2/${path}`, {
+    headers: { "User-Agent": "Xtube/1.0", Authorization: `Bearer ${redgifsToken.token}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (r.status === 401 && retry) {
+    redgifsToken = null;
+    return redgifs(path, false);
+  }
+  if (!r.ok) throw new Error(`redgifs ${r.status}`);
+  return await r.json();
+}
+
+function toGif(g: unknown): Gif | null {
+  const o = g as {
+    id?: string;
+    urls?: { poster?: string; thumbnail?: string };
+    width?: number;
+    height?: number;
+    tags?: string[];
+    userName?: string;
+    views?: number;
+    duration?: number;
+    type?: number;
+  };
+  const poster = o.urls?.poster ?? o.urls?.thumbnail ?? "";
+  if (!o.id || !/^[a-z]{3,60}$/.test(o.id) || !poster.startsWith("https://")) return null;
+  return {
+    id: o.id,
+    poster,
+    width: o.width ?? 0,
+    height: o.height ?? 0,
+    tags: (o.tags ?? []).filter((t) => typeof t === "string").slice(0, 12),
+    user: o.userName ?? "",
+    views: o.views ?? 0,
+    duration: o.duration ?? 0,
+  };
+}
+
+/** A GIF shows only once its picture passes the same check as full videos (no one under age). */
+async function gifSafe(g: Gif): Promise<boolean> {
+  return await fullThumbSafe({ id: `rg-${g.id}`, thumb: g.poster } as FullVideo);
+}
+
+/** GET ?action=gifs&q=&page=: the trending GIFs for a search (a category's words), checked. */
+async function gifs(p: URLSearchParams): Promise<Response> {
+  if (p.get("adult") === "hide") return json({ gifs: [], more: false });
+  const q = (p.get("q") ?? "").trim().slice(0, 60);
+  const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 50));
+  try {
+    const list = await cached(`gifs|${q}|${page}`, 30 * 60_000, 6 * 60 * 60_000, async () => {
+      const body = (await redgifs(
+        `gifs/search?${q ? `search_text=${encodeURIComponent(q)}&` : ""}order=trending&count=40&page=${page}`,
+      )) as { gifs?: unknown[]; pages?: number };
+      const found = (body.gifs ?? []).map(toGif).filter((g): g is Gif => !!g);
+      const ok = await Promise.all(found.map((g) => gifSafe(g).catch(() => false)));
+      return { gifs: found.filter((_, i) => ok[i]), more: page < (body.pages ?? 1) };
+    });
+    return json(list, 200, 600);
+  } catch (e) {
+    console.error("gifs", String(e));
+    return json({ error: "GIFs are unavailable right now." }, 502);
+  }
+}
+
+/** GET ?action=gif&id=: one GIF for its page (404 when gone or not safe to show). */
+async function gifOne(p: URLSearchParams): Promise<Response> {
+  const id = p.get("id") ?? "";
+  if (!/^[a-z]{3,60}$/.test(id)) return json({ error: "Bad id" }, 400);
+  try {
+    const g = await cached(`gif1|${id}`, 30 * 60_000, 6 * 60 * 60_000, async () => {
+      const body = (await redgifs(`gifs/${id}`)) as { gif?: unknown };
+      const gif = toGif(body.gif);
+      return gif && (await gifSafe(gif)) ? gif : null;
+    });
+    return g ? json({ gif: g }, 200, 1800) : json({ error: "GIF not found" }, 404);
+  } catch (e) {
+    console.error("gif", String(e));
+    return json({ error: "GIF not found" }, 404);
+  }
+}
+
 /** GET ?action=full_one&id=: one full video for its watch page (404 once Eporner removes it). */
 async function fullVideo(p: URLSearchParams): Promise<Response> {
   try {
@@ -5833,6 +5940,10 @@ Deno.serve(async (req) => {
         return await fullVideos(p);
       case "full_one":
         return await fullVideo(p);
+      case "gifs":
+        return await gifs(p);
+      case "gif":
+        return await gifOne(p);
       case "full_replace":
         return await fullReplace(p);
       case "full_related":
