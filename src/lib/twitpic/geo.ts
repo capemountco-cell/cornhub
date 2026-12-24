@@ -33,8 +33,22 @@ const BLOCKED_COUNTRIES = new Set(["FR", "GB", "IT"]);
 
 export type Place = { country: string; region: string };
 
-export function placeOf(request: Request): Place | null {
-  const cf = (request as Request & { cf?: { country?: string; regionCode?: string } }).cf;
+type CfInfo = { country?: string; regionCode?: string };
+type CfRequest = Request & {
+  cf?: CfInfo;
+  runtime?: { cloudflare?: { request?: { cf?: CfInfo } } };
+};
+
+/** Cloudflare's own facts about the visitor, wherever the server's request carries them. */
+export function cfOf(...requests: (Request | undefined)[]): CfInfo | undefined {
+  for (const r of requests as (CfRequest | undefined)[]) {
+    const cf = r?.cf ?? r?.runtime?.cloudflare?.request?.cf;
+    if (cf?.country) return cf;
+  }
+  return undefined;
+}
+
+export function placeOf(request: Request, cf: CfInfo | undefined = cfOf(request)): Place | null {
   const country = (cf?.country ?? request.headers.get("cf-ipcountry") ?? "").toUpperCase();
   const region = (cf?.regionCode ?? request.headers.get("cf-region-code") ?? "").toUpperCase();
   if (!country || country === "XX" || country === "T1") return null;

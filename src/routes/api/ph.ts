@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { API_BASE } from "@/lib/twitpic/config";
-import { placeOf, pornhubServes, type Place } from "@/lib/twitpic/geo";
+import { getRequest } from "@tanstack/react-start/server";
+import { cfOf, placeOf, pornhubServes, type Place } from "@/lib/twitpic/geo";
 import {
   fullFitsPairing,
   parseEpornerOrder,
@@ -27,8 +28,15 @@ export const Route = createFileRoute("/api/ph")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const place = placeOf(request);
-        if (!pornhubServes(place)) return none(false, "place", place);
+        let original: Request | undefined;
+        try {
+          original = getRequest();
+        } catch {
+          // Outside a request's context.
+        }
+        const cf = cfOf(request, original);
+        const place = placeOf(request, cf);
+        if (!pornhubServes(place)) return none(false, cf ? "place" : "place (no cf)", place);
         const p = new URL(request.url).searchParams;
         if (p.get("adult") === "hide") return none(true, "adult hidden", place);
         const pair = parsePairing(p.get("pair"));
