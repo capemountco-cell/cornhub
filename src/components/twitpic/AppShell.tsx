@@ -202,14 +202,15 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
   };
   return (
     <>
-      {typing && (
-        // Clear: the page shows through. A tap on it closes search (and doesn't open what's under it).
-        <div
-          aria-hidden
-          onPointerDown={() => input.current?.blur()}
-          className="fixed inset-x-0 -top-[50vh] -bottom-[50vh] z-40 md:hidden"
-        />
-      )}
+      {/* While searching the page dims and blurs behind the bar, fading in and out. A tap on it
+          closes search (and doesn't open what's under it). */}
+      <div
+        aria-hidden
+        onPointerDown={() => typing && input.current?.blur()}
+        className={`fixed inset-x-0 -top-[50vh] -bottom-[50vh] z-40 bg-black/55 backdrop-blur-md transition-[opacity,backdrop-filter] duration-300 ease-out md:hidden ${
+          typing ? "opacity-100" : "pointer-events-none opacity-0 backdrop-blur-none"
+        }`}
+      />
       <div
         inert={hidden}
         aria-hidden={hidden || undefined}
@@ -243,8 +244,12 @@ function MobileBar({ dark, hidden = false }: { dark: boolean; hidden?: boolean }
               e.preventDefault();
               search(text);
             }}
-            className={`relative flex h-[50px] min-w-0 flex-1 items-center gap-3 rounded-full border px-[18px] focus-within:ring-2 focus-within:ring-primary ${
-              dark ? "border-white/20 bg-white/15 backdrop-blur-md" : "bg-secondary"
+            className={`relative flex h-[50px] min-w-0 flex-1 items-center gap-3 rounded-full border px-[18px] transition-[background-color,border-color,box-shadow] duration-300 ease-out ${
+              typing
+                ? "border-white/25 bg-[#1c1c22] shadow-[0_12px_40px_rgba(0,0,0,0.55)] animate-in fade-in slide-in-from-bottom-3 duration-300"
+                : dark
+                  ? "border-white/20 bg-white/15 backdrop-blur-md"
+                  : "bg-secondary"
             }`}
           >
             <SuggestionList
