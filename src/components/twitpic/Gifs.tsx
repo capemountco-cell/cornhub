@@ -61,16 +61,27 @@ export function GifFeed({ q, first, next }: { q: string; first: Gif[]; next: num
   );
 }
 
-/** Links to every category's GIF page. */
+/** Links to every category's GIF page, on one line that scrolls sideways (the current one in view). */
 export function GifTags({ current }: { current?: string }) {
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>("[aria-current=page]");
+    if (on && row.current)
+      row.current.scrollLeft = on.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2;
+  }, [current]);
   return (
-    <nav aria-label="GIF categories" className="mt-4 flex flex-wrap gap-2">
+    <nav
+      ref={row}
+      aria-label="GIF categories"
+      className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4"
+    >
       {CATEGORIES.map((c) => (
         <Link
           key={c.slug}
           to="/gifs/$tag"
           params={{ tag: c.slug }}
-          className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${
+          aria-current={c.slug === current ? "page" : undefined}
+          className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold ${
             c.slug === current
               ? "bg-primary text-primary-foreground"
               : "bg-surface hover:bg-secondary"
