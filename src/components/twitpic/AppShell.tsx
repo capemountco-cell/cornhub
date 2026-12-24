@@ -1,7 +1,6 @@
 import { PanicButton, PanicCover } from "@/components/twitpic/Panic";
 import { ADULT_SITE } from "@/lib/twitpic/config";
 import { LegalLinks } from "./LegalLinks";
-import { LoadingBar } from "./LoadingBar";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -101,7 +100,6 @@ export function AppShell({
               <PanicButton className="max-md:hidden" />
             </div>
           </div>
-          <LoadingBar />
         </header>
       )}
       <main

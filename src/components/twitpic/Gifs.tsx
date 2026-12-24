@@ -1,5 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { CATEGORIES, gifTitle, type Gif } from "@/lib/twitpic/seo";
+import { useEffect, useRef, useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { CATEGORIES, fetchGifs, gifTitle, type Gif } from "@/lib/twitpic/seo";
+import { Spinner } from "./Spinner";
 
 /** GIFs as a grid of their pictures, each linking to its page. */
 export function GifGrid({ gifs }: { gifs: Gif[] }) {
@@ -8,14 +11,7 @@ export function GifGrid({ gifs }: { gifs: Gif[] }) {
       {gifs.map((g) => (
         <li key={g.id}>
           <Link to="/gif/$id" params={{ id: g.id }} className="group block">
-            <img
-              src={g.poster}
-              alt={gifTitle(g)}
-              loading="lazy"
-              width={g.width || undefined}
-              height={g.height || undefined}
-              className="aspect-[3/4] w-full rounded bg-surface object-cover transition-opacity group-hover:opacity-90"
-            />
+            <GifThumb gif={g} />
             <span className="mt-1 block truncate text-[13px] text-muted-foreground">
               {g.tags.slice(0, 3).join(" · ") || "GIF"}
             </span>
@@ -23,6 +19,45 @@ export function GifGrid({ gifs }: { gifs: Gif[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/**
+ * The page's first GIFs (from its loader, so search engines see them) and then, as the viewer nears
+ * the end, the next pages of the same search, endlessly while RedGIFs has more.
+ */
+export function GifFeed({ q, first, next }: { q: string; first: Gif[]; next: number }) {
+  const more = useInfiniteQuery({
+    queryKey: ["gifs-more", q, next],
+    queryFn: ({ pageParam }) => fetchGifs(q, pageParam),
+    initialPageParam: next,
+    getNextPageParam: (last, _all, page) => (last.more && page < 50 ? page + 1 : undefined),
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
+  const end = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = more;
+  useEffect(() => {
+    const el = end.current;
+    if (!el || !hasNextPage) return;
+    const io = new IntersectionObserver(
+      (es) => es[0]?.isIntersecting && !isFetchingNextPage && void fetchNextPage(),
+      { rootMargin: "1200px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const seen = new Set<string>();
+  const gifs = [...first, ...(more.data?.pages ?? []).flatMap((pg) => pg.gifs)].filter(
+    (g) => !seen.has(g.id) && !!seen.add(g.id),
+  );
+  return (
+    <>
+      <GifGrid gifs={gifs} />
+      <div ref={end} className="grid min-h-16 place-items-center py-6">
+        {(more.isPending || isFetchingNextPage) && <Spinner label="Loading more GIFs" />}
+      </div>
+    </>
   );
 }
 
@@ -45,5 +80,60 @@ export function GifTags({ current }: { current?: string }) {
         </Link>
       ))}
     </nav>
+  );
+}
+
+/** True when a loaded picture is all but black (sampled small; RedGIFs serves it to xtube.fit with CORS). */
+function isDark(img: HTMLImageElement): boolean {
+  try {
+    const c = document.createElement("canvas");
+    c.width = c.height = 16;
+    const ctx = c.getContext("2d");
+    if (!ctx) return false;
+    ctx.drawImage(img, 0, 0, 16, 16);
+    const d = ctx.getImageData(0, 0, 16, 16).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += (d[i] ?? 0) + (d[i + 1] ?? 0) + (d[i + 2] ?? 0);
+    return sum / (d.length / 4) / 3 < 12;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A GIF's picture. Some GIFs fade in from black, so RedGIFs' poster (their first frame) is an empty
+ * black box: those show the clip itself instead, muted and looping.
+ */
+function GifThumb({ gif: g }: { gif: Gif }) {
+  const [dark, setDark] = useState(false);
+  // Loaded for reading (CORS); should that ever fail, loaded plainly, unread.
+  const [cors, setCors] = useState(true);
+  const img = useRef<HTMLImageElement>(null);
+  const check = () => {
+    const el = img.current;
+    if (el?.complete && el.naturalWidth && isDark(el)) setDark(true);
+  };
+  // A picture that loaded before the page came alive fired its load event unheard: checked here.
+  useEffect(check, []);
+  const clip = g.poster.replace(/-(poster|medium|mobile|large)\.jpg$/, "-mobile.mp4");
+  const box =
+    "aspect-[3/4] w-full rounded bg-surface object-cover transition-opacity group-hover:opacity-90";
+  if (dark && clip !== g.poster)
+    return (
+      <video src={clip} muted autoPlay loop playsInline aria-label={gifTitle(g)} className={box} />
+    );
+  return (
+    <img
+      src={g.poster}
+      alt={gifTitle(g)}
+      loading="lazy"
+      crossOrigin={cors ? "anonymous" : undefined}
+      onError={() => cors && setCors(false)}
+      width={g.width || undefined}
+      height={g.height || undefined}
+      ref={img}
+      onLoad={check}
+      className={box}
+    />
   );
 }

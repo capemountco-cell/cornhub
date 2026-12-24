@@ -1,10 +1,12 @@
 import { useIsFetching } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { busyNow, subscribe } from "./loadingBarStore";
 
 /**
- * A thin red bar along the bottom of the header while a page or a search loads: it shows after
- * 150 ms (instant pages show none), creeps toward the end, shoots to 100% when ready and fades.
+ * A thin red bar along the very top of the screen, as a browser shows, while a page, a search or a
+ * video loads (nothing covers the video meanwhile): it shows after 150 ms (instant pages show
+ * none), creeps toward the end, shoots to 100% when ready and fades. `useLoadingBar` holds it on.
  */
 export function LoadingBar() {
   const routing = useRouterState({ select: (s) => s.isLoading || s.status === "pending" });
@@ -13,7 +15,8 @@ export function LoadingBar() {
       (q.queryKey[0] === "search" || q.queryKey[0] === "search-full") &&
       q.state.status === "pending",
   });
-  const busy = routing || searching > 0;
+  const held = useSyncExternalStore(subscribe, busyNow, () => false);
+  const busy = routing || searching > 0 || held;
   const [width, setWidth] = useState(0);
   const [shown, setShown] = useState(false);
   const widthRef = useRef(0);
@@ -42,7 +45,7 @@ export function LoadingBar() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px] translate-y-full overflow-hidden"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[80] h-[3px] overflow-hidden"
     >
       <div
         className="h-full rounded-r-full bg-primary shadow-[0_0_10px_var(--primary),0_0_4px_var(--primary)]"
