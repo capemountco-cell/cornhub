@@ -9,7 +9,7 @@ import { Segmented } from "@/components/twitpic/Segmented";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, pillButton } from "@/components/twitpic/StatusMessage";
 import { VideoTile } from "@/components/twitpic/VideoTile";
-import { fetchFeed, fetchFull, fetchFullTop } from "@/lib/twitpic/api";
+import { fetchFeed, fetchFull, fetchFullTop, type FullOrder } from "@/lib/twitpic/api";
 import { readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 import { SortMenu } from "@/components/twitpic/SortMenu";
 import { contentKey, updateSettings, useSettings } from "@/lib/twitpic/settings";
@@ -115,9 +115,17 @@ function Ranking() {
   // "Portrait Only": just the vertical ones.
   const videos = useMemo(() => (tallOnly ? all.filter((v) => isTall(v)) : all), [all, tallOnly]);
   const first = q.data?.pages[0];
-  // Full-length videos (Eporner, Pornhub): on New (the default) their newest uploads, two before
-  // each video from X, refreshed every few minutes; on 24h/3d/7d the week's most watched.
-  const fullOrder = range === "live" || sort === "latest" ? "latest" : "top-weekly";
+  // Full-length videos (Eporner, Pornhub) follow the sort: Most liked their best rated, Most viewed
+  // their most watched; Trending on New (the default) their newest uploads, two before each video
+  // from X, refreshed every few minutes, and on 24h/3d/7d the week's most watched.
+  const fullOrder: FullOrder =
+    sort === "likes"
+      ? "top-rated"
+      : sort === "views"
+        ? "most-popular"
+        : range === "live" || sort === "latest"
+          ? "latest"
+          : "top-weekly";
   const full = useInfiniteQuery({
     queryKey: ["full-home", fullOrder, contentKey(content)],
     queryFn: ({ signal, pageParam }) =>
@@ -131,16 +139,17 @@ function Ranking() {
   });
   // On 24h/3d/7d, what Xtube's own viewers watched most in that window comes first; the sources'
   // weekly top fills the rest.
+  const withOwnTop = range !== "live" && (sort === "trending" || sort === "views");
   const ownTop = useQuery({
     queryKey: ["full-top", range, contentKey(content)],
     queryFn: ({ signal }) => fetchFullTop(range as "24h" | "3d" | "7d", signal),
-    enabled: fullOrder !== "latest",
+    enabled: withOwnTop,
     staleTime: 5 * 60_000,
     retry: 1,
   });
   const fullVideos = useMemo(() => {
     const seen = new Set<string>();
-    const own = fullOrder !== "latest" ? (ownTop.data ?? []) : [];
+    const own = withOwnTop ? (ownTop.data ?? []) : [];
     const sources = (full.data?.pages ?? []).flatMap((pg) => pg.videos);
     return [...own, ...sources].filter(
       (v) =>
@@ -148,7 +157,7 @@ function Ranking() {
         !seen.has(v.id) &&
         !!seen.add(v.id),
     );
-  }, [full.data, fullOrder, ownTop.data]);
+  }, [full.data, fullOrder, ownTop.data, withOwnTop]);
   // A screenful of full videos before anything else.
   useEffect(() => {
     if (fullVideos.length < FULL_SCREEN && full.hasNextPage && !full.isFetchingNextPage)
