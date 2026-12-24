@@ -5,10 +5,17 @@
  */
 export type Mixed<O, F> = { kind: "own"; video: O; index: number } | { kind: "full"; video: F };
 
-export function everyOther<O, F>(own: readonly O[], full: readonly F[]): Mixed<O, F>[] {
+export function everyOther<O, F>(
+  own: readonly O[],
+  full: readonly F[],
+  /** Full videos placed before each of the site's own (2 on New: the newest uploads lead). */
+  fullPerOwn = 1,
+): Mixed<O, F>[] {
   const out: Mixed<O, F>[] = [];
-  for (let i = 0; i < Math.max(own.length, full.length); i++) {
-    if (i < full.length) out.push({ kind: "full", video: full[i]! });
+  let f = 0;
+  for (let i = 0; i < own.length || f < full.length; i++) {
+    for (let k = 0; k < fullPerOwn && f < full.length; k++)
+      out.push({ kind: "full", video: full[f++]! });
     if (i < own.length) out.push({ kind: "own", video: own[i]!, index: i });
   }
   return out;

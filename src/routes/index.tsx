@@ -9,7 +9,7 @@ import { Segmented } from "@/components/twitpic/Segmented";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, pillButton } from "@/components/twitpic/StatusMessage";
 import { VideoTile } from "@/components/twitpic/VideoTile";
-import { fetchFeed, fetchFull } from "@/lib/twitpic/api";
+import { fetchFeed, fetchFull, fetchFullTop } from "@/lib/twitpic/api";
 import { readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 import { SortMenu } from "@/components/twitpic/SortMenu";
 import { contentKey, updateSettings, useSettings } from "@/lib/twitpic/settings";
@@ -19,6 +19,17 @@ import { canonical, jsonLd, webSite } from "@/lib/twitpic/seo";
 import { parseRange, parseSort } from "../../backend/twitpic-api/parse.ts";
 
 /** One full-length video (from Eporner or Pornhub) is placed after every this many of the ranking's. */
+
+/**
+ * A title made of words, not an upload's file code ("FC22371112", "Pml 26 12 10 …"): New shows the
+ * newest uploads, and raw ones often carry only a code.
+ */
+/** Watched this often, a new upload shows on New whatever its title. */
+const POPULAR_VIEWS = 1000;
+
+function readableTitle(t: string): boolean {
+  return (t.match(/\b[A-Za-z][a-z]{2,}\b/g)?.length ?? 0) >= 3;
+}
 
 /** A saved ranking older than this is not shown while the live one loads. */
 const SNAPSHOT_MAX_AGE = 3 * 86_400_000;
@@ -60,7 +71,7 @@ export const Route = createFileRoute("/")({
 
 function Ranking() {
   const search = Route.useSearch();
-  const range = search.range ?? "24h";
+  const range = search.range ?? "live";
   const sort = search.sort ?? "trending";
   const navigate = useNavigate({ from: "/" });
   const [open, setOpen] = useState<number | null>(null);
@@ -102,32 +113,51 @@ function Ranking() {
   // "Portrait Only": just the vertical ones.
   const videos = useMemo(() => (tallOnly ? all.filter((v) => isTall(v)) : all), [all, tallOnly]);
   const first = q.data?.pages[0];
-  // Full-length videos (Eporner, Pornhub): the first tile and every other one (newest for New).
+  // Full-length videos (Eporner, Pornhub): on New (the default) their newest uploads, two before
+  // each video from X, refreshed every few minutes; on 24h/3d/7d the week's most watched.
+  const fullOrder = range === "live" || sort === "latest" ? "latest" : "top-weekly";
   const full = useInfiniteQuery({
-    queryKey: ["full-home", sort, contentKey(content)],
+    queryKey: ["full-home", fullOrder, contentKey(content)],
     queryFn: ({ signal, pageParam }) =>
-      fetchFull(
-        { q: "", order: sort === "latest" ? "latest" : "most-popular", page: pageParam },
-        signal,
-      ),
+      fetchFull({ q: "", order: fullOrder, page: pageParam }, signal),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.more && last.videos.length ? last.page + 1 : undefined),
+    staleTime: fullOrder === "latest" ? 2 * 60_000 : 5 * 60_000,
+    refetchInterval: fullOrder === "latest" ? 5 * 60_000 : false,
+    refetchOnWindowFocus: fullOrder === "latest",
+    retry: 1,
+  });
+  // On 24h/3d/7d, what Xtube's own viewers watched most in that window comes first; the sources'
+  // weekly top fills the rest.
+  const ownTop = useQuery({
+    queryKey: ["full-top", range, contentKey(content)],
+    queryFn: ({ signal }) => fetchFullTop(range as "24h" | "3d" | "7d", signal),
+    enabled: fullOrder !== "latest",
     staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
     retry: 1,
   });
   const fullVideos = useMemo(() => {
     const seen = new Set<string>();
-    return (full.data?.pages ?? [])
-      .flatMap((pg) => pg.videos)
-      .filter((v) => !seen.has(v.id) && !!seen.add(v.id));
-  }, [full.data]);
-  // Enough full videos for every other tile: the next page once the ranking's pass them.
+    const own = fullOrder !== "latest" ? (ownTop.data ?? []) : [];
+    const sources = (full.data?.pages ?? []).flatMap((pg) => pg.videos);
+    return [...own, ...sources].filter(
+      (v) =>
+        (fullOrder !== "latest" || readableTitle(v.title) || v.views >= POPULAR_VIEWS) &&
+        !seen.has(v.id) &&
+        !!seen.add(v.id),
+    );
+  }, [full.data, fullOrder, ownTop.data]);
+  // Enough full videos for their share of the tiles: the next page once the ranking's pass them.
   useEffect(() => {
-    if (fullVideos.length <= videos.length && full.hasNextPage && !full.isFetchingNextPage)
+    if (
+      fullVideos.length <= videos.length * (range === "live" ? 2 : 1) &&
+      full.hasNextPage &&
+      !full.isFetchingNextPage
+    )
       void full.fetchNextPage();
-  }, [fullVideos.length, videos.length, full]);
-  const tiles = useMemo(() => everyOther(videos, fullVideos), [videos, fullVideos]);
+  }, [fullVideos.length, videos.length, full, range]);
+  const perOwn = range === "live" ? 2 : 1;
+  const tiles = useMemo(() => everyOther(videos, fullVideos, perOwn), [videos, fullVideos, perOwn]);
 
   return (
     <AppShell
@@ -153,7 +183,10 @@ function Ranking() {
             label="Time range"
             options={RANGE_OPTIONS}
             value={range}
-            onChange={(r) => navigate({ search: (s) => ({ ...s, range: r }) })}
+            onChange={(r) => {
+              const { range: _old, ...rest } = search;
+              void navigate({ search: r === "live" ? rest : { ...rest, range: r } });
+            }}
             compact
           />
           <div className="shrink-0">
