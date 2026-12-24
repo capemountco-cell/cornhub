@@ -2268,6 +2268,55 @@ async function gifOne(p: URLSearchParams): Promise<Response> {
     console.error("gif", String(e));
     return json({ error: "GIF not found" }, 404);
   }
+/** The windows of Xtube's own ranking of full videos, in hours. */
+const FULL_TOP_HOURS: Record<string, number> = { "24h": 24, "3d": 72, "7d": 168 };
+
+/**
+ * Full videos Xtube's viewers watched most in a window: each device counts once per video, a
+ * like 2, a watch (20 s or more on its page) 1, an open 0.5. Most watched first.
+ */
+async function fullTopIds(hours: number): Promise<string[]> {
+  const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+  const rows = await dbAll<{ device_id: string; tweet_id: string | null; kind: string }>(
+    "twitpic_events?select=device_id,tweet_id,kind&kind=in.(view,watch,like)" +
+      `&created_at=gte.${encodeURIComponent(since)}`,
+    50_000,
+  );
+  const per = new Map<string, Map<string, number>>();
+  for (const r of rows) {
+    if (!r.tweet_id || !isFullId(r.tweet_id)) continue;
+    const w = r.kind === "like" ? 2 : r.kind === "watch" ? 1 : 0.5;
+    const m = per.get(r.tweet_id) ?? new Map<string, number>();
+    m.set(r.device_id, Math.max(m.get(r.device_id) ?? 0, w));
+    per.set(r.tweet_id, m);
+  }
+  return [...per.entries()]
+    .map(([id, m]) => [id, [...m.values()].reduce((a, b) => a + b, 0)] as const)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => id);
+}
+
+/**
+ * GET ?action=full_top&range=24h|3d|7d&pair=: the full videos Xtube's viewers watched most in the
+ * window (see fullTopIds), each checked as its watch page is. Lists fill the rest from the sources.
+ */
+async function fullTop(p: URLSearchParams): Promise<Response> {
+  if (p.get("adult") === "hide") return json({ videos: [] });
+  const range = p.get("range") ?? "24h";
+  const hours = FULL_TOP_HOURS[range];
+  if (!hours) return json({ error: "Bad range" }, 400);
+  const pair = parsePairing(p.get("pair"));
+  const all = await cached(`fulltop|${range}`, 10 * 60_000, 60 * 60_000, async () => {
+    const ids = (await fullTopIds(hours)).slice(0, 60);
+    const out: FullVideo[] = [];
+    // A few at a time: each is a lookup at its source.
+    for (let i = 0; i < ids.length; i += 6) {
+      const got = await Promise.all(ids.slice(i, i + 6).map((id) => fullOne(id).catch(() => null)));
+      for (const v of got) if (v) out.push(v);
+    }
+    return out;
+  }).catch(() => [] as FullVideo[]);
+  return json({ videos: all.filter((v) => fullFitsPairing(v, pair)) }, 200, 300);
 }
 
 /** GET ?action=full_one&id=: one full video for its watch page (404 once Eporner removes it). */
@@ -5944,6 +5993,8 @@ Deno.serve(async (req) => {
         return await gifs(p);
       case "gif":
         return await gifOne(p);
+      case "full_top":
+        return await fullTop(p);
       case "full_replace":
         return await fullReplace(p);
       case "full_related":
