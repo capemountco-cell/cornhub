@@ -14,7 +14,7 @@ export function GifGrid({ gifs }: { gifs: Gif[] }) {
               loading="lazy"
               width={g.width || undefined}
               height={g.height || undefined}
-              className="aspect-[3/4] w-full rounded-2xl bg-surface object-cover transition-opacity group-hover:opacity-90"
+              className="aspect-[3/4] w-full rounded bg-surface object-cover transition-opacity group-hover:opacity-90"
             />
             <span className="mt-1 block truncate text-[13px] text-muted-foreground">
               {g.tags.slice(0, 3).join(" · ") || "GIF"}

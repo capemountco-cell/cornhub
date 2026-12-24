@@ -35,7 +35,7 @@ export function VideoTile({
     <div
       ref={box}
       data-broken={isBroken || undefined}
-      className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-surface"
+      className="relative aspect-[9/16] w-full overflow-hidden rounded bg-surface"
     >
       <button
         type="button"
@@ -118,5 +118,5 @@ function GridPreview({ src }: { src: string }) {
 }
 
 export function TileSkeleton() {
-  return <div className="aspect-[9/16] w-full animate-pulse rounded-2xl bg-surface" />;
+  return <div className="aspect-[9/16] w-full animate-pulse rounded bg-surface" />;
 }
