@@ -4168,6 +4168,19 @@ const cleanTerm = (t: string) =>
     .trim();
 
 /**
+ * A video's tags, one each. Some uploaders type theirs as one long run of words ("londonriver
+ * roleplay anal busty milf …"): that is split into its words, the video's title left out.
+ */
+export function tagsOf(v: { title: string; keywords: string[] }): string[] {
+  const title = cleanTerm(v.title);
+  return v.keywords.flatMap((k) => {
+    const c = cleanTerm(k);
+    if (c === title) return [];
+    return c.split(" ").length > 4 ? c.split(" ").filter((w) => w.length > 2) : [k];
+  });
+}
+
+/**
  * What a full video is about, for finding others like it: what the AI saw in its thumbnail (the
  * acts, body and visible states: "pregnant", "lactating", "big tits") counts most, then the
  * source's own tags (which carry what a picture can't tell, such as "asian"), earliest first.
@@ -4183,7 +4196,9 @@ export function relatedTerms(seed: FullVideo, seen: string[]): RelatedTerm[] {
   };
   // The source's own tags say best what the video is; the AI's terms (most distinctive first) add
   // what the picture shows.
-  seed.keywords.slice(0, 14).forEach((t, i) => add(t, i < 4 ? 1.5 : 0.8));
+  tagsOf(seed)
+    .slice(0, 14)
+    .forEach((t, i) => add(t, i < 4 ? 1.5 : 0.8));
   seen.slice(0, 8).forEach((t, i) => add(t, Math.max(0.8, 1.6 - 0.15 * i)));
   return [...out.entries()]
     .map(([term, weight]) => ({ term, weight }))
@@ -4195,7 +4210,10 @@ export function relatedTerms(seed: FullVideo, seen: string[]): RelatedTerm[] {
  * video it is. A video like it has the same. Each trait with the words the sources use for it.
  */
 const TRAITS: [string, RegExp][] = [
-  ["asian", /\b(asian|japanese|jav|chinese|korean|thai|filipina|pinay|vietnamese|taiwanese)\b/],
+  [
+    "asian",
+    /\b(asian|japanese|japan|jav|chinese|korean|thai|filipina|pinay|vietnamese|taiwanese|indonesian|indonesia|indo|malay|uncensored|mosaic|english sub|eng sub|av idol|ngentot|bokep|stw|tante|jilbab)\b/,
+  ],
   ["indian", /\b(indian|desi|bhabhi|hindi|pakistani)\b/],
   ["arab", /\b(arab|arabic|hijab|egyptian|middle eastern)\b/],
   ["ebony", /\b(ebony|black girl|black woman|black women)\b/],
@@ -4203,9 +4221,13 @@ const TRAITS: [string, RegExp][] = [
   ["bbw", /\b(bbw|chubby|ssbbw|plumper)\b/],
   ["mature", /\b(mature|granny|gilf|grandpa|old man|older man|old men|elderly|old young)\b/],
   ["pregnant", /\b(pregnant|preggo)\b/],
+  ["milf", /\b(milf|milfs|cougar|stepmom|step mom|stepmother)\b/],
   ["animated", /\b(hentai|cartoon|anime|animated|animation|3d)\b/],
   ["interracial", /\b(interracial|bbc|big black cock)\b/],
 ];
+
+/** The traits that say who is in a video. */
+const ETHNIC = new Set(["asian", "indian", "arab", "ebony", "latina"]);
 
 /** The defining traits a video has, by its title and tags. */
 export function traitsOf(v: { title: string; keywords: string[] }): Set<string> {
@@ -4223,6 +4245,7 @@ const TRAIT_WORD: Record<string, string> = {
   bbw: "bbw",
   mature: "mature",
   pregnant: "pregnant",
+  milf: "milf",
   animated: "hentai",
   interracial: "interracial",
 };
@@ -4235,7 +4258,7 @@ export function traitQueries(seed: FullVideo, seen: string[]): string[] {
   const traits = [...traitsOf(seed)].map((t) => TRAIT_WORD[t] ?? t);
   if (!traits.length) return [];
   const words = traits.slice(0, 2).join(" ");
-  const extra = [...seed.keywords, ...seen]
+  const extra = [...tagsOf(seed), ...seen]
     .map(cleanTerm)
     .filter((t) => t.length > 2 && t.split(" ").length <= 2 && !RELATED_NOISE.test(t))
     .filter((t) => traitsOf({ title: t, keywords: [] }).size === 0)
@@ -4267,11 +4290,13 @@ export function relatedQueries(seed: FullVideo, seen: string[]): string[] {
     !RELATED_NOISE.test(t) &&
     !names.has(t);
   const traits = [...traitsOf(seed)].map((t) => TRAIT_WORD[t] ?? t).slice(0, 2);
-  const tags = seed.keywords
+  const tags = tagsOf(seed)
     .map(cleanTerm)
     .filter(useful)
     .filter((t) => !RELATED_COMMON.test(t) && traitsOf({ title: t, keywords: [] }).size === 0);
-  const common = seed.keywords.map(cleanTerm).filter((t) => RELATED_COMMON.test(t));
+  const common = tagsOf(seed)
+    .map(cleanTerm)
+    .filter((t) => RELATED_COMMON.test(t));
   const look = seen.map(cleanTerm).filter(useful);
   const qs = [
     titleQuery(seed.title).split(" ").slice(0, 5).join(" "),
@@ -4318,7 +4343,11 @@ export function rankRelated(
   );
   // The same video uploaded twice has the same title: one copy, and never the watched one again.
   const titles = new Set([cleanTerm(seed.title)]);
-  const traits = traitsOf(seed);
+  // What the watched video is, by its tags and by what the AI saw in its picture.
+  const traits = traitsOf({
+    title: seed.title,
+    keywords: [...seed.keywords, ...terms.map((t) => t.term)],
+  });
   const names = new Set(seed.performers ?? []);
   const titleWordsOf = (t: string) =>
     new Set(
@@ -4339,7 +4368,9 @@ export function rankRelated(
     // against, less.
     const has = traitsOf(v);
     for (const t of traits) if (!has.has(t)) s -= 3;
-    for (const t of has) if (!traits.has(t)) s -= 1;
+    // Who is in it is as defining the other way: an Asian video isn't like a video with no Asian
+    // performer in it.
+    for (const t of has) if (!traits.has(t)) s -= ETHNIC.has(t) ? 3 : 1;
     // The same performer, and the same words in the title (the scene's story), count for a lot.
     if ((v.performers ?? []).some((n) => names.has(n))) s += 2.5;
     const shared = [...titleWordsOf(v.title)].filter((w) => seedWords.has(w)).length;
