@@ -253,7 +253,9 @@ function Ranking() {
           </StatusMessage>
         ) : (
           <>
-            <ol className="max-md:[&>li:nth-child(-n+2)_.top-2]:top-[calc(env(safe-area-inset-top)+7.25rem)] grid grid-cols-2 gap-0.5 sm:gap-4 md:mt-4 md:grid-cols-3 lg:grid-cols-4 max-md:[&_.rounded-2xl]:rounded-none">
+            {/* Widescreen tiles: the sources' thumbnails are 16:9 (640x360 at most); cropped tall,
+                a third of one was blown up to fill the tile and looked blurry. */}
+            <ol className="grid grid-cols-2 items-start gap-x-2 gap-y-4 max-md:px-2 max-md:pt-[calc(env(safe-area-inset-top)+7.5rem)] sm:gap-x-4 sm:gap-y-6 md:mt-4 md:grid-cols-3 lg:grid-cols-4">
               {tiles.map((t) =>
                 t.kind === "own" ? (
                   <li key={t.video.id}>
@@ -265,7 +267,7 @@ function Ranking() {
                   </li>
                 ) : (
                   <li key={`e:${t.video.id}`}>
-                    <FullTile video={t.video} tall />
+                    <FullTile video={t.video} />
                   </li>
                 ),
               )}
