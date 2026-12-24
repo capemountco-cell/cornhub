@@ -6,7 +6,7 @@ import { ADULT_SITE } from "@/lib/twitpic/config";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { rememberFull } from "@/lib/twitpic/fullMemory";
 import { Play } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Spinner } from "./Spinner";
 import { AppShell } from "./AppShell";
 import {
@@ -465,15 +465,36 @@ export function CategoryChips({ label, list }: { label: string; list: Category[]
  */
 export function FullPlayer({ video: v }: { video: FullVideo }) {
   const [shown, setShown] = useState(false);
-  useEffect(() => setShown(false), [v.embed]);
+  // Eporner's player shows its own title bar and boxed play button until played. Ours goes over it
+  // instead (its thumbnail, a plain play button) and lets the tap through to their video, which
+  // starts it; once the tap lands in their player (the page loses focus to it), ours fades away.
+  const cover = v.source !== "pornhub";
+  const [played, setPlayed] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    setShown(false);
+    setPlayed(false);
+  }, [v.embed]);
+  useEffect(() => {
+    if (!cover || played) return;
+    const onBlur = () => {
+      // Focus moves into the player a moment after the tap.
+      setTimeout(() => {
+        if (document.activeElement === frame.current) setPlayed(true);
+      }, 0);
+    };
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [cover, played]);
   return (
     <>
-      {!shown && (
+      {!shown && !cover && (
         <span className="absolute inset-0 grid place-items-center">
           <Spinner size={36} label="Loading video" className="text-white" />
         </span>
       )}
       <iframe
+        ref={frame}
         key={v.id}
         src={v.embed}
         title={v.title}
@@ -482,8 +503,23 @@ export function FullPlayer({ video: v }: { video: FullVideo }) {
         referrerPolicy="origin"
         // A beat after the page loads, for its player to paint.
         onLoad={() => setTimeout(() => setShown(true), 300)}
-        className={`absolute inset-0 size-full border-0 bg-black transition-opacity duration-300 ${shown ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 size-full border-0 bg-black transition-opacity duration-300 ${shown || played ? "opacity-100" : "opacity-0"}`}
       />
+      {cover && (
+        <div
+          aria-hidden
+          className={`pointer-events-none absolute inset-0 overflow-hidden bg-black transition-opacity duration-300 ${played ? "opacity-0" : "opacity-100"}`}
+        >
+          <FullThumb video={v} box={16 / 9} fit="contain" />
+          <span className="absolute inset-0 grid place-items-center">
+            <span className="grid size-16 place-items-center rounded-full bg-black/55 ring-1 ring-white/25 backdrop-blur-sm">
+              <svg viewBox="0 0 24 24" className="ml-1 size-7 fill-white" aria-hidden>
+                <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+              </svg>
+            </span>
+          </span>
+        </div>
+      )}
     </>
   );
 }
