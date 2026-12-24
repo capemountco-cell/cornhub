@@ -328,15 +328,7 @@ export function FullSection({
   if (!videos.length) return null;
   return (
     <section className={divider ? "mt-6" : "mt-10"}>
-      {divider ? (
-        <h2 className="flex items-center gap-4 text-[15px] font-semibold text-muted-foreground">
-          <span aria-hidden className="h-px flex-1 bg-line" />
-          {heading}
-          <span aria-hidden className="h-px flex-1 bg-line" />
-        </h2>
-      ) : (
-        <h2 className="text-[20px] font-bold">{heading}</h2>
-      )}
+      <RuledHeading>{heading}</RuledHeading>
       <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {videos.map((v) => (
           <li key={v.id}>
@@ -352,7 +344,7 @@ export function FullSection({
 export function Explore() {
   return (
     <nav aria-label="More viral videos" className="mt-12 border-t border-line/60 pt-6">
-      <h2 className="text-[17px] font-bold">More viral videos on X</h2>
+      <RuledHeading>More viral videos on X</RuledHeading>
       <ul className="mt-3 flex flex-wrap gap-2">
         <li>
           <Link

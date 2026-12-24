@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
-import { SeoPage } from "@/components/twitpic/SeoPage";
+import { SeoPage, RuledHeading } from "@/components/twitpic/SeoPage";
 import {
   CREATOR_MIN_VIDEOS,
   SEO_TOPICS,
@@ -100,7 +100,7 @@ function CreatorPage() {
       after={
         related.length ? (
           <section className="mt-10">
-            <h2 className="text-[18px] font-bold">Creators like {name}</h2>
+            <RuledHeading>Creators like {name}</RuledHeading>
             <ul className="mt-3 flex flex-wrap gap-2">
               {related.map((r) => (
                 <li key={r.handle}>

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
 import { AppShell } from "@/components/twitpic/AppShell";
-import { Explore } from "@/components/twitpic/SeoPage";
+import { Explore, RuledHeading } from "@/components/twitpic/SeoPage";
 import { canonical, fetchTrendsIndex, trendDate, type TrendSummary } from "@/lib/twitpic/seo";
 
 const HEADING = "Trending searches today: the videos on X";
@@ -45,7 +45,7 @@ function TrendsPage() {
         />
         {past.length > 0 && (
           <>
-            <h2 className="mt-10 text-[20px] font-bold">Earlier trends</h2>
+            <RuledHeading className="mt-10">Earlier trends</RuledHeading>
             <TrendList trends={past} empty="" />
           </>
         )}
