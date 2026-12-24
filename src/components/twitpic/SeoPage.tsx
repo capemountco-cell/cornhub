@@ -518,7 +518,9 @@ export function FullPlayer({ video: v }: { video: FullVideo }) {
         className={`absolute inset-0 size-full border-0 bg-black transition-opacity duration-300 ${shown || played ? "opacity-100" : "opacity-0"}`}
         // Until it plays, Eporner's player sits under our poster blown up about its centre, where
         // its play button is, so that button fills the whole box: a tap anywhere plays.
-        style={cover && !played ? { transform: "scale(10)", transformOrigin: "50% 50%" } : undefined}
+        style={
+          cover && !played ? { transform: "scale(10)", transformOrigin: "50% 50%" } : undefined
+        }
       />
       {cover && (
         <div
