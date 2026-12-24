@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
-import { Explore } from "@/components/twitpic/SeoPage";
+import { Explore, RuledHeading } from "@/components/twitpic/SeoPage";
 import { GifGrid } from "@/components/twitpic/Gifs";
 import {
   CATEGORIES,
@@ -116,7 +116,7 @@ function GifPage() {
         )}
         {related.length > 0 && (
           <section className="mt-8">
-            <h2 className="text-[17px] font-bold">More like this</h2>
+            <RuledHeading>More like this</RuledHeading>
             <GifGrid gifs={related} />
           </section>
         )}

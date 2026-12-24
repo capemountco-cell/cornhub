@@ -268,6 +268,30 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
 }
 
 /** A section of full videos on an SEO page, with the credit their sources' terms ask for. */
+/**
+ * A section heading centred between two thin rules ("Videos you might like"), the site's one
+ * style for section headings. `className` adds spacing.
+ */
+export function RuledHeading({
+  children,
+  className = "",
+  as: Tag = "h2",
+}: {
+  children: ReactNode;
+  className?: string;
+  as?: "h2" | "p";
+}) {
+  return (
+    <Tag
+      className={`flex items-center gap-4 text-[15px] font-semibold text-muted-foreground ${className}`}
+    >
+      <span aria-hidden className="h-px flex-1 bg-line" />
+      {children}
+      <span aria-hidden className="h-px flex-1 bg-line" />
+    </Tag>
+  );
+}
+
 /** FullSection's shape while its videos load: grey tiles in place of thumbnails and titles. */
 export function FullSectionSkeleton({ heading, count = 6 }: { heading: string; count?: number }) {
   return (

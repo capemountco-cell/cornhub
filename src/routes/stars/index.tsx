@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
-import { Explore } from "@/components/twitpic/SeoPage";
+import { Explore, RuledHeading } from "@/components/twitpic/SeoPage";
 import { canonical } from "@/lib/twitpic/seo";
 import { listPerformers, type PerformerLink } from "@/lib/twitpic/performer";
 import { Letters, NameGrid } from "@/components/twitpic/Performers";
@@ -41,11 +41,11 @@ function StarsPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted-foreground">{BLURB}</p>
         <Letters />
-        <h2 className="mt-8 text-[19px] font-bold">Most watched</h2>
+        <RuledHeading className="mt-8">Most watched</RuledHeading>
         <NameGrid list={top} />
         {memory.length > 0 && (
           <>
-            <h2 className="mt-10 text-[19px] font-bold">In memory</h2>
+            <RuledHeading className="mt-10">In memory</RuledHeading>
             <p className="mt-1 text-[14px] text-muted-foreground">
               Performers who have died, most recent first.
             </p>

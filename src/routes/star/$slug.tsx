@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
-import { FullTile, SeoPage, SeoTile } from "@/components/twitpic/SeoPage";
+import { FullTile, SeoPage, SeoTile, RuledHeading } from "@/components/twitpic/SeoPage";
 import {
   STAR_MIN_VIDEOS,
   canonical,
@@ -149,11 +149,11 @@ function StarRoute() {
               </a>
             </p>
           )}
-          <p className="mt-4 text-[14px]">
-            <Link to="/stars" className="font-semibold text-primary hover:underline">
+          <RuledHeading as="p" className="mt-6">
+            <Link to="/stars" className="hover:text-foreground hover:underline">
               All performers
             </Link>
-          </p>
+          </RuledHeading>
         </>
       }
     >
@@ -162,7 +162,7 @@ function StarRoute() {
       )}
       {full.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-[17px] font-bold">Full-length videos</h2>
+          <RuledHeading>Full-length videos</RuledHeading>
           <ol className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {full.map((v) => (
               <li key={v.id}>
@@ -205,7 +205,7 @@ function MoreBySettings({ slug, shown }: { slug: string; shown: string[] }) {
   if (!more.length) return null;
   return (
     <section className="mt-8">
-      <h2 className="text-[17px] font-bold">More from this account (18+)</h2>
+      <RuledHeading>More from this account (18+)</RuledHeading>
       <ol className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
         {more.map((v, i) => (
           <li key={v.id}>
