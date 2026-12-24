@@ -153,6 +153,8 @@ function StarRoute() {
             born={shortDate(performer.born)}
             died={shortDate(performer.died)}
             portrait={data.portrait}
+            // Without a portrait, their most watched video's picture: there is always a face.
+            fallback={full[0]?.thumb ?? videos[0]?.video.poster ?? null}
             fund={MEMORIAL_FUNDS[star.slug] ?? null}
           />
         ) : undefined
@@ -294,6 +296,7 @@ function Tribute({
   born,
   died,
   portrait,
+  fallback,
   fund,
 }: {
   name: string;
@@ -301,6 +304,7 @@ function Tribute({
   born: string | null;
   died: string | null;
   portrait: string | null;
+  fallback: string | null;
   fund: MemorialFund | null;
 }) {
   const initials = name
@@ -312,9 +316,9 @@ function Tribute({
     <header className="-mx-4 -mt-6 flex flex-col items-center bg-[radial-gradient(120%_70%_at_50%_0%,#1c1c24_0%,transparent_70%)] px-4 pt-10 text-center">
       {/* Small: their only picture is 150 px square, sharp only this size. */}
       <div className="relative size-20 overflow-hidden rounded-full bg-surface shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_12px_40px_rgba(0,0,0,0.6)]">
-        {portrait ? (
+        {portrait || fallback ? (
           <img
-            src={portrait}
+            src={(portrait || fallback)!}
             alt={name}
             referrerPolicy="no-referrer"
             className="absolute inset-0 size-full object-cover"

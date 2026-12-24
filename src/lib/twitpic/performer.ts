@@ -15,8 +15,9 @@ export const getPerformer = createServerFn({ method: "GET" })
   });
 
 /**
- * Their profile picture from their Pornhub page (the avatar it shows), for a tribute. Read at the
- * edge, where Pornhub answers; null when it has none or can't be reached in time.
+ * Their picture for a tribute: their Pornhub profile's (the avatar it shows), else their English
+ * Wikipedia article's lead photo. Read at the edge, where both answer; null when neither has one
+ * or can be reached in time (the page then shows their most watched video's picture).
  */
 export const getPortrait = createServerFn({ method: "GET" })
   .validator((slug: string) => {
@@ -24,23 +25,67 @@ export const getPortrait = createServerFn({ method: "GET" })
     return slug;
   })
   .handler(async ({ data: slug }): Promise<string | null> => {
-    // Pornhub turns a request away now and then: a second try.
-    for (let i = 0; i < 2; i++) {
-      try {
-        const res = await fetch(`https://www.pornhub.com/pornstar/${slug}`, {
-          headers: { "user-agent": "Mozilla/5.0", "accept-language": "en-US" },
-          signal: AbortSignal.timeout(4000),
-        });
-        if (!res.ok) continue;
-        const src = portraitIn(await res.text());
-        // Pornhub's stand-in for a performer with no picture of their own.
-        return src && !src.includes("/default/") ? src : null;
-      } catch {
-        // tried again below
-      }
-    }
-    return null;
+    const ph = await pornhubPortrait(slug);
+    if (ph) return ph;
+    const { performerWithNews } = await import("./performers.server");
+    const wiki = (await performerWithNews(slug))?.wiki;
+    return wiki ? await wikiPortrait(wiki) : null;
   });
+
+async function pornhubPortrait(slug: string): Promise<string | null> {
+  // Pornhub turns a request away now and then: a second try.
+  for (let i = 0; i < 2; i++) {
+    try {
+      const res = await fetch(`https://www.pornhub.com/pornstar/${slug}`, {
+        headers: { "user-agent": "Mozilla/5.0", "accept-language": "en-US" },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) continue;
+      const src = portraitIn(await res.text());
+      // Pornhub's stand-in for a performer with no picture of their own.
+      return src && !src.includes("/default/") ? src : null;
+    } catch {
+      // tried again below
+    }
+  }
+  return null;
+}
+
+/** The lead photo of an English Wikipedia article, 320 px wide, when it has one. */
+async function wikiPortrait(title: string): Promise<string | null> {
+  try {
+    const u = new URL("https://en.wikipedia.org/w/api.php");
+    u.search = new URLSearchParams({
+      action: "query",
+      prop: "pageimages",
+      piprop: "thumbnail",
+      pithumbsize: "320",
+      redirects: "1",
+      format: "json",
+      titles: title,
+    }).toString();
+    const res = await fetch(u, {
+      headers: { "user-agent": "Xtube/1.0 (https://xtube.fit)" },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    return wikiImageIn(await res.json());
+  } catch {
+    return null;
+  }
+}
+
+/** The thumbnail in a Wikipedia pageimages answer (a picture on Wikimedia's own servers only). */
+export function wikiImageIn(body: unknown): string | null {
+  const pages = (
+    body as { query?: { pages?: Record<string, { thumbnail?: { source?: unknown } }> } }
+  )?.query?.pages;
+  for (const page of Object.values(pages ?? {})) {
+    const src = page?.thumbnail?.source;
+    if (typeof src === "string" && /^https:\/\/upload\.wikimedia\.org\//.test(src)) return src;
+  }
+  return null;
+}
 
 /**
  * The performer's picture on their Pornhub page. A claimed profile has it as the avatar

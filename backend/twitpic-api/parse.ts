@@ -3892,7 +3892,7 @@ function ratingOf(n: number): { rating?: number } {
 }
 
 /** Whether a title and tags point to minors or family role-play (the video is then left out). */
-function fullDanger(title: string, keywords: string[]): boolean {
+export function fullDanger(title: string, keywords: string[]): boolean {
   const words = `${title} ${keywords.join(" ")}`;
   return DANGER_WORDS.test(words) || FULL_DANGER.test(words);
 }
@@ -4336,6 +4336,8 @@ export function rankRelated(
   terms: RelatedTerm[],
   taste: Map<string, number>,
   limit = 12,
+  /** Extra weight per video id: the source's own picks and the same uploader's videos. */
+  boost: Map<string, number> = new Map(),
 ): FullVideo[] {
   const scored = new Map<string, { v: FullVideo; s: number }>();
   const group = GROUP_SCENE.test(
@@ -4372,7 +4374,14 @@ export function rankRelated(
     // performer in it.
     for (const t of has) if (!traits.has(t)) s -= ETHNIC.has(t) ? 3 : 1;
     // The same performer, and the same words in the title (the scene's story), count for a lot.
-    if ((v.performers ?? []).some((n) => names.has(n))) s += 2.5;
+    // (Eporner names no performers in its listings: their name in the title counts.)
+    const hay = ` ${cleanTerm(v.title)} `;
+    if (
+      (v.performers ?? []).some((n) => names.has(n)) ||
+      [...names].some((n) => hay.includes(` ${cleanTerm(n)} `))
+    )
+      s += 2.5;
+    s += boost.get(v.id) ?? 0;
     const shared = [...titleWordsOf(v.title)].filter((w) => seedWords.has(w)).length;
     s += Math.min(shared * 0.5, 2);
     // Taste tilts the order among close matches; it never outweighs what the video shows. Words
@@ -5211,4 +5220,71 @@ export function mergeDeaths(kept: ReportedDeath[], reports: DeathReport[]): Repo
 /** Reported by at least two outlets: one alone could be a mistake. */
 export function confirmedDeaths(all: ReportedDeath[]): ReportedDeath[] {
   return all.filter((d) => new Set(d.reports.map((r) => r.source.toLowerCase())).size >= 2);
+}
+
+/** A video's own page on its source, as read for "Videos you might like". */
+export type SourcePage = {
+  /** The performers it names (lower case). */
+  performers: string[];
+  /** Who uploaded it (the channel on Pornhub). */
+  uploader: string | null;
+  /** The source's own related videos, in its order, each with its uploader. */
+  related: { id: string; uploader: string | null }[];
+};
+
+const unentity = (s: string) =>
+  s
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .trim();
+
+/** Eporner's list of videos (a related list or a profile's uploads): ids and uploaders. */
+export function epornerListIn(html: string): { id: string; uploader: string | null }[] {
+  const out: { id: string; uploader: string | null }[] = [];
+  for (const block of html.split(/<div class="mb[ "]/).slice(1)) {
+    const id = /href="\/video-([A-Za-z0-9]{6,20})\//.exec(block)?.[1];
+    if (!id || out.some((x) => x.id === id)) continue;
+    const uploader = /class="mb-uploader"><a href="\/profile\/([^/"]+)\//.exec(block)?.[1] ?? null;
+    out.push({ id, uploader: uploader?.toLowerCase() ?? null });
+  }
+  return out;
+}
+
+/** What an Eporner or Pornhub watch page says of its video: performers, uploader, related list. */
+export function sourcePageIn(source: FullSource, html: string): SourcePage {
+  if (source === "eporner") {
+    const performers = [
+      ...html.matchAll(/class="vit-pornstar[^"]*"><a href="\/pornstar\/[^"]+" title="([^"(]+)/g),
+    ].map((m) => unentity(m[1]!).toLowerCase());
+    const uploader =
+      /class="vit-uploader"><a href="\/profile\/([^/"]+)\//.exec(html)?.[1]?.toLowerCase() ?? null;
+    const at = html.indexOf('id="relateddiv"');
+    const related = at < 0 ? [] : epornerListIn(html.slice(at, at + 200_000));
+    return { performers: [...new Set(performers)], uploader, related };
+  }
+  const stars = html.indexOf("pornstarsWrapper");
+  const starBlock = stars < 0 ? "" : html.slice(stars, html.indexOf("</div>", stars));
+  const performers = [
+    ...starBlock.matchAll(/href="\/pornstar\/[^"]+">[\s\S]*?alt="avatar">\s*([^<]+?)\s*</g),
+  ].map((m) => unentity(m[1]!).toLowerCase());
+  const info = html.indexOf('class="userInfoBlock"');
+  // The channel when it has one (as the related list names uploaders), else the account.
+  const box = info < 0 ? "" : html.slice(info, info + 3000);
+  const uploader =
+    (/href="\/channels\/([^"/?]+)/.exec(box) ??
+      /href="\/(?:users|model|pornstar)\/([^"/?]+)/.exec(box))?.[1]?.toLowerCase() ?? null;
+  const at = html.indexOf('id="relatedVideosListing"');
+  const list = at < 0 ? "" : html.slice(at, html.indexOf("</ul>", at));
+  const related: SourcePage["related"] = [];
+  for (const item of list.split(/(?=<li[^>]+data-video-vkey=)/).slice(1)) {
+    const key = /data-video-vkey="([A-Za-z0-9]{6,24})"/.exec(item)?.[1];
+    if (!key || related.some((x) => x.id === PORNHUB_PREFIX + key)) continue;
+    const by =
+      /class="usernameWrap[^"]*">\s*<a href="\/(?:channels|users|model|pornstar)\/([^"/?]+)/.exec(
+        item,
+      )?.[1];
+    related.push({ id: PORNHUB_PREFIX + key, uploader: by?.toLowerCase() ?? null });
+  }
+  return { performers: [...new Set(performers)], uploader, related };
 }
