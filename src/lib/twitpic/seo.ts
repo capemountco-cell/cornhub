@@ -42,7 +42,7 @@ export function webSite() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_NAME,
-    alternateName: ["Xtube", "xtube.fit"],
+    alternateName: ["Xtube", "X Tube", "Xtube videos", "xtube.fit"],
     description:
       "Xtube is back as a new site: free full-length porn videos in 80 categories and the hottest adult creators on X, ranked live.",
     url: `${SITE}/`,

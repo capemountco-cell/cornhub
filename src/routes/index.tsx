@@ -41,7 +41,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Xtube is back as a new site: free full-length porn videos in 80 categories, plus the hottest adult creators on X, ranked and refreshed live. No sign-up. 18+ only.",
+          "Xtube (X Tube) is back as a new site: free full-length porn videos in 80 categories, plus X clips from the hottest adult creators, ranked and refreshed live. No sign-up. 18+ only.",
       },
       { property: "og:title", content: "Xtube is back — free full-length porn videos" },
       {
@@ -247,6 +247,18 @@ function Ranking() {
             )}
           </>
         )}
+        {/* Plain words about the site, for people (and search engines) asking what Xtube is. */}
+        <p className="mx-auto max-w-2xl px-4 pb-28 pt-10 text-center text-[13px] leading-5 text-muted-foreground">
+          Xtube (X Tube) is back as a new site: free full-length porn videos in{" "}
+          <Link to="/categories" className="underline">
+            80 categories
+          </Link>
+          , and{" "}
+          <Link to="/clips" className="underline">
+            X clips
+          </Link>{" "}
+          from the hottest adult creators, ranked live. No sign-up. 18+ only.
+        </p>
       </section>
       <PlayerDialog videos={videos} index={open} onIndex={setOpen} />
       <div className="mx-auto max-w-6xl px-4 pb-32">

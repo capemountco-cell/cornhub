@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as R2257RouteImport } from './routes/2257'
 import { Route as AaravosRouteImport } from './routes/aaravos'
+import { Route as ClipsRouteImport } from './routes/clips'
 import { Route as DmcaRouteImport } from './routes/dmca'
 import { Route as FeedRouteImport } from './routes/feed'
 import { Route as ReportRouteImport } from './routes/report'
@@ -50,6 +51,11 @@ const R2257Route = R2257RouteImport.update({
 const AaravosRoute = AaravosRouteImport.update({
   id: '/aaravos',
   path: '/aaravos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClipsRoute = ClipsRouteImport.update({
+  id: '/clips',
+  path: '/clips',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DmcaRoute = DmcaRouteImport.update({
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/2257': typeof R2257Route
   '/aaravos': typeof AaravosRoute
+  '/clips': typeof ClipsRoute
   '/dmca': typeof DmcaRoute
   '/feed': typeof FeedRoute
   '/report': typeof ReportRoute
@@ -206,6 +213,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/2257': typeof R2257Route
   '/aaravos': typeof AaravosRoute
+  '/clips': typeof ClipsRoute
   '/dmca': typeof DmcaRoute
   '/feed': typeof FeedRoute
   '/report': typeof ReportRoute
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/2257': typeof R2257Route
   '/aaravos': typeof AaravosRoute
+  '/clips': typeof ClipsRoute
   '/dmca': typeof DmcaRoute
   '/feed': typeof FeedRoute
   '/report': typeof ReportRoute
@@ -267,6 +276,7 @@ export interface FileRouteTypes {
     | '/'
     | '/2257'
     | '/aaravos'
+    | '/clips'
     | '/dmca'
     | '/feed'
     | '/report'
@@ -296,6 +306,7 @@ export interface FileRouteTypes {
     | '/'
     | '/2257'
     | '/aaravos'
+    | '/clips'
     | '/dmca'
     | '/feed'
     | '/report'
@@ -325,6 +336,7 @@ export interface FileRouteTypes {
     | '/'
     | '/2257'
     | '/aaravos'
+    | '/clips'
     | '/dmca'
     | '/feed'
     | '/report'
@@ -355,6 +367,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   R2257Route: typeof R2257Route
   AaravosRoute: typeof AaravosRoute
+  ClipsRoute: typeof ClipsRoute
   DmcaRoute: typeof DmcaRoute
   FeedRoute: typeof FeedRoute
   ReportRoute: typeof ReportRoute
@@ -402,6 +415,13 @@ declare module '@tanstack/react-router' {
       path: '/aaravos'
       fullPath: '/aaravos'
       preLoaderRoute: typeof AaravosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clips': {
+      id: '/clips'
+      path: '/clips'
+      fullPath: '/clips'
+      preLoaderRoute: typeof ClipsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dmca': {
@@ -579,6 +599,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   R2257Route: R2257Route,
   AaravosRoute: AaravosRoute,
+  ClipsRoute: ClipsRoute,
   DmcaRoute: DmcaRoute,
   FeedRoute: FeedRoute,
   ReportRoute: ReportRoute,
