@@ -40,6 +40,8 @@ import {
   type FullVideo,
   categoriesOf,
   categoryBySlug,
+  watchParam,
+  videoIdOf,
 } from "@/lib/twitpic/seo";
 
 /** Topic pages whose name is one of this video's keywords, for links search engines can follow. */
@@ -55,11 +57,13 @@ function topicsFor(v: FullVideo) {
  */
 export const Route = createFileRoute("/e/$id")({
   loader: async ({ params }) => {
+    // The address carries the title's words after the id ("RROB5osdldy-the-busty-inked-ecuadorian").
+    const id = videoIdOf(params.id);
     let video: FullVideo | null = null;
     const browser = typeof window !== "undefined";
-    if (params.id.startsWith("ph-")) {
+    if (id.startsWith("ph-")) {
       // Pornhub's, asked near the visitor: our backend's region is one Pornhub refuses.
-      const edge = await pornhubAtEdge({ data: params.id.slice(3) }).catch(() => null);
+      const edge = await pornhubAtEdge({ data: id.slice(3) }).catch(() => null);
       if (edge?.video && !edge.plays) {
         // Won't play for this visitor (embedding turned off): one that will takes its place.
         if (browser) notePornhubMiss();
@@ -72,7 +76,7 @@ export const Route = createFileRoute("/e/$id")({
             : await fetchFullVideos(titleWords(edge.video.title))
                 .then((vs) => vs.find((v) => v.source !== "pornhub") ?? stand ?? null)
                 .catch(() => stand ?? null);
-        if (alt) throw redirect({ to: "/e/$id", params: { id: alt.id }, replace: true });
+        if (alt) throw redirect({ to: "/e/$id", params: { id: watchParam(alt) }, replace: true });
       } else if (edge?.video) {
         video = edge.video as unknown as FullVideo;
       } else if (edge && browser) {
@@ -81,7 +85,7 @@ export const Route = createFileRoute("/e/$id")({
       }
     } else {
       try {
-        video = await fetchFullVideo(params.id);
+        video = await fetchFullVideo(id);
       } catch {
         // The source can't answer just now: the same video elsewhere, or the closest, stands in.
       }
@@ -90,13 +94,18 @@ export const Route = createFileRoute("/e/$id")({
       // Gone (or its source is down): never a "no longer available" page. The same video at
       // another source when its title is known, else the most relevant one, takes its place.
       const stand = await fetchFullReplacement(
-        params.id,
-        browser ? rememberedFull(params.id) : null,
+        id,
+        browser ? rememberedFull(id) : null,
         browser ? contentParams(readSettings()).pair : undefined,
       );
-      if (stand) throw redirect({ to: "/e/$id", params: { id: stand.id }, replace: true });
+      if (stand) throw redirect({ to: "/e/$id", params: { id: watchParam(stand) }, replace: true });
       markUpstreamDown();
       throw redirect({ to: "/", replace: true });
+    }
+    // An old or bare address (just the id, or older words) moves for good to the one with the title.
+    const named = watchParam(video);
+    if (params.id !== named) {
+      throw redirect({ to: "/e/$id", params: { id: named }, replace: true, statusCode: 301 });
     }
     const first = video.keywords.find((k) => k.length > 2) ?? "";
     const related = await fetchFullVideos(first)
@@ -125,7 +134,7 @@ export const Route = createFileRoute("/e/$id")({
         { property: "og:type", content: "video.other" },
         { property: "og:image", content: v.thumb },
       ],
-      links: [canonical(`/e/${params.id}`)],
+      links: [canonical(`/e/${watchParam(v)}`)],
       scripts: [jsonLd(fullVideoObject(v))],
     };
   },

@@ -32,6 +32,7 @@ import { Route as GifIdRouteImport } from './routes/gif/$id'
 import { Route as GifsIndexRouteImport } from './routes/gifs/index'
 import { Route as GifsTagRouteImport } from './routes/gifs/$tag'
 import { Route as SCodeRouteImport } from './routes/s/$code'
+import { Route as StarIndexRouteImport } from './routes/star/index'
 import { Route as StarSlugRouteImport } from './routes/star/$slug'
 import { Route as StarsIndexRouteImport } from './routes/stars/index'
 import { Route as StarsLetterRouteImport } from './routes/stars/$letter'
@@ -157,6 +158,11 @@ const SCodeRoute = SCodeRouteImport.update({
   path: '/s/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StarIndexRoute = StarIndexRouteImport.update({
+  id: '/star/',
+  path: '/star/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StarSlugRoute = StarSlugRouteImport.update({
   id: '/star/$slug',
   path: '/star/$slug',
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/articles/': typeof ArticlesIndexRoute
   '/categories/': typeof CategoriesIndexRoute
   '/gifs/': typeof GifsIndexRoute
+  '/star/': typeof StarIndexRoute
   '/stars/': typeof StarsIndexRoute
   '/trending/': typeof TrendingIndexRoute
   '/trends/': typeof TrendsIndexRoute
@@ -267,6 +274,7 @@ export interface FileRoutesByTo {
   '/articles': typeof ArticlesIndexRoute
   '/categories': typeof CategoriesIndexRoute
   '/gifs': typeof GifsIndexRoute
+  '/star': typeof StarIndexRoute
   '/stars': typeof StarsIndexRoute
   '/trending': typeof TrendingIndexRoute
   '/trends': typeof TrendsIndexRoute
@@ -302,6 +310,7 @@ export interface FileRoutesById {
   '/articles/': typeof ArticlesIndexRoute
   '/categories/': typeof CategoriesIndexRoute
   '/gifs/': typeof GifsIndexRoute
+  '/star/': typeof StarIndexRoute
   '/stars/': typeof StarsIndexRoute
   '/trending/': typeof TrendingIndexRoute
   '/trends/': typeof TrendsIndexRoute
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/articles/'
     | '/categories/'
     | '/gifs/'
+    | '/star/'
     | '/stars/'
     | '/trending/'
     | '/trends/'
@@ -372,6 +382,7 @@ export interface FileRouteTypes {
     | '/articles'
     | '/categories'
     | '/gifs'
+    | '/star'
     | '/stars'
     | '/trending'
     | '/trends'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/articles/'
     | '/categories/'
     | '/gifs/'
+    | '/star/'
     | '/stars/'
     | '/trending/'
     | '/trends/'
@@ -441,6 +453,7 @@ export interface RootRouteChildren {
   ArticlesIndexRoute: typeof ArticlesIndexRoute
   CategoriesIndexRoute: typeof CategoriesIndexRoute
   GifsIndexRoute: typeof GifsIndexRoute
+  StarIndexRoute: typeof StarIndexRoute
   StarsIndexRoute: typeof StarsIndexRoute
   TrendingIndexRoute: typeof TrendingIndexRoute
   TrendsIndexRoute: typeof TrendsIndexRoute
@@ -609,6 +622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/star/': {
+      id: '/star/'
+      path: '/star'
+      fullPath: '/star/'
+      preLoaderRoute: typeof StarIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/star/$slug': {
       id: '/star/$slug'
       path: '/star/$slug'
@@ -705,6 +725,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArticlesIndexRoute: ArticlesIndexRoute,
   CategoriesIndexRoute: CategoriesIndexRoute,
   GifsIndexRoute: GifsIndexRoute,
+  StarIndexRoute: StarIndexRoute,
   StarsIndexRoute: StarsIndexRoute,
   TrendingIndexRoute: TrendingIndexRoute,
   TrendsIndexRoute: TrendsIndexRoute,

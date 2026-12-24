@@ -14,6 +14,7 @@ import {
   compactCount,
   plainText,
   type TrendingPeriod,
+  watchParam,
 } from "@/lib/twitpic/seo";
 import type { Video } from "@/lib/twitpic/types";
 import type { FullVideo } from "@/lib/twitpic/api";
@@ -133,11 +134,11 @@ export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
             #{rank}
           </span>
         </div>
-        <h2 className="mt-2 line-clamp-2 text-[14px] font-semibold leading-5">
+        <h2 className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-4">
           {text || `Video by ${v.author.name}`}
         </h2>
       </Link>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">
+      <p className="mt-0.5 text-[11px] text-muted-foreground">
         <Link
           to="/creator/$handle"
           params={{ handle: v.author.handle }}
@@ -217,7 +218,7 @@ export function FullThumb({
  * length, or a tall crop of it (`tall`) to sit in the home grid.
  */
 export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: boolean }) {
-  const path = `/e/${v.id}`;
+  const path = `/e/${watchParam(v)}`;
   // Its watch page is on the way (the router is loading it), so the tap shows at once.
   const routing = useRouterState({
     select: (st) => st.isLoading && st.location.pathname === path,
@@ -234,7 +235,7 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
     <article>
       <Link
         to="/e/$id"
-        params={{ id: v.id }}
+        params={{ id: watchParam(v) }}
         // Starts fetching the video as the finger lands (or the pointer rests), before the tap ends.
         preload="intent"
         onClick={(e) => {
@@ -264,11 +265,13 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
           )}
         </div>
         {!tall && (
-          <h3 className="mt-2 line-clamp-2 text-[14px] font-semibold leading-5">{v.title}</h3>
+          <h3 className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-4">{v.title}</h3>
         )}
       </Link>
       {!tall && (
-        <p className="mt-0.5 text-[13px] text-muted-foreground">{compactCount(v.views)} views</p>
+        <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          {compactCount(v.views)} views
+        </p>
       )}
     </article>
   );
