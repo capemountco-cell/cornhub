@@ -14,6 +14,32 @@ export const getPerformer = createServerFn({ method: "GET" })
     return performerBySlug(slug);
   });
 
+/**
+ * Their profile picture from their Pornhub page (the avatar it shows), for a tribute. Read at the
+ * edge, where Pornhub answers; null when it has none or can't be reached in time.
+ */
+export const getPortrait = createServerFn({ method: "GET" })
+  .validator((slug: string) => {
+    if (!/^[a-z0-9-]{2,80}$/.test(slug)) throw new Error("Bad slug");
+    return slug;
+  })
+  .handler(async ({ data: slug }): Promise<string | null> => {
+    try {
+      const res = await fetch(`https://www.pornhub.com/pornstar/${slug}`, {
+        headers: { "user-agent": "Mozilla/5.0", "accept-language": "en-US" },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) return null;
+      const html = await res.text();
+      const m = /id="getAvatar"[^>]*\ssrc="(https:\/\/ei\.phncdn\.com\/[^"]+\.jpg)"/.exec(html);
+      // Pornhub's stand-in for a performer with no picture of their own.
+      const src = m?.[1];
+      return src && !src.includes("/default/") ? src : null;
+    } catch {
+      return null;
+    }
+  });
+
 /** Whether a video is theirs: their full name in its title, tags or performer list. */
 export function isTheirs(
   name: string,

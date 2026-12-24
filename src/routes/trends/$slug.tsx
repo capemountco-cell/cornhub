@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
-import { SeoPage } from "@/components/twitpic/SeoPage";
+import { SeoPage, RuledHeading } from "@/components/twitpic/SeoPage";
 import {
   TREND_MIN_VIDEOS,
   canonical,
@@ -83,7 +83,7 @@ function TrendPage() {
     >
       {trend.news.length > 0 && (
         <section className="mt-5">
-          <h2 className="text-[17px] font-bold">In the news</h2>
+          <RuledHeading>In the news</RuledHeading>
           <ul className="mt-2 space-y-2">
             {trend.news.map((n) => (
               <li key={n.url} className="text-[15px] leading-6">
