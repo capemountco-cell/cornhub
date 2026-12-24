@@ -9,7 +9,7 @@ import { Segmented } from "@/components/twitpic/Segmented";
 import { PlayerDialog } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, pillButton } from "@/components/twitpic/StatusMessage";
 import { VideoTile } from "@/components/twitpic/VideoTile";
-import { fetchFeed, fetchFull } from "@/lib/twitpic/api";
+import { fetchFeed, fetchFull, fetchFullTop } from "@/lib/twitpic/api";
 import { readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 import { SortMenu } from "@/components/twitpic/SortMenu";
 import { contentKey, updateSettings, useSettings } from "@/lib/twitpic/settings";
@@ -127,17 +127,26 @@ function Ranking() {
     refetchOnWindowFocus: fullOrder === "latest",
     retry: 1,
   });
+  // On 24h/3d/7d, what Xtube's own viewers watched most in that window comes first; the sources'
+  // weekly top fills the rest.
+  const ownTop = useQuery({
+    queryKey: ["full-top", range, contentKey(content)],
+    queryFn: ({ signal }) => fetchFullTop(range as "24h" | "3d" | "7d", signal),
+    enabled: fullOrder !== "latest",
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
   const fullVideos = useMemo(() => {
     const seen = new Set<string>();
-    return (full.data?.pages ?? [])
-      .flatMap((pg) => pg.videos)
-      .filter(
-        (v) =>
-          (fullOrder !== "latest" || readableTitle(v.title) || v.views >= POPULAR_VIEWS) &&
-          !seen.has(v.id) &&
-          !!seen.add(v.id),
-      );
-  }, [full.data, fullOrder]);
+    const own = fullOrder !== "latest" ? (ownTop.data ?? []) : [];
+    const sources = (full.data?.pages ?? []).flatMap((pg) => pg.videos);
+    return [...own, ...sources].filter(
+      (v) =>
+        (fullOrder !== "latest" || readableTitle(v.title) || v.views >= POPULAR_VIEWS) &&
+        !seen.has(v.id) &&
+        !!seen.add(v.id),
+    );
+  }, [full.data, fullOrder, ownTop.data]);
   // Enough full videos for their share of the tiles: the next page once the ranking's pass them.
   useEffect(() => {
     if (

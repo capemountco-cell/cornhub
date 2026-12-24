@@ -238,7 +238,7 @@ export async function fetchForYou(
 }
 
 export type TasteEvent = {
-  kind: "watch" | "skip" | "like" | "unlike" | "share" | "open_x" | "search";
+  kind: "view" | "watch" | "skip" | "like" | "unlike" | "share" | "open_x" | "search";
   id?: string;
   value?: number;
   q?: string;
@@ -397,6 +397,18 @@ export async function fetchFull(
     fetchPornhub(u, signal),
   ]);
   return { ...ep, videos: interleave(ep.videos, ph) };
+}
+
+/** The full videos Xtube's own viewers watched most in a window (24h, 3d, 7d), most first. */
+export async function fetchFullTop(
+  range: "24h" | "3d" | "7d",
+  signal?: AbortSignal,
+): Promise<FullVideo[]> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "full_top");
+  u.searchParams.set("range", range);
+  withContent(u);
+  return (await get<{ videos: FullVideo[] }>(u.toString(), signal)).videos ?? [];
 }
 
 /**

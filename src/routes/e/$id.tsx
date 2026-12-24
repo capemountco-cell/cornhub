@@ -150,6 +150,8 @@ function FullWatchPage() {
   useEffect(() => {
     if (!v) return;
     rememberFull(v);
+    // Opening it counts as a view (Xtube's own ranking of the most watched); 20 s, as a watch.
+    track({ kind: "view", id: v.id });
     const t = setTimeout(() => track({ kind: "watch", id: v.id, value: 1 }), 20_000);
     return () => clearTimeout(t);
   }, [v]);
