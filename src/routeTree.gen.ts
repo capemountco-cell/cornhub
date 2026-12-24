@@ -20,6 +20,7 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ApiPhRouteImport } from './routes/api/ph'
 import { Route as ArticlesIndexRouteImport } from './routes/articles/index'
 import { Route as ArticlesWeekRouteImport } from './routes/articles/$week'
 import { Route as CategoriesIndexRouteImport } from './routes/categories/index'
@@ -89,6 +90,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPhRoute = ApiPhRouteImport.update({
+  id: '/api/ph',
+  path: '/api/ph',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArticlesIndexRoute = ArticlesIndexRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/ph': typeof ApiPhRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
@@ -207,6 +214,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/ph': typeof ApiPhRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/ph': typeof ApiPhRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
@@ -266,6 +275,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/ph'
     | '/articles/$week'
     | '/category/$slug'
     | '/creator/$handle'
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/ph'
     | '/articles/$week'
     | '/category/$slug'
     | '/creator/$handle'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/ph'
     | '/articles/$week'
     | '/category/$slug'
     | '/creator/$handle'
@@ -351,6 +363,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ApiPhRoute: typeof ApiPhRoute
   ArticlesWeekRoute: typeof ArticlesWeekRoute
   CategorySlugRoute: typeof CategorySlugRoute
   CreatorHandleRoute: typeof CreatorHandleRoute
@@ -445,6 +458,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ph': {
+      id: '/api/ph'
+      path: '/api/ph'
+      fullPath: '/api/ph'
+      preLoaderRoute: typeof ApiPhRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/articles/': {
@@ -567,6 +587,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ApiPhRoute: ApiPhRoute,
   ArticlesWeekRoute: ArticlesWeekRoute,
   CategorySlugRoute: CategorySlugRoute,
   CreatorHandleRoute: CreatorHandleRoute,

@@ -1864,6 +1864,32 @@ async function fullShowable(v: FullVideo): Promise<boolean> {
   return safe && plays;
 }
 
+/**
+ * POST ?action=full_vet {videos:[{id,thumb}]}: which Pornhub videos pass the thumbnail check
+ * (no one who looks under age). xtube.fit's own server fetches Pornhub for viewers where Pornhub
+ * serves them, and shows only the videos this answers for. Pornhub ids and pictures only, 40 at most.
+ */
+async function fullVet(req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as { videos?: unknown } | null;
+  const list = (Array.isArray(body?.videos) ? body.videos : []).slice(0, 40) as {
+    id?: unknown;
+    thumb?: unknown;
+  }[];
+  const asked = list
+    .map((x) => ({ id: String(x?.id ?? ""), thumb: String(x?.thumb ?? "") }))
+    .filter((x) => {
+      if (!/^ph-[A-Za-z0-9]{6,24}$/.test(x.id)) return false;
+      try {
+        const u = new URL(x.thumb);
+        return u.protocol === "https:" && u.hostname.endsWith(".phncdn.com");
+      } catch {
+        return false;
+      }
+    });
+  const ok = await Promise.all(asked.map((x) => fullThumbSafe(x as unknown as FullVideo)));
+  return json({ ok: asked.filter((_, i) => ok[i]).map((x) => x.id) });
+}
+
 /** Which source an API address belongs to. */
 const sourceOf = (url: string): FullSource => (url.startsWith(PORNHUB_API) ? "pornhub" : "eporner");
 
@@ -5675,6 +5701,8 @@ Deno.serve(async (req) => {
           return await vote(req);
         case "search":
           return await search(req);
+        case "full_vet":
+          return await fullVet(req);
         case "refresh":
           return await paidRefresh(req);
         case "unlock":
