@@ -22,11 +22,18 @@ type PerformerPage = StarPage & { performer: Performer | null; full: FullVideo[]
 /** Fewer of their full videos than this, and no X videos: the page stays out of search results. */
 const PERFORMER_MIN_FULL = 4;
 
+/**
+ * How long a performer's page waits for their videos. The first search for a name has every
+ * thumbnail checked, which can take a while; cut short, the page showed none (and stayed out of
+ * search results). Once checked, the same search answers at once.
+ */
+const FULL_WAIT_MS = 25_000;
+
 /** Their full-length videos: searched by name, kept only where the name is theirs (title, tags). */
 async function fullOf(name: string): Promise<FullVideo[]> {
   const pages = await Promise.allSettled([
-    fetchFullVideos(name, 1, "all"),
-    fetchFullVideos(name, 2, "all"),
+    fetchFullVideos(name, 1, "all", FULL_WAIT_MS),
+    fetchFullVideos(name, 2, "all", FULL_WAIT_MS),
   ]);
   const seen = new Set<string>();
   return pages
@@ -103,7 +110,15 @@ export const Route = createFileRoute("/star/$slug")({
 
 function StarRoute() {
   const data = Route.useLoaderData();
-  const { star, videos, full, performer } = data;
+  const { star, videos, performer } = data;
+  // None came in time on the server: the browser asks again (the search is checked by then).
+  const again = useQuery({
+    queryKey: ["star-full", star.slug],
+    queryFn: () => fullOf(star.name),
+    enabled: data.full.length === 0,
+    staleTime: 10 * 60_000,
+  });
+  const full = data.full.length ? data.full : (again.data ?? []);
   const born = longDate(performer?.born ?? null);
   const died = longDate(performer?.died ?? null);
   const blurb = performer?.died
@@ -114,7 +129,11 @@ function StarRoute() {
       heading={headingOf(data)}
       blurb={blurb}
       videos={videos}
-      empty={full.length ? "" : "Their videos couldn't be loaded just now. Try again in a minute."}
+      empty={
+        full.length || again.isFetching
+          ? ""
+          : "Their videos couldn't be loaded just now. Try again in a minute."
+      }
       after={
         <>
           {performer?.wiki && (
@@ -138,6 +157,9 @@ function StarRoute() {
         </>
       }
     >
+      {again.isFetching && !full.length && (
+        <p className="mt-6 text-[14px] text-muted-foreground">Loading their videos…</p>
+      )}
       {full.length > 0 && (
         <section className="mt-6">
           <h2 className="text-[17px] font-bold">Full-length videos</h2>

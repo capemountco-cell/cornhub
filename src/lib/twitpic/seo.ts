@@ -175,8 +175,8 @@ export function isTrendingPeriod(p: string): p is TrendingPeriod {
   return p in TRENDING;
 }
 
-async function getJSON<T>(url: string): Promise<T> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+async function getJSON<T>(url: string, timeoutMs = 8000): Promise<T> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as T;
 }
@@ -378,6 +378,8 @@ export async function fetchFullVideos(
   q: string,
   page = 1,
   pair: FullPair = "straight",
+  /** How long to wait: a search no one has made yet has every thumbnail checked first. */
+  timeoutMs = 8000,
 ): Promise<FullVideo[]> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "full");
@@ -386,7 +388,7 @@ export async function fetchFullVideos(
   u.searchParams.set("page", String(page));
   u.searchParams.set("adult", "show");
   u.searchParams.set("pair", pair);
-  return (await getJSON<{ videos: FullVideo[] }>(u.toString())).videos ?? [];
+  return (await getJSON<{ videos: FullVideo[] }>(u.toString(), timeoutMs)).videos ?? [];
 }
 
 /** One full video for its watch page; null once its source removed it (or it isn't safe to show). */
