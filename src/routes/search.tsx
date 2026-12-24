@@ -176,7 +176,6 @@ function SearchPage() {
     const t = setTimeout(() => setWaitedOut(true), 8000);
     return () => clearTimeout(t);
   }, [q, sort]);
-  const fullWaiting = fullRes.isPending && fullRes.fetchStatus !== "idle" && !waitedOut;
   // A search fills at least three pages of full videos straight away (about 50), not one.
   const fullPages = fullRes.data?.pages.length ?? 0;
   useEffect(() => {
@@ -184,8 +183,13 @@ function SearchPage() {
       void fullRes.fetchNextPage();
   }, [fullPages, fullRes]);
   // Nothing to show yet while full videos are still on their way: the skeleton stays.
+  // "No results" only once both searches have finished and found nothing: never while one hasn't
+  // started yet (the first moment of a page) or is still going.
+  const settled = !res.isPending && !res.isFetching && !fullRes.isPending && !fullRes.isFetching;
+  const empty = !!q.trim() && results.length === 0 && settled;
   const waiting =
-    !!q.trim() && (res.isPending || fullWaiting || (!results.length && fullRes.isFetching));
+    !!q.trim() &&
+    (res.isPending || (fullRes.isPending && !waitedOut) || (results.length === 0 && !empty));
   // Shown, but more full videos are still coming: skeleton tiles hold their places.
   const loadingMore = !waiting && !!q.trim() && fullRes.isFetching;
 
@@ -264,9 +268,9 @@ function SearchPage() {
               ))}
             </div>
           </div>
-        ) : res.isError && !fullVideos.length && !fullWaiting ? (
+        ) : empty && res.isError ? (
           <StatusMessage title="Search didn't work">{res.error.message}</StatusMessage>
-        ) : !waiting && results.length === 0 ? (
+        ) : empty ? (
           <StatusMessage title={`No videos for “${q}”`}>
             Try a different word or a broader topic.
           </StatusMessage>
