@@ -44,6 +44,8 @@ export const Route = createFileRoute("/sitemap.xml")({
             ? [
                 entry("/categories", now, "weekly", "0.8"),
                 ...CATEGORIES.map((c) => entry(`/category/${c.slug}`, now, "daily", "0.8")),
+                entry("/gifs", now, "daily", "0.8"),
+                ...CATEGORIES.map((c) => entry(`/gifs/${c.slug}`, now, "daily", "0.7")),
               ]
             : []),
           ...(ADULT_SITE || (data.stars ?? []).length
