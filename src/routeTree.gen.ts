@@ -23,6 +23,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiNewsDeathsRouteImport } from './routes/api/news-deaths'
 import { Route as ApiPhRouteImport } from './routes/api/ph'
+import { Route as ApiSourceRelatedRouteImport } from './routes/api/source-related'
 import { Route as ArticlesIndexRouteImport } from './routes/articles/index'
 import { Route as ArticlesWeekRouteImport } from './routes/articles/$week'
 import { Route as CategoriesIndexRouteImport } from './routes/categories/index'
@@ -112,6 +113,11 @@ const ApiNewsDeathsRoute = ApiNewsDeathsRouteImport.update({
 const ApiPhRoute = ApiPhRouteImport.update({
   id: '/api/ph',
   path: '/api/ph',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSourceRelatedRoute = ApiSourceRelatedRouteImport.update({
+  id: '/api/source-related',
+  path: '/api/source-related',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArticlesIndexRoute = ArticlesIndexRouteImport.update({
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/api/news-deaths': typeof ApiNewsDeathsRoute
   '/api/ph': typeof ApiPhRoute
+  '/api/source-related': typeof ApiSourceRelatedRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/api/news-deaths': typeof ApiNewsDeathsRoute
   '/api/ph': typeof ApiPhRoute
+  '/api/source-related': typeof ApiSourceRelatedRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
@@ -303,6 +311,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/api/news-deaths': typeof ApiNewsDeathsRoute
   '/api/ph': typeof ApiPhRoute
+  '/api/source-related': typeof ApiSourceRelatedRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
   '/creator/$handle': typeof CreatorHandleRoute
@@ -341,6 +350,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/news-deaths'
     | '/api/ph'
+    | '/api/source-related'
     | '/articles/$week'
     | '/category/$slug'
     | '/creator/$handle'
@@ -377,6 +387,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/news-deaths'
     | '/api/ph'
+    | '/api/source-related'
     | '/articles/$week'
     | '/category/$slug'
     | '/creator/$handle'
@@ -413,6 +424,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/news-deaths'
     | '/api/ph'
+    | '/api/source-related'
     | '/articles/$week'
     | '/category/$slug'
     | '/creator/$handle'
@@ -450,6 +462,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ApiNewsDeathsRoute: typeof ApiNewsDeathsRoute
   ApiPhRoute: typeof ApiPhRoute
+  ApiSourceRelatedRoute: typeof ApiSourceRelatedRoute
   ArticlesWeekRoute: typeof ArticlesWeekRoute
   CategorySlugRoute: typeof CategorySlugRoute
   CreatorHandleRoute: typeof CreatorHandleRoute
@@ -570,6 +583,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ph'
       fullPath: '/api/ph'
       preLoaderRoute: typeof ApiPhRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/source-related': {
+      id: '/api/source-related'
+      path: '/api/source-related'
+      fullPath: '/api/source-related'
+      preLoaderRoute: typeof ApiSourceRelatedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/articles/': {
@@ -730,6 +750,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ApiNewsDeathsRoute: ApiNewsDeathsRoute,
   ApiPhRoute: ApiPhRoute,
+  ApiSourceRelatedRoute: ApiSourceRelatedRoute,
   ArticlesWeekRoute: ArticlesWeekRoute,
   CategorySlugRoute: CategorySlugRoute,
   CreatorHandleRoute: CreatorHandleRoute,

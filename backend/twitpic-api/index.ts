@@ -48,6 +48,7 @@ import {
   captionTags,
   epornerSearchUrl,
   fullIdParts,
+  fullDanger,
   interleaveFull,
   relatedTerms,
   relatedQueries,
@@ -2072,16 +2073,32 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
   try {
     // The page sends what it shows of the video, for when its source can't be asked just now
     // (Pornhub paused after refusing us): the picks then still follow the video.
-    const seed = (await fullOne(p.get("id") ?? "").catch(() => null)) ?? seedFromPage(p);
-    if (!seed) return json({ error: "Video not found" }, 404);
+    const id = p.get("id") ?? "";
+    // What the video's own page says (its performers, uploader and related list), read meanwhile.
+    const fromSource = sourceRelated(id);
+    const found = (await fullOne(id).catch(() => null)) ?? seedFromPage(p);
+    if (!found) return json({ error: "Video not found" }, 404);
     const device = deviceOf(req);
-    const [seen, taste] = await Promise.all([
-      fullLook(seed),
+    const [seen, taste, src] = await Promise.all([
+      fullLook(found),
       device ? tasteOf(device) : Promise.resolve(new Map<string, number>()),
+      fromSource,
     ]);
+    // Eporner's API doesn't name performers: its page does.
+    const seed =
+      !found.performers?.length && src?.performers.length
+        ? { ...found, performers: src.performers.slice(0, 4) }
+        : found;
     const queries = relatedQueries(seed, seen);
-    const pages = await Promise.allSettled(queries.map((q) => fullBoth(q, pair, "relevant", 1)));
-    const pool = pages.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    const [pages, picked] = await Promise.all([
+      Promise.allSettled(queries.map((q) => fullBoth(q, pair, "relevant", 1))),
+      sourcePicks(src, pair),
+    ]);
+    const pool = [...picked, ...pages.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
+    // The source's own picks lead (its first ones most), and the same uploader's videos.
+    const boost = new Map<string, number>();
+    src?.related.forEach((v, i) => boost.set(v.id, Math.max(0.8, 2.5 - i * 0.1)));
+    for (const v of src?.same ?? []) boost.set(v, (boost.get(v) ?? 0) + 1.5);
     // Too few with the video's defining traits (Asian, BBW, ebony…): search for those too.
     if (pool.filter((v) => v.id !== seed.id && hasTraitsOf(seed, v)).length < 8) {
       const more = await Promise.allSettled(
@@ -2089,13 +2106,82 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
       );
       pool.push(...more.flatMap((r) => (r.status === "fulfilled" ? r.value : [])));
     }
-    const videos = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 12);
+    const videos = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 12, boost);
     // Personal (taste) answers aren't shared through caches.
     return json({ videos, seen, queries }, 200, device ? 0 : 300);
   } catch (e) {
     console.error("full related", String(e));
     return json({ error: "Related videos are unavailable right now." }, 502);
   }
+}
+
+type SourceRelated = {
+  performers: string[];
+  related: FullVideo[];
+  uploads: FullVideo[];
+  same: string[];
+};
+
+/**
+ * What a full video's own page on its source says of it (performers, the source's related videos,
+ * the uploader's), read by xtube.fit at the edge: Pornhub doesn't answer this region. Kept 6 hours;
+ * null when it can't be read in time.
+ */
+async function sourceRelated(id: string): Promise<SourceRelated | null> {
+  if (!fullIdParts(id)) return null;
+  return await cached(`srcrel|${id}`, 6 * 3_600_000, 6 * 3_600_000, async () => {
+    const r = await fetch(`https://xtube.fit/api/source-related?id=${encodeURIComponent(id)}`, {
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!r.ok) throw new Error(`source related ${r.status}`);
+    const b = (await r.json()) as Partial<SourceRelated>;
+    const list = (x: unknown) => (Array.isArray(x) ? (x as FullVideo[]) : []);
+    const names = (x: unknown) =>
+      Array.isArray(x)
+        ? x.filter((n): n is string => typeof n === "string" && n.length > 2 && n.length <= 60)
+        : [];
+    return {
+      performers: names(b.performers).map((n) => n.toLowerCase()),
+      related: list(b.related).filter(fromSourceOk),
+      uploads: list(b.uploads).filter(fromSourceOk),
+      same: names(b.same),
+    };
+  }).catch((e) => {
+    console.error("source related", String(e));
+    return null;
+  });
+}
+
+/** A video the relay sent: its id, player and picture on the sources' own hosts only. */
+function fromSourceOk(v: FullVideo): boolean {
+  if (!v || typeof v !== "object" || typeof v.title !== "string") return false;
+  const parts = fullIdParts(String(v.id));
+  if (!parts || parts[0] !== v.source) return false;
+  const host = (u: unknown) => {
+    try {
+      return new URL(String(u)).hostname;
+    } catch {
+      return "";
+    }
+  };
+  const embedOk =
+    v.source === "pornhub"
+      ? v.embed === `https://www.pornhub.com/embed/${parts[1]}`
+      : v.embed === `https://www.eporner.com/embed/${parts[1]}/`;
+  return (
+    embedOk &&
+    /(^|\.)(phncdn\.com|eporner\.com)$/.test(host(v.thumb)) &&
+    Array.isArray(v.keywords) &&
+    !fullDanger(v.title, v.keywords)
+  );
+}
+
+/** The source's picks and the uploader's videos that fit the pairing and pass our checks. */
+async function sourcePicks(src: SourceRelated | null, pair: Pairing): Promise<FullVideo[]> {
+  if (!src) return [];
+  const all = [...src.related, ...src.uploads].filter((v) => fullFitsPairing(v, pair));
+  const ok = await Promise.all(all.map((v) => fullShowable(v).catch(() => false)));
+  return all.filter((_, i) => ok[i]);
 }
 
 /** The video a watch page describes (id, title, tags, thumbnail), when it is one of ours to look up. */
