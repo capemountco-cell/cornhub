@@ -179,6 +179,8 @@ function SearchPage() {
   // Nothing to show yet while full videos are still on their way: the skeleton stays.
   const waiting =
     !!q.trim() && (res.isPending || fullWaiting || (!results.length && fullRes.isFetching));
+  // Shown, but more full videos are still coming: skeleton tiles hold their places.
+  const loadingMore = !waiting && !!q.trim() && fullRes.isFetching;
 
   return (
     <AppShell>
@@ -271,7 +273,9 @@ function SearchPage() {
                     ? "Searching…"
                     : (fullTotal ?? 0) > fullVideos.length
                       ? `${(videos.length + (fullTotal ?? 0)).toLocaleString()}+ videos`
-                      : `${results.length} video${results.length === 1 ? "" : "s"}`}{" "}
+                      : loadingMore
+                        ? `${results.length}+ videos`
+                        : `${results.length} video${results.length === 1 ? "" : "s"}`}{" "}
                   · {SEARCH_SORTS.find((x) => x.id === sort)?.heading}
                 </p>
               </div>
@@ -301,29 +305,37 @@ function SearchPage() {
               <div
                 aria-busy="true"
                 aria-label="Searching"
-                className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4"
+                className="mt-3 grid grid-cols-2 items-start gap-x-2 gap-y-4 sm:gap-x-4 sm:gap-y-6 md:grid-cols-3 lg:grid-cols-4"
               >
                 {Array.from({ length: 8 }, (_, i) => (
-                  <div key={i} className="aspect-[9/16] animate-pulse rounded-2xl bg-surface" />
+                  <div key={i} aria-hidden="true">
+                    <div className="aspect-video animate-pulse rounded-lg bg-surface" />
+                    <div className="mt-2 h-3 w-11/12 animate-pulse rounded bg-surface" />
+                    <div className="mt-1.5 h-2.5 w-1/3 animate-pulse rounded bg-surface" />
+                  </div>
                 ))}
               </div>
             ) : (
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 items-start gap-x-2 gap-y-4 sm:gap-x-4 sm:gap-y-6 md:grid-cols-3 lg:grid-cols-4">
                 {results.map((r) =>
                   r.kind === "own" ? (
                     <VideoTile key={r.video.id} video={r.video} onOpen={() => setOpen(r.index)} />
                   ) : (
-                    <FullTile key={`e:${r.video.id}`} video={r.video} tall />
+                    <FullTile key={`e:${r.video.id}`} video={r.video} />
                   ),
                 )}
+                {loadingMore &&
+                  Array.from({ length: results.length % 2 ? 5 : 4 }, (_, i) => (
+                    <div key={`sk${i}`} aria-hidden="true">
+                      <div className="aspect-video animate-pulse rounded-lg bg-surface" />
+                      <div className="mt-2 h-3 w-11/12 animate-pulse rounded bg-surface" />
+                      <div className="mt-1.5 h-2.5 w-1/3 animate-pulse rounded bg-surface" />
+                    </div>
+                  ))}
               </div>
             )}
+            {loadingMore && <span className="sr-only">Loading more videos</span>}
             <div ref={moreRef} aria-hidden="true" className="h-px" />
-            {fullRes.isFetchingNextPage && (
-              <div className="grid place-items-center py-8">
-                <Spinner label="Loading more videos" />
-              </div>
-            )}
           </>
         )}
       </section>
