@@ -26,6 +26,8 @@ import { parseRange, parseSort } from "../../backend/twitpic-api/parse.ts";
  */
 /** Watched this often, a new upload shows on New whatever its title. */
 const POPULAR_VIEWS = 1000;
+/** Full videos the feed loads before anything else: a few screens' worth. */
+const FULL_SCREEN = 24;
 
 function readableTitle(t: string): boolean {
   return (t.match(/\b[A-Za-z][a-z]{2,}\b/g)?.length ?? 0) >= 3;
@@ -147,17 +149,23 @@ function Ranking() {
         !!seen.add(v.id),
     );
   }, [full.data, fullOrder, ownTop.data]);
-  // Enough full videos for their share of the tiles: the next page once the ranking's pass them.
+  // A screenful of full videos before anything else.
   useEffect(() => {
-    if (
-      fullVideos.length <= videos.length * (range === "live" ? 2 : 1) &&
-      full.hasNextPage &&
-      !full.isFetchingNextPage
-    )
+    if (fullVideos.length < FULL_SCREEN && full.hasNextPage && !full.isFetchingNextPage)
       void full.fetchNextPage();
-  }, [fullVideos.length, videos.length, full, range]);
-  const perOwn = range === "live" ? 2 : 1;
-  const tiles = useMemo(() => everyOther(videos, fullVideos, perOwn), [videos, fullVideos, perOwn]);
+  }, [fullVideos.length, full]);
+  // Videos from X change far more slowly than the sources' uploads: shown, every visit would open
+  // on the same ones for days. They only fill in when the full videos run short (a source down,
+  // or the end of its list); /clips has them all.
+  const xFills =
+    full.isError ||
+    (!full.isPending && !full.hasNextPage) ||
+    (full.isSuccess && fullVideos.length < FULL_SCREEN && !full.isFetching);
+  const tiles = useMemo(
+    () => everyOther(xFills ? videos : [], fullVideos, Number.MAX_SAFE_INTEGER),
+    [xFills, videos, fullVideos],
+  );
+  const noFull = fullVideos.length === 0;
 
   return (
     <AppShell
@@ -199,11 +207,11 @@ function Ranking() {
           </div>
         </div>
 
-        {q.isPending ? (
+        {noFull && (q.isPending || full.isPending) ? (
           <div className="grid min-h-[60vh] place-items-center">
             <Spinner size={40} label="Loading videos" />
           </div>
-        ) : q.isError ? (
+        ) : noFull && q.isError ? (
           <StatusMessage
             title="Couldn't load the ranking"
             action={
@@ -214,7 +222,7 @@ function Ranking() {
           >
             {q.error.message}
           </StatusMessage>
-        ) : videos.length === 0 && all.length > 0 ? (
+        ) : noFull && videos.length === 0 && all.length > 0 ? (
           <StatusMessage
             title="No tall videos here yet"
             action={
@@ -230,7 +238,7 @@ function Ranking() {
             None of the videos loaded so far are vertical. Try another time range, or turn off Tall
             videos only.
           </StatusMessage>
-        ) : videos.length === 0 ? (
+        ) : noFull && videos.length === 0 ? (
           <StatusMessage
             title={first?.error ? "The live source is offline" : "No videos yet"}
             action={
@@ -262,19 +270,21 @@ function Ranking() {
                 ),
               )}
             </ol>
-            {q.hasNextPage && !q.isPlaceholderData ? (
+            {full.hasNextPage ? (
               <LoadMore
-                busy={q.isFetchingNextPage}
-                failed={q.isFetchNextPageError}
-                onMore={() => void q.fetchNextPage()}
+                busy={full.isFetchingNextPage}
+                failed={full.isFetchNextPageError}
+                onMore={() => void full.fetchNextPage()}
               />
             ) : (
-              // Past the end of the ranking, full videos keep coming.
-              full.hasNextPage && (
+              // The full videos ran out: X's fill in.
+              xFills &&
+              q.hasNextPage &&
+              !q.isPlaceholderData && (
                 <LoadMore
-                  busy={full.isFetchingNextPage}
-                  failed={full.isFetchNextPageError}
-                  onMore={() => void full.fetchNextPage()}
+                  busy={q.isFetchingNextPage}
+                  failed={q.isFetchNextPageError}
+                  onMore={() => void q.fetchNextPage()}
                 />
               )
             )}
