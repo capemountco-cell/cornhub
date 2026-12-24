@@ -59,6 +59,11 @@ import {
   fullFeatures,
   pornhubSearchUrl,
   toPornhubVideo,
+  toRedtubeVideo,
+  titleWords,
+  redtubeSearchUrl,
+  redtubeVideoUrl,
+  REDTUBE_API,
   PORNHUB_API,
   fullQueryFor,
   toFullVideo,
@@ -1742,6 +1747,7 @@ async function pairOf(img: string): Promise<PairAnswer | null> {
 const fullQueues: Record<FullSource, Promise<unknown>> = {
   eporner: Promise.resolve(),
   pornhub: Promise.resolve(),
+  redtube: Promise.resolve(),
 };
 /** A thumbnail's verdict, kept for the life of the instance: true = safe to show. */
 const fullThumbOk = new Map<string, boolean>();
@@ -1899,14 +1905,15 @@ async function fullVet(req: Request): Promise<Response> {
 }
 
 /** Which source an API address belongs to. */
-const sourceOf = (url: string): FullSource => (url.startsWith(PORNHUB_API) ? "pornhub" : "eporner");
+const sourceOf = (url: string): FullSource =>
+  url.startsWith(PORNHUB_API) ? "pornhub" : url.startsWith(REDTUBE_API) ? "redtube" : "eporner";
 
 /**
  * Until when a source is left alone after it refused us (403 or 429) or stopped answering: each
  * request then fails at once instead of queueing up behind slow failures, and the source isn't
  * pressed while it limits us.
  */
-const fullPausedUntil: Record<FullSource, number> = { eporner: 0, pornhub: 0 };
+const fullPausedUntil: Record<FullSource, number> = { eporner: 0, pornhub: 0, redtube: 0 };
 const FULL_PAUSE_MS = 30 * 60_000;
 
 /** One GET to a source's API, after that source's request before it has finished. */
@@ -1948,6 +1955,8 @@ async function fullOne(id: string): Promise<FullVideo | null> {
         video?: unknown;
       };
       v = toPornhubVideo(body?.video);
+    } else if (source === "redtube") {
+      v = toRedtubeVideo(await fullGet(redtubeVideoUrl(key)));
     } else {
       const body = await fullGet(
         `https://www.eporner.com/api/v2/video/id/?id=${key}&thumbsize=big&format=json`,
@@ -2135,6 +2144,8 @@ async function sourceRelated(id: string): Promise<SourceRelated | null> {
   return await cached(`srcrel|${id}`, 6 * 3_600_000, 6 * 3_600_000, async () => {
     // Eporner puts a bot check in front of Cloudflare's edge but answers us: read here.
     if (parts[0] === "eporner") return await epornerRelated(id);
+    // RedTube has no related list we read: its picks come from the tags, as for any video.
+    if (parts[0] === "redtube") return null;
     const r = await fetch(`https://xtube.fit/api/source-related?id=${encodeURIComponent(id)}`, {
       signal: AbortSignal.timeout(12_000),
     });
@@ -2217,10 +2228,12 @@ function fromSourceOk(v: FullVideo): boolean {
   const embedOk =
     v.source === "pornhub"
       ? v.embed === `https://www.pornhub.com/embed/${parts[1]}`
-      : v.embed === `https://www.eporner.com/embed/${parts[1]}/`;
+      : v.source === "redtube"
+        ? v.embed === `https://embed.redtube.com/?id=${parts[1]}`
+        : v.embed === `https://www.eporner.com/embed/${parts[1]}/`;
   return (
     embedOk &&
-    /(^|\.)(phncdn\.com|eporner\.com)$/.test(host(v.thumb)) &&
+    /(^|\.)(phncdn\.com|eporner\.com|rdtcdn\.com)$/.test(host(v.thumb)) &&
     Array.isArray(v.keywords) &&
     !fullDanger(v.title, v.keywords)
   );
@@ -2248,7 +2261,7 @@ function seedFromPage(p: URLSearchParams): FullVideo | null {
       return "";
     }
   })();
-  const okThumb = /(^|\.)(phncdn\.com|eporner\.com|pornhub\.com)$/.test(host);
+  const okThumb = /(^|\.)(phncdn\.com|eporner\.com|pornhub\.com|rdtcdn\.com)$/.test(host);
   const keywords = (p.get("kw") ?? "")
     .split(",")
     .map((k) => k.trim())
@@ -2519,7 +2532,9 @@ async function fullPage(url: string): Promise<FullVideo[]> {
       fullTotals.set(url, total);
       if (fullTotals.size > 5000) fullTotals.delete(fullTotals.keys().next().value!);
     }
-    const parse = sourceOf(url) === "pornhub" ? toPornhubVideo : toFullVideo;
+    const src = sourceOf(url);
+    const parse =
+      src === "pornhub" ? toPornhubVideo : src === "redtube" ? toRedtubeVideo : toFullVideo;
     const videos = (Array.isArray(body?.videos) ? body.videos : [])
       .map(parse)
       .filter((v): v is FullVideo => !!v);
@@ -2538,15 +2553,21 @@ async function fullBoth(
   order: EpornerOrder,
   page: number,
 ): Promise<FullVideo[]> {
-  const [ep, ph] = await Promise.allSettled([
+  const [ep, ph, rt] = await Promise.allSettled([
     fullPage(epornerSearchUrl(q, pair, order, page)),
     fullPage(pornhubSearchUrl(q, pair, order, page)),
+    fullPage(redtubeSearchUrl(q, pair, order, page)),
   ]);
-  if (ep.status === "rejected" && ph.status === "rejected") throw ep.reason;
+  if (ep.status === "rejected" && ph.status === "rejected" && rt.status === "rejected")
+    throw ep.reason;
   if (ph.status === "rejected") console.error("full pornhub", String(ph.reason));
+  if (rt.status === "rejected") console.error("full redtube", String(rt.reason));
   const fits = (r: PromiseSettledResult<FullVideo[]>) =>
     r.status === "fulfilled" ? r.value.filter((v) => fullFitsPairing(v, pair)) : [];
-  return sortFull(interleaveFull(fits(ep), fits(ph)), order, q);
+  // RedTube's library overlaps Pornhub's (one owner): a RedTube copy of a title already listed is left out.
+  const listed = new Set([...fits(ep), ...fits(ph)].map((v) => titleWords(v.title).join(" ")));
+  const rtNew = fits(rt).filter((v) => !listed.has(titleWords(v.title).join(" ")));
+  return sortFull(interleaveFull(fits(ep), fits(ph), rtNew), order, q);
 }
 
 /** Pages of the most popular full videos (every topic aside) listed in the sitemap. */

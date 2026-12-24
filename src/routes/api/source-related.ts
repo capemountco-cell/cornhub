@@ -27,6 +27,7 @@ async function lookUp(id: string): Promise<FullVideo | null> {
   const parts = fullIdParts(id);
   if (!parts) return null;
   const [source, key] = parts;
+  if (source === "redtube") return null;
   const r = await fetch(
     source === "pornhub"
       ? `${PORNHUB_API}video_by_id?id=${key}&thumbsize=large_hd`
@@ -60,7 +61,7 @@ export const Route = createFileRoute("/api/source-related")({
       GET: async ({ request }) => {
         const id = new URL(request.url).searchParams.get("id") ?? "";
         const parts = fullIdParts(id);
-        if (!parts) return new Response("Bad id", { status: 400 });
+        if (!parts || parts[0] === "redtube") return new Response("Bad id", { status: 400 });
         const [source, key] = parts;
         const html =
           source === "pornhub"

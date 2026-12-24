@@ -465,7 +465,7 @@ export function FullPlayer({ video: v }: { video: FullVideo }) {
   // Eporner's player shows its own title bar and boxed play button until played. Ours goes over it
   // instead (its thumbnail, a plain play button) and lets the tap through to their video, which
   // starts it; once the tap lands in their player (the page loses focus to it), ours fades away.
-  const cover = v.source !== "pornhub";
+  const cover = v.source === "eporner";
   const [played, setPlayed] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   useLoadingBar(!shown);
