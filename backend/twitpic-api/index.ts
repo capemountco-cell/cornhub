@@ -35,6 +35,7 @@
 // the poster (the caption only supports it), once each (XVIDEO_OPENAI_API_KEY, this app's own key); the answer
 // is stored in twitpic_videos.adult.
 import {
+  CATEGORIES,
   DEFAULT_LIMITS,
   parseLimits,
   CALL_CREDITS,
@@ -2265,34 +2266,107 @@ type FullSitemap = {
   images: { id: string; thumb: string; title: string }[];
 };
 
-async function fullSitemap(): Promise<FullSitemap> {
-  const seen = new Map<string, { id: string; thumb: string; title: string }>();
-  const topics: string[] = [];
-  const add = (vs: FullVideo[]) => {
-    for (const v of vs)
-      if (!seen.has(v.id)) seen.set(v.id, { id: v.id, thumb: v.thumb, title: v.title });
-  };
-  for (const t of SEO_TOPICS) {
-    const { q, pair } = fullQueryFor(t);
-    const vs = await fullBoth(q, pair, "most-popular", 1).catch(() => [] as FullVideo[]);
-    add(vs);
-    if (vs.length >= 4) topics.push(t.slug);
-  }
-  for (let page = 1; page <= FULL_SITEMAP_PAGES; page++) {
-    add(await fullBoth("", "straight", "most-popular", page).catch(() => [] as FullVideo[]));
-  }
-  return { ids: [...seen.keys()], topics, images: [...seen.values()] };
+/**
+ * The sitemap's full videos are built a few searches at a time and kept in twitpic_fetches, as
+ * checking every thumbnail takes longer than one run of this function may last. Each step is a
+ * topic, a category or a page of the most popular; a round through them all starts over every
+ * 6 hours, and each video stays listed until a later round no longer finds it.
+ */
+const FULL_MAP_KEY = "fullmap:videos"; // "id\tthumb\ttitle\tround" per video
+const FULL_MAP_STATE = "fullmap:state"; // [round, next step, ...topic slugs worth indexing]
+const FULL_MAP_LOCK = "fullmap:lock";
+const FULL_MAP_MAX = 4000;
+const FULL_MAP_ROUND_MS = 6 * 60 * 60_000;
+/** How long one build turn may run before it saves and stops. */
+const FULL_MAP_TURN_MS = 25_000;
+
+type FullMapStep = { q: string; pair: Pairing; topic?: string; page?: number };
+
+function fullMapSteps(): FullMapStep[] {
+  return [
+    ...SEO_TOPICS.map((t) => ({ ...fullQueryFor(t), topic: t.slug })),
+    ...CATEGORIES.map((c) => ({ q: c.q, pair: c.pair as Pairing })),
+    ...Array.from({ length: FULL_SITEMAP_PAGES }, (_, i) => ({
+      q: "",
+      pair: "straight" as Pairing,
+      page: i + 1,
+    })),
+  ];
 }
 
-/** The sitemap's full videos, waiting at most `waitMs` the first time (the build goes on behind). */
-async function fullSitemapSoon(waitMs: number): Promise<FullSitemap> {
-  const job = cached("full|sitemap2", 6 * 60 * 60_000, 24 * 60 * 60_000, fullSitemap);
-  background(job.catch(() => null));
-  const none: FullSitemap = { ids: [], topics: [], images: [] };
-  return await Promise.race([
-    job.catch(() => none),
-    new Promise<typeof none>((r) => setTimeout(() => r(none), waitMs)),
+/** One build turn: the next steps of the round, until the turn's time is up. */
+async function fullMapTurn(): Promise<void> {
+  if (!(await claim(FULL_MAP_LOCK, 1))) return;
+  const began = Date.now();
+  const [state, stored] = await Promise.all([getFetch(FULL_MAP_STATE), getFetch(FULL_MAP_KEY)]);
+  const st = state?.tweet_ids ?? [];
+  const steps = fullMapSteps();
+  let round = Number(st[0]) || 0;
+  let next = Number(st[1]) || 0;
+  let topics = st.slice(2);
+  const roundStart = state?.fetched_at ? Date.parse(state.fetched_at) : 0;
+  if (next >= steps.length) {
+    if (Date.now() - roundStart < FULL_MAP_ROUND_MS) return;
+    round += 1;
+    next = 0;
+    topics = [];
+  }
+  const map = new Map<string, string[]>();
+  for (const line of stored?.tweet_ids ?? []) {
+    const parts = line.split("\t");
+    if (parts[0]) map.set(parts[0], parts);
+  }
+  while (next < steps.length && Date.now() - began < FULL_MAP_TURN_MS) {
+    const step = steps[next]!;
+    const vs = await fullBoth(step.q, step.pair, "most-popular", step.page ?? 1).catch(
+      () => [] as FullVideo[],
+    );
+    for (const v of vs) {
+      map.delete(v.id);
+      map.set(v.id, [v.id, v.thumb, v.title.replace(/[\t\n]/g, " "), String(round)]);
+    }
+    if (step.topic && vs.length >= 4) topics.push(step.topic);
+    next += 1;
+  }
+  // A finished round drops videos no round of the last two found.
+  const keep = [...map.values()].filter((p) => next < steps.length || Number(p[3]) >= round - 1);
+  await saveFetchIds(
+    FULL_MAP_KEY,
+    keep.slice(-FULL_MAP_MAX).map((p) => p.join("\t")),
+  );
+  await saveFetchIds(
+    FULL_MAP_STATE,
+    [String(round), String(next), ...new Set(topics)],
+    next === 0 || (state && Number(st[0]) !== round) ? new Date().toISOString() : undefined,
+  );
+  // Let the next turn start at once.
+  await db(`twitpic_fetches?fetch_key=eq.${encodeURIComponent(FULL_MAP_LOCK)}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ fetched_at: "1970-01-01T00:00:00Z" }),
+  });
+}
+
+let fullMapTried = 0;
+/** Starts a build turn from ordinary traffic, at most once a minute per instance. */
+function nudgeFullMap(): void {
+  if (!ADULT_SITE || Date.now() - fullMapTried < 60_000) return;
+  fullMapTried = Date.now();
+  background(fullMapTurn().catch((e) => console.error("fullmap", String(e))));
+}
+
+/** The sitemap's full videos as built so far; each call also starts the next build turn. */
+async function fullSitemapSoon(_waitMs: number): Promise<FullSitemap> {
+  background(fullMapTurn().catch((e) => console.error("fullmap", String(e))));
+  const [stored, state] = await Promise.all([
+    getFetch(FULL_MAP_KEY).catch(() => null),
+    getFetch(FULL_MAP_STATE).catch(() => null),
   ]);
+  const images = (stored?.tweet_ids ?? []).flatMap((line) => {
+    const [id, thumb, title] = line.split("\t");
+    return id && thumb ? [{ id, thumb, title: title ?? "" }] : [];
+  });
+  return { ids: images.map((x) => x.id), topics: (state?.tweet_ids ?? []).slice(2), images };
 }
 
 /** GET ?action=full&q=&order=&page=&pair=: a page of full-length videos from Eporner. */
@@ -2301,6 +2375,7 @@ async function fullVideos(p: URLSearchParams): Promise<Response> {
   if (p.get("adult") === "hide") return json({ videos: [], page: 1, more: false });
   const pair = parsePairing(p.get("pair"));
   const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 100));
+  nudgeFullMap();
   try {
     const q = p.get("q") ?? "";
     const order = parseEpornerOrder(p.get("order"));
