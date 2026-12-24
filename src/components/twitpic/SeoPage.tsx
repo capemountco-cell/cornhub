@@ -87,6 +87,7 @@ function Empty({ text, retry }: { text: string; retry?: boolean | undefined }) {
     }, 5_000);
     return () => clearInterval(t);
   }, [retry, router]);
+  if (!waiting && !text) return null;
   return waiting ? (
     <div className="mt-8 grid place-items-center py-10">
       <Spinner size={40} label="Loading videos" />
