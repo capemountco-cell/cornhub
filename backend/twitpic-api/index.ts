@@ -2268,6 +2268,8 @@ async function gifOne(p: URLSearchParams): Promise<Response> {
     console.error("gif", String(e));
     return json({ error: "GIF not found" }, 404);
   }
+}
+
 /** The windows of Xtube's own ranking of full videos, in hours. */
 const FULL_TOP_HOURS: Record<string, number> = { "24h": 24, "3d": 72, "7d": 168 };
 
