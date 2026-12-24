@@ -273,7 +273,7 @@ function Tribute({
       </div>
       <p className="mt-5 font-serif text-[26px] font-semibold tracking-wide">{name}</p>
       {(born || died) && (
-        <p className="mt-1.5 text-[14px] tracking-wide text-muted-foreground">
+        <p className="mt-1 text-[12px] tracking-wide text-muted-foreground">
           {born ?? "?"} — {died ?? "?"}
         </p>
       )}
