@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { useLike } from "./VideoActions";
 import { HeartIcon, rankBadgeClass } from "./icons";
 import { usePreviewActive } from "@/lib/twitpic/preview";
+import { useBrokenThumb } from "@/lib/twitpic/brokenThumb";
 import { useSettings } from "@/lib/twitpic/settings";
 import type { Video } from "@/lib/twitpic/types";
 
@@ -28,9 +29,14 @@ export function VideoTile({
   const box = useRef<HTMLDivElement>(null);
   const { autoplayPreviews } = useSettings();
   const previewing = usePreviewActive(video.id, box, autoplayPreviews);
+  const { isBroken, imgProps } = useBrokenThumb(video.id);
 
   return (
-    <div ref={box} className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-surface">
+    <div
+      ref={box}
+      data-broken={isBroken || undefined}
+      className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-surface"
+    >
       <button
         type="button"
         onClick={onOpen}
@@ -39,6 +45,7 @@ export function VideoTile({
       >
         {video.video.poster ? (
           <img
+            {...imgProps}
             src={video.video.poster}
             alt=""
             loading="lazy"

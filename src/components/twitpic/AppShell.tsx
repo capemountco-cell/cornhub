@@ -53,11 +53,11 @@ export function AppShell({
         <header
           className={
             overlay
-              ? "fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/70 via-black/35 to-transparent pb-6 pt-[env(safe-area-inset-top)] md:sticky md:border-b md:border-line/60 md:bg-background/85 md:bg-none md:pb-0 md:pt-0 md:backdrop-blur-xl"
+              ? "pointer-events-none fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/70 via-black/35 to-transparent pb-6 pt-[env(safe-area-inset-top)] md:pointer-events-auto md:sticky md:border-b md:border-line/60 md:bg-background/85 md:bg-none md:pb-0 md:pt-0 md:backdrop-blur-xl"
               : "sticky top-0 z-30 border-b border-line/60 bg-background/85 backdrop-blur-xl"
           }
         >
-          <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4">
+          <div className="pointer-events-auto mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4">
             <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
               {TABS.map(({ to, label, icon: Icon }) => (
                 <Link
