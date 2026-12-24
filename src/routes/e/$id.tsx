@@ -1,8 +1,5 @@
 import { notePornhubMiss } from "@/lib/twitpic/api";
-import { pornhubPlays } from "@/lib/twitpic/playable";
-
-const plays = (v: { id: string }) =>
-  pornhubPlays({ data: v.id.replace(/^ph-/, "") }).catch(() => true);
+import { pornhubAtEdge } from "@/lib/twitpic/playable";
 
 /** A title's words, for a search that finds the closest video. */
 const titleWords = (t: string) =>
@@ -59,33 +56,39 @@ function topicsFor(v: FullVideo) {
 export const Route = createFileRoute("/e/$id")({
   loader: async ({ params }) => {
     let video: FullVideo | null = null;
-    try {
-      video = await fetchFullVideo(params.id);
-    } catch {
-      // The source can't answer just now: the same video elsewhere, or the closest, stands in.
-    }
-    // A Pornhub video that won't play for this visitor (their area, or embedding turned off)
-    // gives way to one that will, as a gone one does.
-    if (video?.source === "pornhub" && !(await plays(video))) {
-      const browser = typeof window !== "undefined";
-      if (browser) notePornhubMiss();
-      const hint = { title: video.title, kw: video.keywords.slice(0, 6) };
-      const pair = browser ? contentParams(readSettings()).pair : undefined;
-      const stand = await fetchFullReplacement(video.id, hint, pair);
-      const ok = stand && (stand.source !== "pornhub" || (await plays(stand))) ? stand : null;
-      // Else the closest Eporner video, which plays everywhere.
-      const alt =
-        ok ??
-        (await fetchFullVideos(titleWords(video.title))
-          .then((vs) => vs.find((v) => v.source !== "pornhub") ?? null)
-          .catch(() => null));
-      if (alt) throw redirect({ to: "/e/$id", params: { id: alt.id }, replace: true });
-      video = null;
+    const browser = typeof window !== "undefined";
+    if (params.id.startsWith("ph-")) {
+      // Pornhub's, asked near the visitor: our backend's region is one Pornhub refuses.
+      const edge = await pornhubAtEdge({ data: params.id.slice(3) }).catch(() => null);
+      if (edge?.video && !edge.plays) {
+        // Won't play for this visitor (embedding turned off): one that will takes its place.
+        if (browser) notePornhubMiss();
+        const hint = { title: edge.video.title, kw: edge.video.keywords.slice(0, 6) };
+        const pair = browser ? contentParams(readSettings()).pair : undefined;
+        const stand = await fetchFullReplacement(edge.video.id, hint, pair);
+        const alt =
+          stand && stand.source !== "pornhub"
+            ? stand
+            : await fetchFullVideos(titleWords(edge.video.title))
+                .then((vs) => vs.find((v) => v.source !== "pornhub") ?? stand ?? null)
+                .catch(() => stand ?? null);
+        if (alt) throw redirect({ to: "/e/$id", params: { id: alt.id }, replace: true });
+      } else if (edge?.video) {
+        video = edge.video as unknown as FullVideo;
+      } else if (edge && browser) {
+        // Pornhub refused the visitor's area, or the video is gone: replaced below.
+        notePornhubMiss();
+      }
+    } else {
+      try {
+        video = await fetchFullVideo(params.id);
+      } catch {
+        // The source can't answer just now: the same video elsewhere, or the closest, stands in.
+      }
     }
     if (!video) {
       // Gone (or its source is down): never a "no longer available" page. The same video at
       // another source when its title is known, else the most relevant one, takes its place.
-      const browser = typeof window !== "undefined";
       const stand = await fetchFullReplacement(
         params.id,
         browser ? rememberedFull(params.id) : null,
