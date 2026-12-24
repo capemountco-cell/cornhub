@@ -3816,23 +3816,27 @@ export function epornerSearchUrl(
   return u.toString();
 }
 
-/** Words that may point to minors or family role-play, beyond DANGER_WORDS (Eporner tags "students"). */
+/**
+ * Words that may point to minors, beyond DANGER_WORDS. Adult role-play is allowed: step-family
+ * (stepmom, stepson), students, teachers, "boy". Anything young-sounding stays out, and every
+ * thumbnail is still checked for anyone who looks under age.
+ */
 const FULL_DANGER = new RegExp(
   [
-    // school, students and young-sounding words ("boy" alone, not "boyfriend")
-    String.raw`\bstudents?\b|\bschool|\bcollege girl|\bpetite teen|\bvirgin|\bboys?\b`,
-    // family role-play, however it is spelled ("Step- Sister", "step-bro", "Moms")
-    String.raw`daughter|\bstep[\s\-_]*(sis|bro|son|mom|dad|fam)|\bsisters?\b|\bbrothers?\b`,
-    String.raw`\blil ?sis|babysit|\bfamily|\bmoms?\b|\bdads?\b|\bniece|\bnephew|\bcousin`,
+    // school and young-sounding words
+    String.raw`\bschool|\bpetite teen|\bvirgin`,
+    // daughters (often cast as young), little sisters and babysitters
+    String.raw`daughter|\blil ?sis|\blittle sis|babysit|\bniece`,
     // drawn and animated scenes (characters are often minors) and the shows they come from
     String.raw`hentai|\banime\b|cartoon|animated|animation|\b3d\b|\bsfm\b|\bmmd\b|\bcosplay`,
     String.raw`academia|naruto|boruto|pokemon|genshin|blue archive|demon slayer|jujutsu|\bloli|shota`,
-    // teacher role-play (it casts the other as a student), and "gayboy" written as one word
-    String.raw`\bteacher|\bguru\b|\bclassmates?\b|\bbffs\b|\bprofesora?\b|\bgayboys?\b|\bschoolboy|\bschoolgirl`,
-    // the same in other languages common in these titles (Indonesian, Spanish, Portuguese)
-    String.raw`\banak|\bbocil|\babg\b|\bsmp\b|\bsma\b|\bpelajar|\bsekolah|\bsiswi|\bkakak|\badik`,
-    String.raw`\bcolegiala|\bescolar|\bmenor|niña|niño|\bestudiante|\bhermanas?\b`,
-    String.raw`\bnovinha|\bnovinho|\bnovita|\bestudante|\bcolegial|\birm[ãa]`,
+    // "gayboy" written as one word, and school uniforms' boys and girls
+    String.raw`\bgayboys?\b|\bschoolboy|\bschoolgirl`,
+    // young-sounding words in other languages common in these titles (Indonesian, Spanish,
+    // Portuguese)
+    String.raw`\banak|\bbocil|\babg\b|\bsmp\b|\bsma\b|\bpelajar|\bsekolah|\bsiswi|\badik`,
+    String.raw`\bcolegiala|\bescolar|\bmenor|niña|niño`,
+    String.raw`\bnovinha|\bnovinho|\bnovita|\bcolegial`,
   ].join("|"),
   "i",
 );

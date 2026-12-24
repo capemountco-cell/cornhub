@@ -1344,7 +1344,9 @@ describe("full videos (Eporner)", () => {
   it("keeps complete videos and drops any whose words may point to minors", () => {
     expect(toFullVideo(raw())).toMatchObject({ id: "LVCZU3IqAOV", length: "10:00" });
     expect(toFullVideo(raw({ keywords: "teen, blowjob" }))).toBeNull();
-    expect(toFullVideo(raw({ keywords: "students, asian" }))).toBeNull();
+    expect(toFullVideo(raw({ keywords: "schoolgirl, asian" }))).toBeNull();
+    // Adult role-play words are fine.
+    expect(toFullVideo(raw({ keywords: "students, stepmom" }))).not.toBeNull();
     expect(toFullVideo(raw({ embed: "https://evil.example/embed/x" }))).toBeNull();
     expect(toFullVideo(null)).toBeNull();
   });
@@ -1357,14 +1359,14 @@ describe("full videos (Eporner)", () => {
 });
 
 describe("full videos: minor-themed titles", () => {
-  it("drops daughter, step-sibling and babysitter themes", () => {
+  it("drops daughter and babysitter themes, keeps step-family role-play", () => {
     const base = {
       id: "LVCZU3IqAOV",
       embed: "https://www.eporner.com/embed/LVCZU3IqAOV/",
       default_thumb: { src: "https://x.example/1.jpg" },
     };
     expect(toFullVideo({ ...base, title: "Knocked Up By My Daughters Friend" })).toBeNull();
-    expect(toFullVideo({ ...base, title: "Stepsister caught" })).toBeNull();
+    expect(toFullVideo({ ...base, title: "Stepsister caught" })).not.toBeNull();
     expect(toFullVideo({ ...base, title: "The babysitter" })).toBeNull();
     expect(toFullVideo({ ...base, title: "Deep throat compilation" })).not.toBeNull();
   });
@@ -1398,22 +1400,27 @@ describe("full videos: Pornhub", () => {
     expect(toPornhubVideo({ ...raw, video_id: "../x" })).toBeNull();
     expect(toPornhubVideo({ ...raw, default_thumb: "http://x/1.jpg" })).toBeNull();
     for (const title of [
-      "Stepsister caught",
-      "Fooling around with my Step- Sister",
-      "Boyfriend's Hot Step-bro",
-      "Fucked All My Sisters Friends",
-      "Moms Teach Sex",
+      "Teen stepsister caught",
       "Kirishima x Bakugou | My Hero Academia",
-      "Gay Boy Takes It",
       "Hentai compilation",
       "Ngolok Binor Padahal Ada Anaknya",
       "Str8 Farmer Fucks The Town's GayBoy",
-      "Profesora coqueta Roleplay",
-      "Viral Ibu Guru Salsa",
-      "College Sluts Bring Home Horny Classmate",
-      "BFFS - Hot Soccer Chicks",
+      "Schoolgirl uniform",
+      "Babysitter caught",
     ])
       expect(toPornhubVideo({ ...raw, title }), title).toBeNull();
+    // Adult role-play: step-family, students, teachers, "boy".
+    for (const title of [
+      "Fooling around with my Step- Sister",
+      "Boyfriend's Hot Step-bro",
+      "Stepson caught stepmom",
+      "Moms Teach Sex",
+      "Gay Boy Takes It",
+      "College Sluts Bring Home Horny Classmate",
+      "Lucky Student Gets Double Teamed By 2 Hot Busty Tutors",
+      "MOMMY'S BOY - Stepmom Lauren Phillips",
+    ])
+      expect(toPornhubVideo({ ...raw, title }), title).not.toBeNull();
     expect(toPornhubVideo({ ...raw, title: "My boyfriend surprised me" })).not.toBeNull();
   });
 
