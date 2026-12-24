@@ -60,7 +60,7 @@ export function watchParam(v: { id: string; title: string }): string {
 
 /** A full video's id from its address part, with or without the title's words ("ph-abc123-some-title" → "ph-abc123"). */
 export function videoIdOf(param: string): string {
-  return /^(?:ph-)?[A-Za-z0-9]+/.exec(param)?.[0] ?? param;
+  return /^(?:ph-|rt-)?[A-Za-z0-9]+/.exec(param)?.[0] ?? param;
 }
 
 /** The name search engines should show for the site (instead of the domain's registrar). */

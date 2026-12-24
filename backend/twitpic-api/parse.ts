@@ -3701,7 +3701,7 @@ export function pickStarAccount(
 // ---------- full videos (Eporner's public API) ----------
 
 /** One full-length video from Eporner, as the site shows it. It plays only in Eporner's player. */
-export type FullSource = "eporner" | "pornhub";
+export type FullSource = "eporner" | "pornhub" | "redtube";
 
 export type FullVideo = {
   /** Eporner's id, or "ph-" and Pornhub's viewkey. */
@@ -3910,6 +3910,10 @@ const VIEWKEY = /^[A-Za-z0-9]{6,24}$/;
 
 /** A full-video id as [source, the source's own id], or null if it is neither kind. */
 export function fullIdParts(id: string): [FullSource, string] | null {
+  if (id.startsWith(REDTUBE_PREFIX)) {
+    const key = id.slice(REDTUBE_PREFIX.length);
+    return /^\d{3,12}$/.test(key) ? ["redtube", key] : null;
+  }
   if (id.startsWith(PORNHUB_PREFIX)) {
     const key = id.slice(PORNHUB_PREFIX.length);
     return VIEWKEY.test(key) ? ["pornhub", key] : null;
@@ -4009,6 +4013,84 @@ export function toPornhubVideo(raw: unknown): FullVideo | null {
   };
 }
 
+// ---- RedTube (its public API; Aylo's, as Pornhub's) ----
+
+export const REDTUBE_API = "https://api.redtube.com/";
+/** Our id for a RedTube video: this, then its number. */
+export const REDTUBE_PREFIX = "rt-";
+
+/** RedTube's ordering for each order; none ("") is its own relevance. */
+const REDTUBE_ORDER: Record<EpornerOrder, string> = {
+  "most-popular": "mostviewed",
+  latest: "newest",
+  "top-rated": "rating",
+  "top-weekly": "mostviewed",
+  relevant: "",
+};
+
+/** RedTube's search for the same words, order and page as the other sources'. */
+export function redtubeSearchUrl(
+  query: string,
+  pair: Pairing,
+  order: EpornerOrder,
+  page: number,
+): string {
+  const words = query.trim().replace(/\s+/g, " ").slice(0, 80);
+  const extra = pair === "lesbian" ? "lesbian" : pair === "gay" ? "gay" : "";
+  const u = new URL(REDTUBE_API);
+  u.searchParams.set("data", "redtube.Videos.searchVideos");
+  u.searchParams.set("output", "json");
+  const q = `${words} ${extra}`.trim();
+  if (q) u.searchParams.set("search", q);
+  if (REDTUBE_ORDER[order]) u.searchParams.set("ordering", REDTUBE_ORDER[order]);
+  if (order === "top-weekly" || order === "top-rated") u.searchParams.set("period", "weekly");
+  u.searchParams.set("page", String(Math.max(1, Math.min(page, 100))));
+  u.searchParams.set("thumbsize", "big");
+  return u.toString();
+}
+
+/** RedTube's address for one video by its number. */
+export function redtubeVideoUrl(key: string): string {
+  return `${REDTUBE_API}?data=redtube.Videos.getVideoById&video_id=${key}&output=json&thumbsize=big`;
+}
+
+/**
+ * A video from RedTube's API (as listed, or wrapped in {video}), or null if it is malformed or its
+ * words point to minors.
+ */
+export function toRedtubeVideo(raw: unknown): FullVideo | null {
+  const outer = raw as Record<string, unknown> | null;
+  if (!outer || typeof outer !== "object") return null;
+  const r = (
+    outer["video"] && typeof outer["video"] === "object" ? outer["video"] : outer
+  ) as Record<string, unknown>;
+  const key = String(r["video_id"] ?? "");
+  if (!/^\d{3,12}$/.test(key)) return null;
+  const thumb = typeof r["default_thumb"] === "string" ? r["default_thumb"] : "";
+  // Some of RedTube's thumbnail addresses lack their date folder ("videos//…") and don't load.
+  if (!thumb.startsWith("https://") || thumb.includes("/videos//")) return null;
+  const title = typeof r["title"] === "string" ? r["title"].slice(0, 200) : "";
+  const keywords = namesOf(r["tags"], "tag_name")
+    .filter((k, i, all) => all.findIndex((x) => x.toLowerCase() === k.toLowerCase()) === i)
+    .slice(0, 30);
+  if (fullDanger(title, keywords)) return null;
+  const length = typeof r["duration"] === "string" ? r["duration"] : "";
+  return {
+    id: REDTUBE_PREFIX + key,
+    source: "redtube",
+    title,
+    keywords,
+    views: Number(r["views"]) || 0,
+    lengthSec: clockSeconds(length),
+    length,
+    thumb,
+    embed: `https://embed.redtube.com/?id=${key}`,
+    url: `https://www.redtube.com/${key}`,
+    added: typeof r["publish_date"] === "string" ? r["publish_date"] : "",
+    ...ratingOf(Number(r["rating"]) / 100),
+  };
+}
+
 /**
  * A page of full videos from both sources in the order asked for, across the two: most viewed
  * first, newest first, best rated (of the popular ones asked for) or, for "relevant", those whose
@@ -4081,14 +4163,10 @@ export function titleQuery(title: string): string {
 }
 
 /** Two sources' lists, one from each in turn (their own order kept). */
-export function interleaveFull(a: FullVideo[], b: FullVideo[]): FullVideo[] {
+export function interleaveFull(...lists: FullVideo[][]): FullVideo[] {
   const out: FullVideo[] = [];
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const x = a[i];
-    const y = b[i];
-    if (x) out.push(x);
-    if (y) out.push(y);
-  }
+  const most = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < most; i++) for (const l of lists) if (l[i]) out.push(l[i]!);
   return out;
 }
 

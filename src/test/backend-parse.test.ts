@@ -1790,3 +1790,39 @@ describe("categories", () => {
     expect(tasteTerms(new Map([["g:big-tits", 3]]), 3)).toContain("big tits");
   });
 });
+
+describe("RedTube", () => {
+  it("reads a listed video and builds its embed", async () => {
+    const { toRedtubeVideo, fullIdParts, redtubeSearchUrl } =
+      await import("../../backend/twitpic-api/parse");
+    const v = toRedtubeVideo({
+      video: {
+        duration: "15:24",
+        views: 546882,
+        video_id: "263784531",
+        rating: "96.8992",
+        title: "Female Boss wanted to fire Employee",
+        default_thumb: "https://ei-ph.rdtcdn.com/videos/202409/26/458314441/original/0.jpg",
+        publish_date: "2026-08-05 13:05:48",
+        tags: [{ tag_name: "skirt" }, { tag_name: "big boobs" }],
+      },
+    });
+    expect(v?.id).toBe("rt-263784531");
+    expect(v?.embed).toBe("https://embed.redtube.com/?id=263784531");
+    expect(v?.lengthSec).toBe(924);
+    expect(v?.keywords).toEqual(["skirt", "big boobs"]);
+    expect(fullIdParts("rt-263784531")).toEqual(["redtube", "263784531"]);
+    expect(fullIdParts("rt-abc")).toBeNull();
+    expect(redtubeSearchUrl("milf", "straight", "latest", 2)).toContain("ordering=newest");
+  });
+  it("leaves out videos whose words point to minors", async () => {
+    const { toRedtubeVideo } = await import("../../backend/twitpic-api/parse");
+    expect(
+      toRedtubeVideo({
+        video_id: "1234",
+        title: "teen first time",
+        default_thumb: "https://ei-ph.rdtcdn.com/a.jpg",
+      }),
+    ).toBeNull();
+  });
+});

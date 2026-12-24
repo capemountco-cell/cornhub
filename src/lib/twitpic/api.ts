@@ -286,17 +286,18 @@ export function reportStart(video: Video, seconds: number, left = false): void {
 }
 
 /** Where a full video comes from: it plays only in that site's own player (its embed URL). */
-export type FullSource = "eporner" | "pornhub";
+export type FullSource = "eporner" | "pornhub" | "redtube";
 
 /** The site a full video comes from, for its credit link. */
 export const FULL_SOURCES: Record<FullSource, { name: string; home: string }> = {
   eporner: { name: "eporner.com", home: "https://www.eporner.com/" },
   pornhub: { name: "pornhub.com", home: "https://www.pornhub.com/" },
+  redtube: { name: "redtube.com", home: "https://www.redtube.com/" },
 };
 
 /** One full-length video from Eporner or Pornhub. */
 export type FullVideo = {
-  /** Eporner's id, or "ph-" and Pornhub's viewkey. */
+  /** Eporner's id, "ph-" and Pornhub's viewkey, or "rt-" and RedTube's number. */
   id: string;
   source: FullSource;
   title: string;
