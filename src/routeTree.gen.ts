@@ -21,6 +21,7 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ApiNewsDeathsRouteImport } from './routes/api/news-deaths'
 import { Route as ApiPhRouteImport } from './routes/api/ph'
 import { Route as ArticlesIndexRouteImport } from './routes/articles/index'
 import { Route as ArticlesWeekRouteImport } from './routes/articles/$week'
@@ -101,6 +102,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNewsDeathsRoute = ApiNewsDeathsRouteImport.update({
+  id: '/api/news-deaths',
+  path: '/api/news-deaths',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPhRoute = ApiPhRouteImport.update({
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/news-deaths': typeof ApiNewsDeathsRoute
   '/api/ph': typeof ApiPhRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
@@ -257,6 +264,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/news-deaths': typeof ApiNewsDeathsRoute
   '/api/ph': typeof ApiPhRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
@@ -293,6 +301,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/api/news-deaths': typeof ApiNewsDeathsRoute
   '/api/ph': typeof ApiPhRoute
   '/articles/$week': typeof ArticlesWeekRoute
   '/category/$slug': typeof CategorySlugRoute
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/news-deaths'
     | '/api/ph'
     | '/articles/$week'
     | '/category/$slug'
@@ -365,6 +375,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/news-deaths'
     | '/api/ph'
     | '/articles/$week'
     | '/category/$slug'
@@ -400,6 +411,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/terms'
+    | '/api/news-deaths'
     | '/api/ph'
     | '/articles/$week'
     | '/category/$slug'
@@ -436,6 +448,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ApiNewsDeathsRoute: typeof ApiNewsDeathsRoute
   ApiPhRoute: typeof ApiPhRoute
   ArticlesWeekRoute: typeof ArticlesWeekRoute
   CategorySlugRoute: typeof CategorySlugRoute
@@ -543,6 +556,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/news-deaths': {
+      id: '/api/news-deaths'
+      path: '/api/news-deaths'
+      fullPath: '/api/news-deaths'
+      preLoaderRoute: typeof ApiNewsDeathsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ph': {
@@ -708,6 +728,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ApiNewsDeathsRoute: ApiNewsDeathsRoute,
   ApiPhRoute: ApiPhRoute,
   ArticlesWeekRoute: ArticlesWeekRoute,
   CategorySlugRoute: CategorySlugRoute,
