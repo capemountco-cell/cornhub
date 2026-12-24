@@ -43,6 +43,8 @@ export function webSite() {
     "@type": "WebSite",
     name: SITE_NAME,
     alternateName: ["Xtube", "xtube.fit"],
+    description:
+      "Xtube is back as a new site: free full-length porn videos in 80 categories and the hottest adult creators on X, ranked live.",
     url: `${SITE}/`,
     // The site's search, so Google can send a search straight to it.
     potentialAction: {
