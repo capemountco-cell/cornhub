@@ -103,6 +103,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           : "Trending videos on X, ranked and refreshed live.",
       },
       { name: "theme-color", content: "#000000" },
+      // Dark from the first byte: the browser paints its canvas black before any stylesheet loads.
+      { name: "color-scheme", content: "dark" },
       // Adult-content labels: parental filters (RTA) and Google SafeSearch read these.
       ...(ADULT_SITE
         ? [
@@ -159,7 +161,12 @@ const GA_ID = "G-YT095LP81M";
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html
+      lang="en"
+      className="dark"
+      // Inline, so the page is black before the stylesheet arrives (no white flash on load).
+      style={{ backgroundColor: "#000", colorScheme: "dark" }}
+    >
       <head>
         <HeadContent />
       </head>
