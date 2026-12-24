@@ -53,7 +53,7 @@ export function AgeGate() {
         aria-modal="true"
         aria-labelledby="age-gate-title"
         aria-describedby="age-gate-text"
-        className="relative flex w-full max-w-[480px] flex-col items-center gap-3.5 rounded-t-[32px] bg-white px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[104px] text-center text-[#0f1419] sm:rounded-[32px] sm:px-10 sm:pb-8 sm:pt-24"
+        className="relative flex w-full max-w-[480px] flex-col items-center gap-3.5 rounded-t-[24px] border-t border-line bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[104px] text-center text-foreground sm:rounded-[24px] sm:border sm:px-10 sm:pb-8 sm:pt-24"
       >
         <PlayMascot className="absolute -top-[78px] left-1/2 size-[150px] -translate-x-1/2" />
         <Badge18 className="absolute left-6 top-6 size-14" />
@@ -61,7 +61,7 @@ export function AgeGate() {
           Before you watch
         </h1>
         {ADULT_SITE ? (
-          <p id="age-gate-text" className="text-[16px] leading-normal text-[#3b4651]">
+          <p id="age-gate-text" className="text-[16px] leading-normal text-muted-foreground">
             {BRAND} is an adult website with sexually explicit videos. Enter only if you are 18 or
             older (or the age of majority where you live) and viewing adult material is legal for
             you. By entering you agree to the{" "}
@@ -71,7 +71,7 @@ export function AgeGate() {
             .
           </p>
         ) : (
-          <p id="age-gate-text" className="text-[16px] leading-normal text-[#3b4651]">
+          <p id="age-gate-text" className="text-[16px] leading-normal text-muted-foreground">
             Some videos on {BRAND} are age-restricted: nudity, sexual content, violence and shocking
             footage. By entering you confirm you are 18 or older, or the age of majority where you
             live.
@@ -80,14 +80,14 @@ export function AgeGate() {
         <button
           type="button"
           onClick={() => choose("adult")}
-          className="mt-3.5 h-14 w-full rounded-full bg-[#EC5D5E] text-[17px] font-bold text-white outline-none transition-colors hover:bg-[#d94c4d] focus-visible:ring-2 focus-visible:ring-[#EC5D5E] focus-visible:ring-offset-2"
+          className="mt-3.5 h-14 w-full rounded-full bg-[#EC5D5E] text-[17px] font-bold text-white outline-none transition-colors hover:bg-[#d94c4d] focus-visible:ring-2 focus-visible:ring-[#EC5D5E] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {ADULT_SITE ? "I'm 18 or older: enter" : "I'm 18 or older"}
         </button>
         <button
           type="button"
           onClick={() => choose("minor")}
-          className="h-11 rounded-full px-4 text-[16px] font-semibold text-[#c43d3e] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#EC5D5E]"
+          className="h-11 rounded-full px-4 text-[16px] font-semibold text-[#F28B8C] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#EC5D5E]"
         >
           {ADULT_SITE ? "I'm under 18: leave" : "I'm under 18: safe videos only"}
         </button>
@@ -105,7 +105,7 @@ function PlayMascot({ className }: { className?: string }) {
         alt=""
         width={180}
         height={180}
-        className="size-[110px] drop-shadow-[0_6px_16px_rgba(0,0,0,0.25)]"
+        className="size-[110px] rounded-[26px] shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_16px_40px_rgba(0,0,0,0.7)]"
       />
     </span>
   );
