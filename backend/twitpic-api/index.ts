@@ -2430,9 +2430,11 @@ type FullSitemap = {
  * topic, a category or a page of the most popular; a round through them all starts over every
  * 6 hours, and each video stays listed until a later round no longer finds it.
  */
-const FULL_MAP_KEY = "fullmap:videos"; // "id\tthumb\ttitle\tround" per video
-const FULL_MAP_STATE = "fullmap:state"; // [round, next step, ...topic slugs worth indexing]
-const FULL_MAP_LOCK = "fullmap:lock";
+const FULL_MAP_KEY = "fullmap2:videos"; // "id\tthumb\ttitle\tround" per video
+const FULL_MAP_STATE = "fullmap2:state"; // [round, next step, tries, ...topic slugs worth indexing]
+const FULL_MAP_LOCK = "fullmap2:lock";
+/** A step that finds nothing (a source refused or was slow) is tried this many times. */
+const FULL_MAP_TRIES = 3;
 const FULL_MAP_MAX = 4000;
 const FULL_MAP_ROUND_MS = 6 * 60 * 60_000;
 /** How long one build turn may run before it saves and stops. */
@@ -2461,12 +2463,14 @@ async function fullMapTurn(): Promise<void> {
   const steps = fullMapSteps();
   let round = Number(st[0]) || 0;
   let next = Number(st[1]) || 0;
-  let topics = st.slice(2);
+  let tries = Number(st[2]) || 0;
+  let topics = st.slice(3);
   const roundStart = state?.fetched_at ? Date.parse(state.fetched_at) : 0;
   if (next >= steps.length) {
     if (Date.now() - roundStart < FULL_MAP_ROUND_MS) return;
     round += 1;
     next = 0;
+    tries = 0;
     topics = [];
   }
   const map = new Map<string, string[]>();
@@ -2484,7 +2488,10 @@ async function fullMapTurn(): Promise<void> {
       map.set(v.id, [v.id, v.thumb, v.title.replace(/[\t\n]/g, " "), String(round)]);
     }
     if (step.topic && vs.length >= 4) topics.push(step.topic);
+    // Nothing found: the source refused or was slow. Tried again next turn, then passed over.
+    if (!vs.length && ++tries < FULL_MAP_TRIES) break;
     next += 1;
+    tries = 0;
   }
   // A finished round drops videos no round of the last two found.
   const keep = [...map.values()].filter((p) => next < steps.length || Number(p[3]) >= round - 1);
@@ -2494,7 +2501,7 @@ async function fullMapTurn(): Promise<void> {
   );
   await saveFetchIds(
     FULL_MAP_STATE,
-    [String(round), String(next), ...new Set(topics)],
+    [String(round), String(next), String(tries), ...new Set(topics)],
     next === 0 || (state && Number(st[0]) !== round) ? new Date().toISOString() : undefined,
   );
   // Let the next turn start at once.
@@ -2524,7 +2531,7 @@ async function fullSitemapSoon(_waitMs: number): Promise<FullSitemap> {
     const [id, thumb, title] = line.split("\t");
     return id && thumb ? [{ id, thumb, title: title ?? "" }] : [];
   });
-  return { ids: images.map((x) => x.id), topics: (state?.tweet_ids ?? []).slice(2), images };
+  return { ids: images.map((x) => x.id), topics: (state?.tweet_ids ?? []).slice(3), images };
 }
 
 /** GET ?action=full&q=&order=&page=&pair=: a page of full-length videos from Eporner. */

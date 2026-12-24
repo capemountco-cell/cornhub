@@ -29,7 +29,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         const images = new Map(
           (data.fullImages ?? [])
             .filter((i) => i.thumb.startsWith("https://"))
-            .map((i) => [i.id, i.thumb]),
+            .map((i) => [i.id, i]),
         );
         const urls: string[] = [
           entry("/", now, "hourly", "1.0"),
@@ -67,13 +67,11 @@ export const Route = createFileRoute("/sitemap.xml")({
             .filter((h) => !isRemovedHandle(h))
             .map((h) => entry(`/creator/${h}`, undefined, "weekly", "0.5")),
           ...data.videos.map((v) => entry(`/v/${v.id}`, v.at, undefined, "0.6")),
-          ...(data.full ?? []).map((id) =>
-            entry(`/e/${id}`, undefined, "weekly", "0.5", images.get(id)),
-          ),
+          ...(data.full ?? []).map((id) => fullEntry(id, images.get(id))),
         ];
         const xml =
           '<?xml version="1.0" encoding="UTF-8"?>\n' +
-          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n' +
           urls.join("\n") +
           "\n</urlset>\n";
         return new Response(xml, {
@@ -101,6 +99,30 @@ function entry(
     (priority ? `<priority>${priority}</priority>` : "") +
     (image ? `<image:image><image:loc>${escapeXml(image)}</image:loc></image:image>` : "") +
     "</url>"
+  );
+}
+
+/** The player a full video plays in on its watch page (its source's embed). */
+function playerOf(id: string): string | null {
+  if (id.startsWith("ph-")) return `https://www.pornhub.com/embed/${id.slice(3)}`;
+  return /^[A-Za-z0-9]{6,20}$/.test(id) ? `https://www.eporner.com/embed/${id}/` : null;
+}
+
+/**
+ * A full video's watch page with Google's video entry (thumbnail, title, player, adult), so it
+ * can show in the Videos tab; a page whose picture isn't known is listed plainly.
+ */
+function fullEntry(id: string, v?: { thumb: string; title: string }): string {
+  const player = playerOf(id);
+  if (!v || !player) return entry(`/e/${id}`, undefined, "weekly", "0.5");
+  const title = escapeXml(v.title.slice(0, 100) || "Full-length video");
+  return (
+    `<url><loc>${escapeXml(`${SITE}/e/${id}`)}</loc><changefreq>weekly</changefreq><priority>0.5</priority>` +
+    `<image:image><image:loc>${escapeXml(v.thumb)}</image:loc></image:image>` +
+    `<video:video><video:thumbnail_loc>${escapeXml(v.thumb)}</video:thumbnail_loc>` +
+    `<video:title>${title}</video:title><video:description>${title}. Free full-length video on Xtube.</video:description>` +
+    `<video:player_loc>${escapeXml(player)}</video:player_loc>` +
+    `<video:family_friendly>no</video:family_friendly></video:video></url>`
   );
 }
 
