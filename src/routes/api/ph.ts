@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { API_BASE } from "@/lib/twitpic/config";
-import { placeOf, pornhubServes } from "@/lib/twitpic/geo";
+import { placeOf, pornhubServes, type Place } from "@/lib/twitpic/geo";
 import {
   fullFitsPairing,
   parseEpornerOrder,
@@ -10,9 +10,11 @@ import {
   type FullVideo,
 } from "../../../backend/twitpic-api/parse.ts";
 
-const none = (served: boolean) =>
+// Why a page came back empty, and the place it was read for (the viewer's own), to tell a
+// place left out from Pornhub not answering.
+const none = (served: boolean, reason: string, place: Place | null) =>
   Response.json(
-    { videos: [], served },
+    { videos: [], served, reason, place },
     { headers: { "Cache-Control": "private, no-store", Vary: "*" } },
   );
 
@@ -25,9 +27,10 @@ export const Route = createFileRoute("/api/ph")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (!pornhubServes(placeOf(request))) return none(false);
+        const place = placeOf(request);
+        if (!pornhubServes(place)) return none(false, "place", place);
         const p = new URL(request.url).searchParams;
-        if (p.get("adult") === "hide") return none(true);
+        if (p.get("adult") === "hide") return none(true, "adult hidden", place);
         const pair = parsePairing(p.get("pair"));
         const order = parseEpornerOrder(p.get("order"));
         const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 100));
@@ -37,12 +40,13 @@ export const Route = createFileRoute("/api/ph")({
             signal: AbortSignal.timeout(8_000),
           });
           const text = await res.text();
-          if (!res.ok || !text.trimStart().startsWith("{")) return none(false);
+          if (!res.ok || !text.trimStart().startsWith("{"))
+            return none(false, `pornhub ${res.status}`, place);
           const raw = (JSON.parse(text) as { videos?: unknown[] }).videos ?? [];
           const videos = raw
             .map(toPornhubVideo)
             .filter((v): v is FullVideo => !!v && fullFitsPairing(v, pair));
-          if (!videos.length) return none(true);
+          if (!videos.length) return none(true, "no videos", place);
           const vet = await fetch(`${API_BASE}?action=full_vet`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -54,8 +58,8 @@ export const Route = createFileRoute("/api/ph")({
             { videos: videos.filter((v) => ok.has(v.id)), served: true },
             { headers: { "Cache-Control": "private, no-store", Vary: "*" } },
           );
-        } catch {
-          return none(true);
+        } catch (e) {
+          return none(true, `error ${String(e).slice(0, 80)}`, place);
         }
       },
     },
