@@ -69,6 +69,19 @@ export function longDate(d: string | null): string | null {
   });
 }
 
+/** "Mar 3, 2024" from "2024-03-03" (short, to sit under a name); the year alone when that's all. */
+export function shortDate(d: string | null): string | null {
+  if (!d || d === "?") return null;
+  const t = new Date(`${d}T12:00:00Z`);
+  if (Number.isNaN(t.getTime())) return d.slice(0, 4);
+  return t.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export type PerformerLink = { slug: string; name: string; died: string | null };
 
 /**
