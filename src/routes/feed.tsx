@@ -20,7 +20,6 @@ import {
 } from "@/components/twitpic/icons";
 import { shareVideo, useLike } from "@/components/twitpic/VideoActions";
 import {
-  FULL_SOURCES,
   fetchForYou,
   fetchFullForYou,
   recordView,
@@ -394,7 +393,6 @@ function FullSlide({
   index: number;
   active: boolean;
 }) {
-  const source = FULL_SOURCES[v.source ?? "eporner"];
   // Staying on a full video counts as watching it: its tags teach this viewer's taste.
   useEffect(() => {
     if (!active) return;
@@ -419,11 +417,7 @@ function FullSlide({
           <div className="min-w-0 flex-1">
             <h2 className="line-clamp-2 text-[16px] font-bold leading-snug">{v.title}</h2>
             <p className="mt-0.5 text-[13px] text-white/60">
-              {v.length} · {compact(v.views)} views ·{" "}
-              {/* The credit and link back to the source its terms ask for. */}
-              <a href={v.url} target="_blank" rel="noopener" className="hover:underline">
-                {source.name}
-              </a>
+              {v.length} · {compact(v.views)} views
             </p>
           </div>
           <FullLike video={v} className="text-white/70" />

@@ -23,7 +23,7 @@ import {
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { FULL_SOURCES, fetchFullRelated } from "@/lib/twitpic/api";
+import { fetchFullRelated } from "@/lib/twitpic/api";
 import { track } from "@/lib/twitpic/taste";
 import { rememberFull, rememberedFull } from "@/lib/twitpic/fullMemory";
 import { contentParams, readSettings } from "@/lib/twitpic/settings";
@@ -189,16 +189,7 @@ function FullWatchPage() {
               {v.title}
             </h1>
             <p className="mt-1 text-[14px] text-muted-foreground">
-              {v.length} · {compactCount(v.views)} views ·{" "}
-              {/* The credit and link back to the source its terms ask for. */}
-              <a
-                href={v.url}
-                target="_blank"
-                rel="noopener"
-                className="hover:text-foreground hover:underline"
-              >
-                {FULL_SOURCES[v.source ?? "eporner"].name}
-              </a>
+              {v.length} · {compactCount(v.views)} views
             </p>
           </div>
           <FullLike video={v} />
