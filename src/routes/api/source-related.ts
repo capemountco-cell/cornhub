@@ -40,6 +40,14 @@ async function lookUp(id: string): Promise<FullVideo | null> {
   return source === "pornhub" ? toPornhubVideo(body["video"]) : toFullVideo(body);
 }
 
+/** lookUp, once more after a moment when the source didn't answer. */
+async function lookUpTwice(id: string): Promise<FullVideo | null> {
+  const v = await lookUp(id);
+  if (v) return v;
+  await new Promise((ok) => setTimeout(ok, 300));
+  return await lookUp(id);
+}
+
 /**
  * GET /api/source-related?id=: what a full video's own page on Eporner or Pornhub says of it, read
  * here at the edge (Pornhub doesn't answer the backend's region): the performers it names, its
@@ -79,7 +87,12 @@ export const Route = createFileRoute("/api/source-related")({
           .map((x) => x.id)
           .filter((x) => x !== id && !relatedIds.includes(x))
           .slice(0, UPLOADER_MAX);
-        const found = await Promise.all([...relatedIds, ...uploaderIds].map(lookUp));
+        // A few at a time: the sources refuse a burst.
+        const ids = [...relatedIds, ...uploaderIds];
+        const found: (FullVideo | null)[] = [];
+        for (let i = 0; i < ids.length; i += 4) {
+          found.push(...(await Promise.all(ids.slice(i, i + 4).map(lookUpTwice))));
+        }
         const byId = new Map(
           found.filter((v): v is FullVideo => !!v).map((v) => [v.id, v] as const),
         );
@@ -96,6 +109,8 @@ export const Route = createFileRoute("/api/source-related")({
             related: relatedIds.flatMap((x) => byId.get(x) ?? []),
             uploads: uploaderIds.flatMap((x) => byId.get(x) ?? []),
             same: [...same].filter((x) => byId.has(x)),
+            // What came back from the source, to tell a changed page from a refused one.
+            page: { size: html.length, title: /<title>([^<]{0,80})/.exec(html)?.[1] ?? "" },
           },
           { headers: { "Cache-Control": "public, max-age=3600" } },
         );
