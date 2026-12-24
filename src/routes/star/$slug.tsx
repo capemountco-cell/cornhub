@@ -20,6 +20,7 @@ import {
   getPortrait,
   isTheirs,
   longDate,
+  shortDate,
   type Performer,
 } from "@/lib/twitpic/performer";
 
@@ -148,8 +149,8 @@ function StarRoute() {
           <Tribute
             name={star.name}
             heading={headingOf(data)}
-            born={born}
-            died={died}
+            born={shortDate(performer.born)}
+            died={shortDate(performer.died)}
             portrait={data.portrait}
           />
         ) : undefined
@@ -273,8 +274,8 @@ function Tribute({
       </div>
       <p className="mt-5 font-serif text-[26px] font-semibold tracking-wide">{name}</p>
       {(born || died) && (
-        <p className="mt-1 text-[12px] tracking-wide text-muted-foreground">
-          {born ?? "?"} — {died ?? "?"}
+        <p className="mt-1 text-[12px] text-muted-foreground">
+          {born ?? "?"} – {died ?? "?"}
         </p>
       )}
       <span aria-hidden className="mt-5 h-px w-12 bg-line" />
