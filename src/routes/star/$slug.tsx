@@ -264,12 +264,6 @@ const MEMORIAL_FUNDS: Record<string, MemorialFund> = {
     title: "Help her loved ones",
     reportedBy: "Parade",
   },
-  // His family's, for funeral, burial and memorial. Instinct Magazine, 2025.
-  "dino-phillips": {
-    url: "https://www.gofundme.com/f/help-us-give-dimitri-perparos-a-dignified-farewell",
-    title: "His memorial fund",
-    reportedBy: "Instinct Magazine",
-  },
   // Sophia Leone's Memorial Fund, by her stepfather. The Daily Beast, 2024.
   "sophia-leone": {
     url: "https://www.gofundme.com/f/sophia-leones-memorial-fund",
