@@ -152,6 +152,7 @@ function StarRoute() {
             born={shortDate(performer.born)}
             died={shortDate(performer.died)}
             portrait={data.portrait}
+            fund={MEMORIAL_FUNDS[star.slug] ?? null}
           />
         ) : undefined
       }
@@ -234,18 +235,33 @@ function MoreBySettings({ slug, shown }: { slug: string; shown: string[] }) {
 /**
  * A tribute's header: their picture in a small circle, their name and dates beneath it, then the page's heading and a line remembering them.
  */
+/**
+ * The memorial fund for one who died, where the press has reported one (never a stranger's campaign):
+ * the fundraiser's address, its title, and the outlet whose report links to it.
+ */
+const MEMORIAL_FUNDS: Record<string, { url: string; title: string; reportedBy: string }> = {
+  "chantal-danielle": {
+    // Linked from TMZ, 2026-12-14: for her funeral and her daughter.
+    url: "https://www.gofundme.com/f/in-loving-memory-of-chantal-danielle",
+    title: "Support her daughter",
+    reportedBy: "TMZ",
+  },
+};
+
 function Tribute({
   name,
   heading,
   born,
   died,
   portrait,
+  fund,
 }: {
   name: string;
   heading: string;
   born: string | null;
   died: string | null;
   portrait: string | null;
+  fund: { url: string; title: string; reportedBy: string } | null;
 }) {
   const initials = name
     .split(/\s+/)
@@ -292,6 +308,29 @@ function Tribute({
           Their full-length videos, free to watch.
         </h2>
       </div>
+      {fund && (
+        <div className="mt-5 flex flex-col items-center gap-1.5">
+          <a
+            href={fund.url}
+            target="_blank"
+            rel="noopener nofollow"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full bg-surface px-4 text-[13px] font-semibold text-foreground shadow-[0_0_0_1px_#2A2A33] outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="size-4 text-[#EC5D5E]"
+              fill="currentColor"
+            >
+              <path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2 0 3.4 1.1 4.4 2.5C12 6.1 13.4 5 15.4 5 19 5 21 8.6 19.6 11.8 17.5 16.4 12 21 12 21z" />
+            </svg>
+            {fund.title} · GoFundMe
+          </a>
+          <p className="text-[11px] text-muted-foreground">
+            The memorial fund {fund.reportedBy} reported
+          </p>
+        </div>
+      )}
     </header>
   );
 }
