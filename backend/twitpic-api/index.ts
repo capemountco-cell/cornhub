@@ -4951,11 +4951,8 @@ const DEATHS_KEY = "deaths:news";
 const DEATHS_REFRESH_MIN = 360;
 /** Kept this long, so a memorial stays when the story leaves the news. */
 const DEATHS_KEEP_DAYS = 400;
-const DEATH_QUERIES = [
-  '"porn star" (dies OR dead OR died OR "passed away")',
-  '"adult film star" (dies OR dead OR died OR "passed away")',
-  '"adult star" OR "OnlyFans star" (dies OR dead OR died)',
-];
+/** The site's relay of Google News (which doesn't answer this region): one feed per search. */
+const DEATH_FEEDS = [0, 1, 2].map((i) => `https://xtube.fit/api/news-deaths?q=${i}`);
 
 function readDeaths(f: Fetch | null): ReportedDeath[] {
   const out: ReportedDeath[] = [];
@@ -4977,13 +4974,13 @@ async function deathsStep(): Promise<void> {
   if (!(await claim(DEATHS_KEY, DEATHS_REFRESH_MIN))) return;
   try {
     const reports = [];
-    for (const q of DEATH_QUERIES) {
-      const url = `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:14d`)}&hl=en-US&gl=US&ceid=US:en`;
+    for (const url of DEATH_FEEDS) {
       const r = await fetch(url, {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; Xtube/1.0)" },
         signal: AbortSignal.timeout(10000),
       });
       if (r.ok) reports.push(...parseDeathNews(await r.text()));
+      else console.error(`deaths feed ${r.status}`);
     }
     const cutoff = new Date(Date.now() - DEATHS_KEEP_DAYS * 86_400_000).toISOString();
     const kept = readDeaths(await getFetch(DEATHS_KEY)).filter((d) => d.at > cutoff);
