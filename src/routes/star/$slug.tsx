@@ -41,7 +41,7 @@ const PERFORMER_MIN_FULL = 4;
  */
 const FULL_WAIT_MS = 25_000;
 
-/** Their full-length videos: searched by name, kept only where the name is theirs (title, tags). */
+/** Their full-length videos, most watched first: searched by name, kept only where they are in it (title, or one of a few performers listed). */
 async function fullOf(name: string): Promise<FullVideo[]> {
   const pages = await Promise.allSettled([
     fetchFullVideos(name, 1, "all", FULL_WAIT_MS),
@@ -50,7 +50,8 @@ async function fullOf(name: string): Promise<FullVideo[]> {
   const seen = new Set<string>();
   return pages
     .flatMap((p) => (p.status === "fulfilled" ? p.value : []))
-    .filter((v) => isTheirs(name, v) && !seen.has(v.id) && !!seen.add(v.id));
+    .filter((v) => isTheirs(name, v) && !seen.has(v.id) && !!seen.add(v.id))
+    .sort((a, b) => b.views - a.views);
 }
 
 function headingOf(p: PerformerPage): string {
