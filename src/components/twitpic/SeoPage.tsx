@@ -134,11 +134,11 @@ export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
             #{rank}
           </span>
         </div>
-        <h2 className="mt-2 line-clamp-2 text-[14px] font-semibold leading-5">
+        <h2 className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-4">
           {text || `Video by ${v.author.name}`}
         </h2>
       </Link>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">
+      <p className="mt-0.5 text-[11px] text-muted-foreground">
         <Link
           to="/creator/$handle"
           params={{ handle: v.author.handle }}
@@ -265,11 +265,13 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
           )}
         </div>
         {!tall && (
-          <h3 className="mt-2 line-clamp-2 text-[14px] font-semibold leading-5">{v.title}</h3>
+          <h3 className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-4">{v.title}</h3>
         )}
       </Link>
       {!tall && (
-        <p className="mt-0.5 text-[13px] text-muted-foreground">{compactCount(v.views)} views</p>
+        <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          {compactCount(v.views)} views
+        </p>
       )}
     </article>
   );

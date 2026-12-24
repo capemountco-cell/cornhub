@@ -279,12 +279,19 @@ function Tribute({
         </p>
       )}
       <span aria-hidden className="mt-5 h-px w-12 bg-line" />
-      <h1 className="mt-6 max-w-2xl text-[26px] font-extrabold leading-tight tracking-tight md:text-[34px]">
-        {heading}
-      </h1>
-      <h2 className="mt-2.5 max-w-md text-[15px] font-normal leading-6 text-muted-foreground">
-        Remembering {name}. Their full-length videos, free to watch.
-      </h2>
+      {/* Each on one line: the heading's size follows its length, so any name fits the width. */}
+      <div className="mt-5 w-full [container-type:inline-size]">
+        <h1
+          className="whitespace-nowrap font-semibold leading-snug tracking-[-0.005em]"
+          style={{ fontSize: `min(22px, calc(100cqw / ${(heading.length * 0.57).toFixed(1)}))` }}
+        >
+          {heading}
+        </h1>
+        <h2 className="mt-1.5 text-[13px] font-normal leading-normal text-muted-foreground [text-wrap:balance] md:text-[15px]">
+          Remembering {name}.<br />
+          Their full-length videos, free to watch.
+        </h2>
+      </div>
     </header>
   );
 }
