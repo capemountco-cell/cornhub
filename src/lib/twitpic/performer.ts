@@ -24,21 +24,36 @@ export const getPortrait = createServerFn({ method: "GET" })
     return slug;
   })
   .handler(async ({ data: slug }): Promise<string | null> => {
-    try {
-      const res = await fetch(`https://www.pornhub.com/pornstar/${slug}`, {
-        headers: { "user-agent": "Mozilla/5.0", "accept-language": "en-US" },
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!res.ok) return null;
-      const html = await res.text();
-      const m = /id="getAvatar"[^>]*\ssrc="(https:\/\/ei\.phncdn\.com\/[^"]+\.jpg)"/.exec(html);
-      // Pornhub's stand-in for a performer with no picture of their own.
-      const src = m?.[1];
-      return src && !src.includes("/default/") ? src : null;
-    } catch {
-      return null;
+    // Pornhub turns a request away now and then: a second try.
+    for (let i = 0; i < 2; i++) {
+      try {
+        const res = await fetch(`https://www.pornhub.com/pornstar/${slug}`, {
+          headers: { "user-agent": "Mozilla/5.0", "accept-language": "en-US" },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!res.ok) continue;
+        const src = portraitIn(await res.text());
+        // Pornhub's stand-in for a performer with no picture of their own.
+        return src && !src.includes("/default/") ? src : null;
+      } catch {
+        // tried again below
+      }
     }
+    return null;
   });
+
+/**
+ * The performer's picture on their Pornhub page. A claimed profile has it as the avatar
+ * (`id="getAvatar"`); an unclaimed one (often a performer who has died) in its header's
+ * `thumbImage` box.
+ */
+export function portraitIn(html: string): string | null {
+  return (
+    /id="getAvatar"[^>]*\ssrc="(https:\/\/ei\.phncdn\.com\/[^"]+\.jpg)"/.exec(html)?.[1] ??
+    /class="thumbImage">\s*<img src="(https:\/\/ei\.phncdn\.com\/[^"]+\.jpg)"/.exec(html)?.[1] ??
+    null
+  );
+}
 
 /** Whether a video is theirs: their full name in its title, tags or performer list. */
 export function isTheirs(
