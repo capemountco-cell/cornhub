@@ -48,6 +48,8 @@ import {
   captionTags,
   epornerSearchUrl,
   fullIdParts,
+  sourcePageIn,
+  epornerListIn,
   fullDanger,
   interleaveFull,
   relatedTerms,
@@ -2128,8 +2130,11 @@ type SourceRelated = {
  * null when it can't be read in time.
  */
 async function sourceRelated(id: string): Promise<SourceRelated | null> {
-  if (!fullIdParts(id)) return null;
+  const parts = fullIdParts(id);
+  if (!parts) return null;
   return await cached(`srcrel|${id}`, 6 * 3_600_000, 6 * 3_600_000, async () => {
+    // Eporner puts a bot check in front of Cloudflare's edge but answers us: read here.
+    if (parts[0] === "eporner") return await epornerRelated(id);
     const r = await fetch(`https://xtube.fit/api/source-related?id=${encodeURIComponent(id)}`, {
       signal: AbortSignal.timeout(12_000),
     });
@@ -2150,6 +2155,51 @@ async function sourceRelated(id: string): Promise<SourceRelated | null> {
     console.error("source related", String(e));
     return null;
   });
+}
+
+/** Eporner's page for a video, or for an uploader, read here (null when it doesn't answer). */
+async function epornerHtml(path: string): Promise<string | null> {
+  const r = await fetch(`https://www.eporner.com${path}`, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; Xtube/1.0)", "Accept-Language": "en-US" },
+    signal: AbortSignal.timeout(8_000),
+  }).catch(() => null);
+  return r?.ok ? await r.text().catch(() => null) : null;
+}
+
+/**
+ * An Eporner video's performers, its related list and its uploader's other videos, from its page
+ * here, each looked up as any of its videos is (and checked).
+ */
+async function epornerRelated(id: string): Promise<SourceRelated> {
+  const html = await epornerHtml(`/video-${id}/x/`);
+  if (!html) throw new Error("eporner page");
+  const page = sourcePageIn("eporner", html);
+  const uploads = page.uploader
+    ? epornerListIn((await epornerHtml(`/profile/${encodeURIComponent(page.uploader)}/`)) ?? "")
+    : [];
+  const relatedIds = page.related
+    .map((x) => x.id)
+    .filter((x) => x !== id)
+    .slice(0, 12);
+  const uploadIds = uploads
+    .map((x) => x.id)
+    .filter((x) => x !== id && !relatedIds.includes(x))
+    .slice(0, 6);
+  const look = async (ids: string[]) =>
+    (await Promise.all(ids.map((x) => fullOne(x).catch(() => null)))).filter(
+      (v): v is FullVideo => !!v,
+    );
+  const [related, uploaded] = await Promise.all([look(relatedIds), look(uploadIds)]);
+  const same = new Set([
+    ...page.related.filter((x) => page.uploader && x.uploader === page.uploader).map((x) => x.id),
+    ...uploadIds,
+  ]);
+  return {
+    performers: page.performers,
+    related,
+    uploads: uploaded,
+    same: [...related, ...uploaded].map((v) => v.id).filter((x) => same.has(x)),
+  };
 }
 
 /** A video the relay sent: its id, player and picture on the sources' own hosts only. */

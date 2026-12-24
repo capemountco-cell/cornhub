@@ -11,7 +11,7 @@ import {
 
 const UA = { "User-Agent": "Mozilla/5.0 (compatible; Xtube/1.0)", "Accept-Language": "en-US" };
 /** How many of the source's related videos, and of the uploader's, are looked up. */
-const RELATED_MAX = 16;
+const RELATED_MAX = 24;
 const UPLOADER_MAX = 8;
 
 async function text(url: string, headers: Record<string, string> = {}): Promise<string | null> {
