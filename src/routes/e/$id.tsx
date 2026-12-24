@@ -174,7 +174,7 @@ function FullWatchPage() {
   return (
     <AppShell>
       <main className="mx-auto max-w-5xl px-4 pb-32 pt-4">
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+        <div className="relative aspect-video w-full overflow-hidden rounded-md bg-black">
           {/* The video's thumbnail, shown while the player loads (and the page's image for search). */}
           <FullThumb video={v} box={16 / 9} fit="contain" alt={v.title} />
           {/* The source's own player, unmodified (their terms); off the page under the panic cover. */}

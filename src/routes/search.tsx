@@ -320,7 +320,7 @@ function SearchPage() {
               >
                 {Array.from({ length: 8 }, (_, i) => (
                   <div key={i} aria-hidden="true">
-                    <div className="aspect-video animate-pulse rounded-lg bg-surface" />
+                    <div className="aspect-video animate-pulse rounded bg-surface" />
                     <div className="mt-2 h-3 w-11/12 animate-pulse rounded bg-surface" />
                     <div className="mt-1.5 h-2.5 w-1/3 animate-pulse rounded bg-surface" />
                   </div>
@@ -338,7 +338,7 @@ function SearchPage() {
                 {loadingMore &&
                   Array.from({ length: results.length % 2 ? 5 : 4 }, (_, i) => (
                     <div key={`sk${i}`} aria-hidden="true">
-                      <div className="aspect-video animate-pulse rounded-lg bg-surface" />
+                      <div className="aspect-video animate-pulse rounded bg-surface" />
                       <div className="mt-2 h-3 w-11/12 animate-pulse rounded bg-surface" />
                       <div className="mt-1.5 h-2.5 w-1/3 animate-pulse rounded bg-surface" />
                     </div>

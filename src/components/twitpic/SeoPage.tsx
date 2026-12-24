@@ -116,9 +116,9 @@ export function SeoTile({ video: v, rank }: { video: Video; rank: number }) {
       <Link
         to="/v/$id"
         params={{ id: v.id }}
-        className="group block outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+        className="group block outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
       >
-        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-surface">
+        <div className="relative aspect-[9/16] w-full overflow-hidden rounded bg-surface">
           {v.video.poster ? (
             <img
               {...imgProps}
@@ -252,10 +252,10 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
           if (!e.metaKey && !e.ctrlKey && !e.shiftKey) setTapped(true);
         }}
         aria-busy={opening || undefined}
-        className="group block rounded-lg outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
+        className="group block rounded outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
       >
         <div
-          className={`relative w-full overflow-hidden rounded-lg bg-surface ${tall ? "aspect-[9/16]" : "aspect-video"}`}
+          className={`relative w-full overflow-hidden rounded bg-surface ${tall ? "aspect-[9/16]" : "aspect-video"}`}
         >
           <FullThumb
             video={v}
@@ -324,7 +324,7 @@ export function FullSectionSkeleton({ heading, count = 6 }: { heading: string; c
       <ol aria-hidden className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: count }, (_, i) => (
           <li key={i} className="animate-pulse">
-            <div className="aspect-video w-full rounded-lg bg-secondary" />
+            <div className="aspect-video w-full rounded bg-secondary" />
             <div className="mt-2.5 h-4 w-11/12 rounded bg-secondary" />
             <div className="mt-2 h-4 w-2/3 rounded bg-secondary" />
             <div className="mt-2 h-3 w-1/4 rounded bg-secondary" />

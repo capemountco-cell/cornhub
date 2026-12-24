@@ -75,7 +75,7 @@ function GifPage() {
           {gifTitle(gif)}
         </h1>
         <div
-          className={`mx-auto mt-4 overflow-hidden rounded-2xl bg-black ${tall ? "max-w-sm" : ""}`}
+          className={`mx-auto mt-4 overflow-hidden rounded-md bg-black ${tall ? "max-w-sm" : ""}`}
           style={{
             aspectRatio: gif.width && gif.height ? `${gif.width} / ${gif.height}` : "16 / 9",
           }}
