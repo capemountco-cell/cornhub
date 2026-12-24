@@ -1,83 +1,157 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
-import { SeoPage, SeoTile } from "@/components/twitpic/SeoPage";
+import { FullTile, SeoPage, SeoTile } from "@/components/twitpic/SeoPage";
 import {
   STAR_MIN_VIDEOS,
   canonical,
+  fetchFullVideos,
   fetchStar,
+  fullItemList,
   itemList,
   jsonLd,
   starBySlug,
+  type FullVideo,
   type StarPage,
 } from "@/lib/twitpic/seo";
 import { canWatch, useSettings } from "@/lib/twitpic/settings";
+import { getPerformer, isTheirs, longDate, type Performer } from "@/lib/twitpic/performer";
+
+type PerformerPage = StarPage & { performer: Performer | null; full: FullVideo[] };
+
+/** Fewer of their full videos than this, and no X videos: the page stays out of search results. */
+const PERFORMER_MIN_FULL = 4;
+
+/** Their full-length videos: searched by name, kept only where the name is theirs (title, tags). */
+async function fullOf(name: string): Promise<FullVideo[]> {
+  const pages = await Promise.allSettled([
+    fetchFullVideos(name, 1, "all"),
+    fetchFullVideos(name, 2, "all"),
+  ]);
+  const seen = new Set<string>();
+  return pages
+    .flatMap((p) => (p.status === "fulfilled" ? p.value : []))
+    .filter((v) => isTheirs(name, v) && !seen.has(v.id) && !!seen.add(v.id));
+}
+
+function headingOf(p: PerformerPage): string {
+  return p.performer?.died
+    ? `In memory of ${p.star.name}: porn videos`
+    : `${p.star.name} porn videos`;
+}
 
 /**
- * /star/<slug>: a performer's own videos on X, from their own account only (never others' posts
- * that use the name). Search engines get the search-safe ones; the rest show in the app by the
- * viewer's 18+ setting, after the page loads, so they're never in what a crawler reads.
+ * /star/<slug>: a performer's page. Their full-length videos (searched by name, only those that
+ * name them), their own X account's videos when it is known, and, for one who has died, the dates
+ * Wikidata records. Covers Pornhub's list of pornstars and Wikidata's adult performers who died.
  */
 export const Route = createFileRoute("/star/$slug")({
-  loader: async ({ params }): Promise<StarPage> => {
-    const star = starBySlug(params.slug);
-    if (!star) throw notFound();
-    try {
-      const page = await fetchStar(star.slug);
-      if (!page) throw notFound();
-      return page;
-    } catch (e) {
-      if (e && typeof e === "object" && "isNotFound" in e) throw e;
-      markUpstreamDown();
-      return { star: { ...star, handle: null }, videos: [] };
-    }
+  loader: async ({ params }): Promise<PerformerPage> => {
+    const x = starBySlug(params.slug);
+    const performer = await getPerformer({ data: params.slug }).catch(() => null);
+    if (!x && !performer) throw notFound();
+    const name = performer?.name ?? x!.name;
+    const [page, full] = await Promise.all([
+      x
+        ? fetchStar(x.slug).catch(() => {
+            markUpstreamDown();
+            return null;
+          })
+        : Promise.resolve(null),
+      fullOf(name).catch(() => [] as FullVideo[]),
+    ]);
+    return {
+      star: page?.star ?? { slug: params.slug, name, handle: null },
+      videos: page?.videos ?? [],
+      performer,
+      full,
+    };
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
-    const { star, videos } = loaderData;
+    const { star, videos, full, performer } = loaderData;
     const path = `/star/${star.slug}`;
-    const heading = star.handle
-      ? `${star.name} (@${star.handle}): videos on X`
-      : `${star.name}: videos on X`;
-    const description = star.handle
-      ? `Videos ${star.name} posted on X from @${star.handle}, most liked first.`
-      : `Videos ${star.name} posts on X, collected by Xtube.`;
+    const heading = headingOf(loaderData);
+    const died = longDate(performer?.died ?? null);
+    const description = performer?.died
+      ? `Remembering ${star.name}${died ? `, who died ${died}` : ""}: their full-length videos, free on Xtube.`
+      : `${star.name} porn videos: ${full.length ? `${full.length}+ ` : ""}full-length scenes${
+          star.handle ? ` and clips from @${star.handle} on X` : ""
+        }, free on Xtube. No sign-up.`;
+    const thin =
+      full.length < PERFORMER_MIN_FULL && (!star.handle || videos.length < STAR_MIN_VIDEOS);
+    const image = full[0]?.thumb || videos[0]?.video.poster;
     return {
       meta: [
         { title: `${heading} — Xtube` },
         { name: "description", content: description },
         { property: "og:title", content: `${heading} — Xtube` },
         { property: "og:description", content: description },
-        // Listed once the account is known and has enough to show.
-        ...(!star.handle || videos.length < STAR_MIN_VIDEOS
-          ? [{ name: "robots", content: "noindex, follow" }]
-          : []),
-        ...(videos[0]?.video.poster
-          ? [{ property: "og:image", content: videos[0].video.poster }]
-          : []),
+        ...(thin ? [{ name: "robots", content: "noindex, follow" }] : []),
+        ...(image ? [{ property: "og:image", content: image }] : []),
       ],
       links: [canonical(path)],
-      scripts: [jsonLd(itemList(heading, path, videos))],
+      scripts: [
+        full.length
+          ? jsonLd(fullItemList(heading, path, full.slice(0, 30)))
+          : jsonLd(itemList(heading, path, videos)),
+      ],
     };
   },
   component: StarRoute,
 });
 
 function StarRoute() {
-  const { star, videos } = Route.useLoaderData();
+  const data = Route.useLoaderData();
+  const { star, videos, full, performer } = data;
+  const born = longDate(performer?.born ?? null);
+  const died = longDate(performer?.died ?? null);
+  const blurb = performer?.died
+    ? `Remembering ${star.name}${born || died ? ` (${born ?? "?"} – ${died ?? "?"})` : ""}. Their full-length videos, free to watch.`
+    : `${star.name}'s full-length videos${star.handle ? ` and their own clips on X (@${star.handle})` : ""}, most watched first.`;
   return (
     <SeoPage
-      heading={`${star.name}: videos on X`}
-      blurb={
-        star.handle
-          ? `Videos ${star.name} posted on X from their own account, @${star.handle}, most liked first.`
-          : `${star.name}'s own X account hasn't been confirmed yet, so there's nothing to show here yet.`
-      }
+      heading={headingOf(data)}
+      blurb={blurb}
       videos={videos}
-      empty="No videos here yet."
+      empty={full.length ? "" : "Their videos couldn't be loaded just now. Try again in a minute."}
+      after={
+        <>
+          {performer?.wiki && (
+            <p className="mt-8 text-[14px] text-muted-foreground">
+              About {star.name}:{" "}
+              <a
+                href={`https://en.wikipedia.org/wiki/${encodeURIComponent(performer.wiki)}`}
+                target="_blank"
+                rel="noopener nofollow"
+                className="underline"
+              >
+                Wikipedia
+              </a>
+            </p>
+          )}
+          <p className="mt-4 text-[14px]">
+            <Link to="/stars" className="font-semibold text-primary hover:underline">
+              All performers
+            </Link>
+          </p>
+        </>
+      }
     >
+      {full.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-[17px] font-bold">Full-length videos</h2>
+          <ol className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {full.map((v) => (
+              <li key={v.id}>
+                <FullTile video={v} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {star.handle && (
-        <p className="mt-3 text-[14px]">
+        <p className="mt-6 text-[14px]">
           <a
             href={`https://x.com/${star.handle}`}
             target="_blank"
@@ -86,10 +160,6 @@ function StarRoute() {
           >
             Follow @{star.handle} on X
           </a>
-          {" · "}
-          <Link to="/stars" className="font-semibold text-primary hover:underline">
-            All performers
-          </Link>
         </p>
       )}
       {star.handle && <MoreBySettings slug={star.slug} shown={videos.map((v) => v.id)} />}

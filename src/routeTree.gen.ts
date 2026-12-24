@@ -31,6 +31,7 @@ import { Route as EIdRouteImport } from './routes/e/$id'
 import { Route as SCodeRouteImport } from './routes/s/$code'
 import { Route as StarSlugRouteImport } from './routes/star/$slug'
 import { Route as StarsIndexRouteImport } from './routes/stars/index'
+import { Route as StarsLetterRouteImport } from './routes/stars/$letter'
 import { Route as TopicSlugRouteImport } from './routes/topic/$slug'
 import { Route as TrendingIndexRouteImport } from './routes/trending/index'
 import { Route as TrendingPeriodRouteImport } from './routes/trending/$period'
@@ -148,6 +149,11 @@ const StarsIndexRoute = StarsIndexRouteImport.update({
   path: '/stars/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StarsLetterRoute = StarsLetterRouteImport.update({
+  id: '/stars/$letter',
+  path: '/stars/$letter',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TopicSlugRoute = TopicSlugRouteImport.update({
   id: '/topic/$slug',
   path: '/topic/$slug',
@@ -199,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
+  '/stars/$letter': typeof StarsLetterRoute
   '/topic/$slug': typeof TopicSlugRoute
   '/trending/$period': typeof TrendingPeriodRoute
   '/trends/$slug': typeof TrendsSlugRoute
@@ -229,6 +236,7 @@ export interface FileRoutesByTo {
   '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
+  '/stars/$letter': typeof StarsLetterRoute
   '/topic/$slug': typeof TopicSlugRoute
   '/trending/$period': typeof TrendingPeriodRoute
   '/trends/$slug': typeof TrendsSlugRoute
@@ -260,6 +268,7 @@ export interface FileRoutesById {
   '/e/$id': typeof EIdRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
+  '/stars/$letter': typeof StarsLetterRoute
   '/topic/$slug': typeof TopicSlugRoute
   '/trending/$period': typeof TrendingPeriodRoute
   '/trends/$slug': typeof TrendsSlugRoute
@@ -292,6 +301,7 @@ export interface FileRouteTypes {
     | '/e/$id'
     | '/s/$code'
     | '/star/$slug'
+    | '/stars/$letter'
     | '/topic/$slug'
     | '/trending/$period'
     | '/trends/$slug'
@@ -322,6 +332,7 @@ export interface FileRouteTypes {
     | '/e/$id'
     | '/s/$code'
     | '/star/$slug'
+    | '/stars/$letter'
     | '/topic/$slug'
     | '/trending/$period'
     | '/trends/$slug'
@@ -352,6 +363,7 @@ export interface FileRouteTypes {
     | '/e/$id'
     | '/s/$code'
     | '/star/$slug'
+    | '/stars/$letter'
     | '/topic/$slug'
     | '/trending/$period'
     | '/trends/$slug'
@@ -383,6 +395,7 @@ export interface RootRouteChildren {
   EIdRoute: typeof EIdRoute
   SCodeRoute: typeof SCodeRoute
   StarSlugRoute: typeof StarSlugRoute
+  StarsLetterRoute: typeof StarsLetterRoute
   TopicSlugRoute: typeof TopicSlugRoute
   TrendingPeriodRoute: typeof TrendingPeriodRoute
   TrendsSlugRoute: typeof TrendsSlugRoute
@@ -550,6 +563,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StarsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/stars/$letter': {
+      id: '/stars/$letter'
+      path: '/stars/$letter'
+      fullPath: '/stars/$letter'
+      preLoaderRoute: typeof StarsLetterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/topic/$slug': {
       id: '/topic/$slug'
       path: '/topic/$slug'
@@ -615,6 +635,7 @@ const rootRouteChildren: RootRouteChildren = {
   EIdRoute: EIdRoute,
   SCodeRoute: SCodeRoute,
   StarSlugRoute: StarSlugRoute,
+  StarsLetterRoute: StarsLetterRoute,
   TopicSlugRoute: TopicSlugRoute,
   TrendingPeriodRoute: TrendingPeriodRoute,
   TrendsSlugRoute: TrendsSlugRoute,

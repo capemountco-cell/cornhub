@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ADULT_SITE } from "@/lib/twitpic/config";
+import { allPerformers } from "@/lib/twitpic/performers.server";
 import {
   CATEGORIES,
   SITE,
@@ -45,8 +46,21 @@ export const Route = createFileRoute("/sitemap.xml")({
                 ...CATEGORIES.map((c) => entry(`/category/${c.slug}`, now, "daily", "0.8")),
               ]
             : []),
-          ...((data.stars ?? []).length ? [entry("/stars", now, "daily", "0.8")] : []),
+          ...(ADULT_SITE || (data.stars ?? []).length
+            ? [entry("/stars", now, "daily", "0.8")]
+            : []),
+          ...(ADULT_SITE
+            ? ["0", ..."abcdefghijklmnopqrstuvwxyz"].map((l) =>
+                entry(`/stars/${l}`, undefined, "weekly", "0.6"),
+              )
+            : []),
           ...(data.stars ?? []).map((t) => entry(`/star/${t}`, undefined, "daily", "0.7")),
+          // Every performer with a page: Pornhub's pornstars with 25+ videos, and those who died.
+          ...(ADULT_SITE
+            ? allPerformers()
+                .filter((p) => !(data.stars ?? []).includes(p.slug))
+                .map((p) => entry(`/star/${p.slug}`, undefined, "weekly", p.died ? "0.7" : "0.6"))
+            : []),
           ...data.creators
             .filter((h) => !isRemovedHandle(h))
             .map((h) => entry(`/creator/${h}`, undefined, "weekly", "0.5")),
