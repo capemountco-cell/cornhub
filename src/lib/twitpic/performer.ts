@@ -55,20 +55,28 @@ export function portraitIn(html: string): string | null {
   );
 }
 
-/** Whether a video is theirs: their full name in its title, tags or performer list. */
-export function isTheirs(
-  name: string,
-  v: { title: string; keywords: string[]; performers?: string[] },
-): boolean {
-  const n = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-  const text = ` ${[v.title, ...v.keywords, ...(v.performers ?? [])]
-    .join(" ")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")} `;
-  return text.includes(` ${n} `);
+const words = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+
+/** Compilations and best-ofs, which list everyone who appears for a moment. */
+const COMPILATION =
+  /\b(compilation|compilations|best of|classics|vol\.?\s*\d|part \d+.*finishes|pmv|hmv|video wall)\b/i;
+
+/**
+ * Whether a video is theirs: their full name in its title, or the source listing them as one of at
+ * most three performers in a scene that isn't a compilation. A name only among its tags doesn't
+ * count: sites tag compilations and look-alikes with every name in them.
+ */
+export function isTheirs(name: string, v: { title: string; performers?: string[] }): boolean {
+  const n = words(name).trim();
+  if (!n) return false;
+  if (words(v.title).includes(` ${n} `)) return !COMPILATION.test(v.title);
+  const listed = v.performers ?? [];
+  return (
+    listed.length > 0 &&
+    listed.length <= 3 &&
+    listed.some((p) => words(p).trim() === n) &&
+    !COMPILATION.test(v.title)
+  );
 }
 
 /** "March 3, 2024" from "2024-03-03"; the year alone when that's all there is. */
