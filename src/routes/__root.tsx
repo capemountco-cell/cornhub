@@ -88,6 +88,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // container for anything added there later.
       { src: `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`, async: true },
       { src: `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`, async: true },
+      // Klout's visitor analytics.
+      {
+        src: "https://qxicmbqqyedtggaowvrr.supabase.co/functions/v1/klout-collect/rv.js",
+        defer: true,
+        "data-key": "rv_c3555107a8769088fcfb96c75ac44560",
+      },
     ],
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
