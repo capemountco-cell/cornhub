@@ -24,6 +24,9 @@ import { parseRange, parseSort } from "../../backend/twitpic-api/parse.ts";
  * A title made of words, not an upload's file code ("FC22371112", "Pml 26 12 10 …"): New shows the
  * newest uploads, and raw ones often carry only a code.
  */
+/** Watched this often, a new upload shows on New whatever its title. */
+const POPULAR_VIEWS = 1000;
+
 function readableTitle(t: string): boolean {
   return (t.match(/\b[A-Za-z][a-z]{2,}\b/g)?.length ?? 0) >= 3;
 }
@@ -130,7 +133,9 @@ function Ranking() {
       .flatMap((pg) => pg.videos)
       .filter(
         (v) =>
-          (fullOrder !== "latest" || readableTitle(v.title)) && !seen.has(v.id) && !!seen.add(v.id),
+          (fullOrder !== "latest" || readableTitle(v.title) || v.views >= POPULAR_VIEWS) &&
+          !seen.has(v.id) &&
+          !!seen.add(v.id),
       );
   }, [full.data, fullOrder]);
   // Enough full videos for their share of the tiles: the next page once the ranking's pass them.
