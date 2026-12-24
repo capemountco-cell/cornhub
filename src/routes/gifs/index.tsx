@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore } from "@/components/twitpic/SeoPage";
-import { GifGrid, GifTags } from "@/components/twitpic/Gifs";
+import { GifFeed, GifTags } from "@/components/twitpic/Gifs";
 import { canonical, fetchGifs, type Gif } from "@/lib/twitpic/seo";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
 
@@ -44,7 +44,7 @@ function GifsPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted-foreground">{BLURB}</p>
         <GifTags />
-        <GifGrid gifs={gifs} />
+        <GifFeed q="" first={gifs} next={2} />
         <Explore />
       </main>
     </AppShell>

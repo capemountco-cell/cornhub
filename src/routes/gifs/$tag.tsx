@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore } from "@/components/twitpic/SeoPage";
-import { GifGrid, GifTags } from "@/components/twitpic/Gifs";
+import { GifFeed, GifTags } from "@/components/twitpic/Gifs";
 import { canonical, categoryBySlug, fetchGifs, type Gif } from "@/lib/twitpic/seo";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
 
@@ -62,7 +62,7 @@ function TagPage() {
         </p>
         <GifTags current={slug} />
         {gifs.length ? (
-          <GifGrid gifs={gifs} />
+          <GifFeed key={slug} q={c.q} first={gifs} next={3} />
         ) : (
           <p className="mt-6 rounded-2xl bg-surface px-4 py-6 text-center text-muted-foreground">
             These GIFs couldn't be loaded just now. Try again in a minute.

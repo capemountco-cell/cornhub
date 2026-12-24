@@ -7,6 +7,7 @@ import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { rememberFull } from "@/lib/twitpic/fullMemory";
 import { Play } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLoadingBar } from "./loadingBarStore";
 import { Spinner } from "./Spinner";
 import { AppShell } from "./AppShell";
 import {
@@ -239,6 +240,7 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
     return () => clearTimeout(t);
   }, [tapped]);
   const opening = routing || tapped;
+  useLoadingBar(opening);
   const { isBroken, imgProps } = useBrokenThumb(v.id);
   return (
     <article data-broken={isBroken || undefined}>
@@ -268,11 +270,6 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
           <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-white">
             {v.length}
           </span>
-          {opening && (
-            <span className="absolute inset-0 grid place-items-center bg-black/45 text-white animate-in fade-in duration-150">
-              <Spinner size={36} label="Opening video" />
-            </span>
-          )}
         </div>
         {!tall && (
           <h3 className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-4">{v.title}</h3>
@@ -471,6 +468,7 @@ export function FullPlayer({ video: v }: { video: FullVideo }) {
   const cover = v.source !== "pornhub";
   const [played, setPlayed] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  useLoadingBar(!shown);
   useEffect(() => {
     setShown(false);
     setPlayed(false);
@@ -500,11 +498,6 @@ export function FullPlayer({ video: v }: { video: FullVideo }) {
   }, [cover, played]);
   return (
     <>
-      {!shown && !cover && (
-        <span className="absolute inset-0 grid place-items-center">
-          <Spinner size={36} label="Loading video" className="text-white" />
-        </span>
-      )}
       <iframe
         ref={frame}
         key={v.id}
