@@ -14,6 +14,7 @@ import {
   compactCount,
   plainText,
   type TrendingPeriod,
+  watchParam,
 } from "@/lib/twitpic/seo";
 import type { Video } from "@/lib/twitpic/types";
 import type { FullVideo } from "@/lib/twitpic/api";
@@ -217,7 +218,7 @@ export function FullThumb({
  * length, or a tall crop of it (`tall`) to sit in the home grid.
  */
 export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: boolean }) {
-  const path = `/e/${v.id}`;
+  const path = `/e/${watchParam(v)}`;
   // Its watch page is on the way (the router is loading it), so the tap shows at once.
   const routing = useRouterState({
     select: (st) => st.isLoading && st.location.pathname === path,
@@ -234,7 +235,7 @@ export function FullTile({ video: v, tall = false }: { video: FullVideo; tall?: 
     <article>
       <Link
         to="/e/$id"
-        params={{ id: v.id }}
+        params={{ id: watchParam(v) }}
         // Starts fetching the video as the finger lands (or the pointer rests), before the tap ends.
         preload="intent"
         onClick={(e) => {

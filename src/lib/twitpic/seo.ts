@@ -30,6 +30,39 @@ import type { Star } from "../../../backend/twitpic-api/parse.ts";
 /** The site's address. A placeholder until the domain is chosen. */
 export const SITE = "https://xtube.fit";
 
+/**
+ * A full video's title as words for its address ("The Busty Inked Ecuadorian" → "the-busty-inked-ecuadorian"),
+ * cut at a word near 60 letters; empty when the title has no Latin letters or digits.
+ */
+export function watchSlug(title: string): string {
+  const words = title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+  let out = "";
+  for (const w of words) {
+    if (out && out.length + 1 + w.length > 60) break;
+    out = out ? `${out}-${w}` : w.slice(0, 60);
+  }
+  return out;
+}
+
+/** The `/e/$id` part of a full video's address: its id, then its title's words ("RROB5osdldy-the-busty-inked-ecuadorian"). */
+export function watchParam(v: { id: string; title: string }): string {
+  const slug = watchSlug(v.title);
+  return slug ? `${v.id}-${slug}` : v.id;
+}
+
+/** A full video's id from its address part, with or without the title's words ("ph-abc123-some-title" → "ph-abc123"). */
+export function videoIdOf(param: string): string {
+  return /^(?:ph-)?[A-Za-z0-9]+/.exec(param)?.[0] ?? param;
+}
+
 /** The name search engines should show for the site (instead of the domain's registrar). */
 export const SITE_NAME = BRAND;
 
@@ -442,7 +475,7 @@ export function fullVideoObject(v: FullVideo) {
     ...(upload ? { uploadDate: upload } : {}),
     ...(v.lengthSec > 0 ? { duration: isoDuration(v.lengthSec * 1000) } : {}),
     embedUrl: v.embed,
-    url: `${SITE}/e/${v.id}`,
+    url: `${SITE}/e/${watchParam(v)}`,
     interactionStatistic: {
       "@type": "InteractionCounter",
       interactionType: { "@type": "WatchAction" },
@@ -461,7 +494,7 @@ export function fullItemList(name: string, path: string, videos: FullVideo[]) {
     itemListElement: videos.map((v, i) => ({
       "@type": "ListItem",
       position: i + 1,
-      url: `${SITE}/e/${v.id}`,
+      url: `${SITE}/e/${watchParam(v)}`,
       name: v.title,
     })),
   };

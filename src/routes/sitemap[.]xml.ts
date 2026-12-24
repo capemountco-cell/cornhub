@@ -8,6 +8,7 @@ import {
   fetchSitemapData,
   isRemovedHandle,
   type SitemapData,
+  watchParam,
 } from "@/lib/twitpic/seo";
 
 /**
@@ -117,7 +118,7 @@ function fullEntry(id: string, v?: { thumb: string; title: string }): string {
   if (!v || !player) return entry(`/e/${id}`, undefined, "weekly", "0.5");
   const title = escapeXml(v.title.slice(0, 100) || "Full-length video");
   return (
-    `<url><loc>${escapeXml(`${SITE}/e/${id}`)}</loc><changefreq>weekly</changefreq><priority>0.5</priority>` +
+    `<url><loc>${escapeXml(`${SITE}/e/${watchParam({ id, title: v.title })}`)}</loc><changefreq>weekly</changefreq><priority>0.5</priority>` +
     `<image:image><image:loc>${escapeXml(v.thumb)}</image:loc></image:image>` +
     `<video:video><video:thumbnail_loc>${escapeXml(v.thumb)}</video:thumbnail_loc>` +
     `<video:title>${title}</video:title><video:description>${title}. Free full-length video on Xtube.</video:description>` +
