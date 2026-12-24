@@ -4,16 +4,11 @@ import { placeOf, pornhubServes } from "@/lib/twitpic/geo";
 const req = (h: Record<string, string>) => new Request("https://xtube.fit/api/ph", { headers: h });
 
 describe("pornhubServes", () => {
-  it("leaves out Ohio and the other states Pornhub has left", () => {
-    for (const region of ["OH", "TX", "VA", "UT", "FL"])
-      expect(pornhubServes({ country: "US", region })).toBe(false);
-  });
-  it("serves states without such a law", () => {
-    for (const region of ["CA", "NY", "IL", "WA"])
+  it("serves every US visitor, state known or not", () => {
+    for (const region of ["OH", "TX", "CA", "NY", ""])
       expect(pornhubServes({ country: "US", region })).toBe(true);
   });
-  it("needs the state for a US viewer, and a place for anyone", () => {
-    expect(pornhubServes({ country: "US", region: "" })).toBe(false);
+  it("needs a place", () => {
     expect(pornhubServes(null)).toBe(false);
     expect(placeOf(req({}))).toBeNull();
     expect(placeOf(req({ "cf-ipcountry": "XX" }))).toBeNull();

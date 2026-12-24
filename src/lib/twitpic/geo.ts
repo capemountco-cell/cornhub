@@ -1,34 +1,7 @@
 /**
  * Where Pornhub has stopped serving viewers over age-verification laws, it isn't offered here
- * either: these US states, and these countries. A viewer whose place can't be told gets none.
+ * either: these countries. A viewer whose country can't be told gets none.
  */
-const BLOCKED_US_STATES = new Set([
-  "AL",
-  "AR",
-  "AZ",
-  "FL",
-  "GA",
-  "ID",
-  "IN",
-  "KS",
-  "KY",
-  "LA",
-  "MO",
-  "MS",
-  "MT",
-  "NC",
-  "ND",
-  "NE",
-  "OH",
-  "OK",
-  "SC",
-  "SD",
-  "TN",
-  "TX",
-  "UT",
-  "VA",
-  "WY",
-]);
 const BLOCKED_COUNTRIES = new Set(["FR", "GB", "IT"]);
 
 export type Place = { country: string; region: string };
@@ -58,6 +31,7 @@ export function placeOf(request: Request, cf: CfInfo | undefined = cfOf(request)
 export function pornhubServes(place: Place | null): boolean {
   if (!place) return false;
   if (BLOCKED_COUNTRIES.has(place.country)) return false;
-  if (place.country === "US") return !!place.region && !BLOCKED_US_STATES.has(place.region);
+  // Every US visitor: Pornhub's own player still decides where its videos play.
+  if (place.country === "US") return true;
   return true;
 }
