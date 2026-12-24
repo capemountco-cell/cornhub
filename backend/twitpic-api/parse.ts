@@ -5059,3 +5059,125 @@ const LOOSE_MATCH = new Set([
   "selfie",
   "tied",
 ]);
+
+// ---- deaths in the news ----
+
+/** One news report that names a performer as having died. */
+export type DeathReport = {
+  slug: string;
+  name: string;
+  /** When it was published (ISO). */
+  at: string;
+  title: string;
+  url: string;
+  source: string;
+};
+
+/** A performer reported dead, with every report seen (newest kept first). */
+export type ReportedDeath = {
+  slug: string;
+  name: string;
+  /** The earliest report (ISO): close to, never before, the death. */
+  at: string;
+  /** Words in the reports that point to a woman (her, actress…) or a man (his, actor…). */
+  f: number;
+  m: number;
+  /** Any report calls them gay. */
+  gay: boolean;
+  reports: { title: string; url: string; source: string }[];
+};
+
+/** Case-free letters for a regex ("Star" → "[Ss][Tt][Aa][Rr]"). */
+function ci(s: string): string {
+  return s.replace(/[a-z]/gi, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
+}
+
+const ROLE =
+  `(?:${ci("porn")}(?:${ci("ographic")})?|${ci("adult")}(?: ${ci("film")}| ${ci("video")}| ${ci("entertainment")})?|${ci("onlyfans")}|${ci("xxx")}|${ci("erotic")})` +
+  `(?: ${ci("film")})? (?:${ci("star")}|${ci("actress")}|${ci("actor")}|${ci("performer")}|${ci("icon")}|${ci("legend")}|${ci("model")})` +
+  `(?: ${ci("and content creator")})?`;
+/** A word of a name: capitalised, never a headline's adverb ("Reportedly dies"). */
+const NAME_WORD = `(?!(?:Reportedly|Reported|Allegedly|Tragically|Suddenly|Officially|Is|Has|Was)\\b)[A-Z][\\p{L}.'-]+`;
+const NAME = `(${NAME_WORD}(?: ${NAME_WORD}){1,3})`;
+const DIED = `(?:${ci("is ")}|${ci("has ")})?(?:${ci("dead")}|${ci("dies")}|${ci("died")}|${ci("passes away")}|${ci("passed away")}|${ci("found dead")}|${ci("killed")}|${ci("shot dead")}|${ci("shot to death")}|${ci("murdered")})\\b`;
+const DEATH_PATTERNS = [
+  // "Porn star Chantal Danielle dead at 31", "Adult Film Star Chantal Danielle, 31, Dies"
+  new RegExp(
+    `${ROLE},? ${NAME},?(?: \\d{2},?)?(?: (?:${ci("reportedly")}|${ci("reported")}|${ci("allegedly")}|${ci("tragically")}|${ci("suddenly")}))? ${DIED}`,
+    "u",
+  ),
+  // "Death of adult film star Chantal Danielle", "RIP porn star …"
+  new RegExp(
+    `(?:${ci("death of")}|${ci("remembering")}|RIP|R\\.I\\.P\\.?|${ci("mourns")}|${ci("mourning")}) ${ROLE} ${NAME}`,
+    "u",
+  ),
+];
+/** Words a name can't hold: the next words of a headline, or a relative of the one who died. */
+const NOT_NAME =
+  /^(?:in|at|on|after|before|dead|dies|died|found|shot|killed|who|has|is|was|the|her|his|says|shares|mourns|suffered|cause|death|and|with|from|husband|wife|boyfriend|girlfriend|fiance|fiancee|fiancé|son|daughter|mother|father|mom|dad|brother|sister|partner|family|report|police|cops)$/i;
+
+const RELATIVE_OF =
+  /\b(?:husband|wife|boyfriend|girlfriend|fianc[eé]e?|partner|son|daughter|mother|father|mom|dad|brother|sister|ex)(?:-in-law)? of (?:the )?$/i;
+
+/** Google News' RSS (news.google.com/rss/search): each item that reports a performer's death. */
+export function parseDeathNews(xml: string): DeathReport[] {
+  const out: DeathReport[] = [];
+  for (const [, item] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const raw = tag(item!, "title");
+    const url = tag(item!, "link");
+    if (!raw || !url || !/^https:\/\//.test(url)) continue;
+    const source = tag(item!, "source") ?? raw.match(/ - ([^-]+)$/)?.[1] ?? "";
+    // "Headline - Outlet": the outlet is not part of the headline.
+    const title = raw.replace(/ - [^-]+$/, "").replace(/[‘’]/g, "'");
+    let name: string | null = null;
+    for (const re of DEATH_PATTERNS) {
+      const m = title.match(re);
+      if (!m) continue;
+      // "Husband of adult film star … dies": the one who died is the relative.
+      if (RELATIVE_OF.test(title.slice(0, m.index))) continue;
+      const words = m[1]!.split(" ");
+      // A possessive ("Dani Daniels' husband dies") is about someone else.
+      if (words.some((w) => NOT_NAME.test(w) || /'s?$/i.test(w))) continue;
+      name = words.join(" ");
+      break;
+    }
+    const slug = name ? trendSlug(name) : null;
+    if (!name || !slug) continue;
+    const date = tag(item!, "pubDate");
+    const at = date && !Number.isNaN(Date.parse(date)) ? new Date(date).toISOString() : null;
+    if (!at) continue;
+    out.push({ slug, name, at, title, url, source });
+  }
+  return out;
+}
+
+/** Adds new reports to those kept, a performer at a time; the reports are kept to 6 each. */
+export function mergeDeaths(kept: ReportedDeath[], reports: DeathReport[]): ReportedDeath[] {
+  const by = new Map(kept.map((d) => [d.slug, { ...d, reports: [...d.reports] }]));
+  for (const r of reports) {
+    const d = by.get(r.slug) ?? {
+      slug: r.slug,
+      name: r.name,
+      at: r.at,
+      f: 0,
+      m: 0,
+      gay: false,
+      reports: [],
+    };
+    if (d.reports.some((x) => x.url === r.url)) continue;
+    const t = ` ${r.title.toLowerCase()} `;
+    d.f += (t.match(/\b(?:actress|her|she|woman|mother|mom|boyfriend)\b/g) ?? []).length;
+    d.m += (t.match(/\b(?:actor|his|he|man|father|dad|girlfriend|wife)\b/g) ?? []).length;
+    d.gay ||= /\bgay\b/.test(t);
+    if (r.at < d.at) d.at = r.at;
+    d.reports.push({ title: r.title, url: r.url, source: r.source });
+    d.reports = d.reports.slice(-6);
+    by.set(r.slug, d);
+  }
+  return [...by.values()];
+}
+
+/** Reported by at least two outlets: one alone could be a mistake. */
+export function confirmedDeaths(all: ReportedDeath[]): ReportedDeath[] {
+  return all.filter((d) => new Set(d.reports.map((r) => r.source.toLowerCase())).size >= 2);
+}

@@ -107,6 +107,10 @@ import {
   SEO_BLOCKED_TAGS,
   seoSafe,
   parseTrendsRss,
+  parseDeathNews,
+  mergeDeaths,
+  confirmedDeaths,
+  type ReportedDeath,
   mergeTopics,
   parseWeek,
   weekStart,
@@ -4941,6 +4945,78 @@ function readTrends(f: Fetch | null): SearchTrend[] {
   return out;
 }
 
+// ---- performers' deaths in the news ----
+const DEATHS_KEY = "deaths:news";
+/** Read the news this often (minutes). */
+const DEATHS_REFRESH_MIN = 360;
+/** Kept this long, so a memorial stays when the story leaves the news. */
+const DEATHS_KEEP_DAYS = 400;
+const DEATH_QUERIES = [
+  '"porn star" (dies OR dead OR died OR "passed away")',
+  '"adult film star" (dies OR dead OR died OR "passed away")',
+  '"adult star" OR "OnlyFans star" (dies OR dead OR died)',
+];
+
+function readDeaths(f: Fetch | null): ReportedDeath[] {
+  const out: ReportedDeath[] = [];
+  for (const s of f?.tweet_ids ?? []) {
+    try {
+      out.push(JSON.parse(s) as ReportedDeath);
+    } catch {
+      // skip a damaged entry
+    }
+  }
+  return out;
+}
+
+/**
+ * Every six hours: Google News for performers reported dead, kept with their reports. The site
+ * turns a confirmed one (two outlets) into a memorial page.
+ */
+async function deathsStep(): Promise<void> {
+  if (!(await claim(DEATHS_KEY, DEATHS_REFRESH_MIN))) return;
+  try {
+    const reports = [];
+    for (const q of DEATH_QUERIES) {
+      const url = `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:14d`)}&hl=en-US&gl=US&ceid=US:en`;
+      const r = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Xtube/1.0)" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (r.ok) reports.push(...parseDeathNews(await r.text()));
+    }
+    const cutoff = new Date(Date.now() - DEATHS_KEEP_DAYS * 86_400_000).toISOString();
+    const kept = readDeaths(await getFetch(DEATHS_KEY)).filter((d) => d.at > cutoff);
+    const all = mergeDeaths(kept, reports);
+    await saveFetchIds(
+      DEATHS_KEY,
+      all.map((d) => JSON.stringify(d)),
+      new Date().toISOString(),
+    );
+    memo.delete("deaths");
+    console.log(`deaths: ${reports.length} reports, ${confirmedDeaths(all).length} confirmed`);
+  } catch (e) {
+    console.error("deaths", e);
+  }
+}
+
+/** The performers two or more outlets reported dead, newest first. */
+async function deaths(): Promise<Response> {
+  const all = readDeaths(await getFetch(DEATHS_KEY));
+  const out = confirmedDeaths(all)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map(({ slug, name, at, f, m, gay, reports }) => ({
+      slug,
+      name,
+      at,
+      f,
+      m,
+      gay,
+      reports: reports.slice(0, 3),
+    }));
+  return json({ deaths: out }, 200, 600);
+}
+
 /**
  * A step per visit, as the warm-up does: every few hours read Google Trends' daily list, then
  * search X for one queued trend at a time (as a viewer with safe settings, never charged).
@@ -6037,6 +6113,8 @@ Deno.serve(async (req) => {
         return await seo(p);
       case "topics":
         return await topics();
+      case "deaths":
+        return await deaths();
       case "suggest":
         return await suggest(p);
       case "tick": {
@@ -6044,7 +6122,7 @@ Deno.serve(async (req) => {
         // not only when someone visits. Each job has its own lock and the daily credit cap.
         const jobs = await Promise.allSettled(
           ADULT_SITE
-            ? [harvestStep(), profileStep(), vetStep(), deepStep()]
+            ? [harvestStep(), profileStep(), vetStep(), deepStep(), deathsStep()]
             : [harvestStep(), profileStep(), trendStep(), starStep()],
         );
         return json({

@@ -38,3 +38,54 @@ export function performerBySlug(slug: string): Performer | null {
 export function allPerformers(): Performer[] {
   return [...index().values()].sort((a, b) => b.videos - a.videos);
 }
+
+/** A performer two or more outlets reported dead (the backend reads Google News every six hours). */
+type NewsDeath = { slug: string; name: string; at: string; f: number; m: number; gay: boolean };
+let news: { at: number; list: NewsDeath[] } | null = null;
+
+async function newsDeaths(): Promise<NewsDeath[]> {
+  if (news && Date.now() - news.at < 10 * 60_000) return news.list;
+  const { API_BASE } = await import("./config");
+  try {
+    const r = await fetch(`${API_BASE}?action=deaths`, { signal: AbortSignal.timeout(4000) });
+    const list = r.ok ? (((await r.json()) as { deaths?: NewsDeath[] }).deaths ?? []) : [];
+    news = { at: Date.now(), list };
+  } catch {
+    news = { at: Date.now() - 9 * 60_000, list: news?.list ?? [] };
+  }
+  return news.list;
+}
+
+/**
+ * A reported death the site honours with a memorial: a woman, or someone Pornhub's (straight)
+ * list has videos of; never one the reports call gay. The month it was reported stands for the
+ * death's date until Wikidata has the day.
+ */
+function honour(d: NewsDeath, listed: Performer | null): Performer | null {
+  if (listed?.died) return listed;
+  if (d.gay) return null;
+  const died = d.at.slice(0, 7);
+  if (listed) return listed.videos > 0 || d.f > d.m ? { ...listed, died } : null;
+  return d.f > d.m ? { slug: d.slug, name: d.name, videos: 0, born: null, died, wiki: null } : null;
+}
+
+/** One performer, with a death the news has reported since the list was built. */
+export async function performerWithNews(slug: string): Promise<Performer | null> {
+  const listed = performerBySlug(slug);
+  if (listed?.died) return listed;
+  const d = (await newsDeaths()).find((x) => x.slug === slug);
+  return d ? honour(d, listed) : listed;
+}
+
+/** Everyone, as allPerformers, with the deaths reported in the news since. */
+export async function allPerformersWithNews(): Promise<Performer[]> {
+  const all = allPerformers();
+  const reported = await newsDeaths();
+  if (!reported.length) return all;
+  const by = new Map(all.map((p) => [p.slug, p]));
+  for (const d of reported) {
+    const p = honour(d, by.get(d.slug) ?? null);
+    if (p) by.set(p.slug, p);
+  }
+  return [...by.values()].sort((a, b) => b.videos - a.videos);
+}

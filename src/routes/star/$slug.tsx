@@ -138,7 +138,7 @@ function StarRoute() {
   const born = longDate(performer?.born ?? null);
   const died = longDate(performer?.died ?? null);
   const blurb = performer?.died
-    ? `Remembering ${star.name}${born || died ? ` (${born ?? "?"} – ${died ?? "?"})` : ""}. Their full-length videos, free to watch.`
+    ? `Remembering ${star.name}${born ? ` (${born} – ${died ?? "?"})` : died ? ` (died ${died})` : ""}. Their full-length videos, free to watch.`
     : `${star.name}'s full-length videos${star.handle ? ` and their own clips on X (@${star.handle})` : ""}, most watched first.`;
   return (
     <SeoPage
@@ -330,7 +330,7 @@ function Tribute({
       <p className="mt-5 font-serif text-[26px] font-semibold tracking-wide">{name}</p>
       {(born || died) && (
         <p className="mt-1 text-[12px] text-muted-foreground">
-          {born ?? "?"} – {died ?? "?"}
+          {born ? `${born} – ${died ?? "?"}` : `Died ${died}`}
         </p>
       )}
       <span aria-hidden className="mt-5 h-px w-12 bg-line" />

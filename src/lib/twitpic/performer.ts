@@ -10,8 +10,8 @@ export const getPerformer = createServerFn({ method: "GET" })
     return slug;
   })
   .handler(async ({ data: slug }): Promise<Performer | null> => {
-    const { performerBySlug } = await import("./performers.server");
-    return performerBySlug(slug);
+    const { performerWithNews } = await import("./performers.server");
+    return performerWithNews(slug);
   });
 
 /**
@@ -59,6 +59,13 @@ export function isTheirs(
 /** "March 3, 2024" from "2024-03-03"; the year alone when that's all there is. */
 export function longDate(d: string | null): string | null {
   if (!d || d === "?") return null;
+  // "2026-12": the month a death was reported, before its day is known.
+  if (/^\d{4}-\d{2}$/.test(d))
+    return new Date(`${d}-15T12:00:00Z`).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
   const t = new Date(`${d}T12:00:00Z`);
   if (Number.isNaN(t.getTime())) return d.slice(0, 4);
   return t.toLocaleDateString("en-US", {
@@ -72,6 +79,13 @@ export function longDate(d: string | null): string | null {
 /** "Mar 3, 2024" from "2024-03-03" (short, to sit under a name); the year alone when that's all. */
 export function shortDate(d: string | null): string | null {
   if (!d || d === "?") return null;
+  // "2026-12": the month a death was reported, before its day is known.
+  if (/^\d{4}-\d{2}$/.test(d))
+    return new Date(`${d}-15T12:00:00Z`).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
   const t = new Date(`${d}T12:00:00Z`);
   if (Number.isNaN(t.getTime())) return d.slice(0, 4);
   return t.toLocaleDateString("en-US", {
@@ -94,8 +108,8 @@ export const listPerformers = createServerFn({ method: "GET" })
     return which;
   })
   .handler(async ({ data: which }): Promise<PerformerLink[]> => {
-    const { allPerformers } = await import("./performers.server");
-    const all = allPerformers();
+    const { allPerformersWithNews } = await import("./performers.server");
+    const all = await allPerformersWithNews();
     const link = (p: (typeof all)[number]): PerformerLink => ({
       slug: p.slug,
       name: p.name,
