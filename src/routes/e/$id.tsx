@@ -1,3 +1,17 @@
+import { notePornhubMiss } from "@/lib/twitpic/api";
+import { pornhubPlays } from "@/lib/twitpic/playable";
+
+const plays = (v: { id: string }) =>
+  pornhubPlays({ data: v.id.replace(/^ph-/, "") }).catch(() => true);
+
+/** A title's words, for a search that finds the closest video. */
+const titleWords = (t: string) =>
+  t
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2)
+    .slice(0, 5)
+    .join(" ");
 import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import {
@@ -49,6 +63,24 @@ export const Route = createFileRoute("/e/$id")({
       video = await fetchFullVideo(params.id);
     } catch {
       // The source can't answer just now: the same video elsewhere, or the closest, stands in.
+    }
+    // A Pornhub video that won't play for this visitor (their area, or embedding turned off)
+    // gives way to one that will, as a gone one does.
+    if (video?.source === "pornhub" && !(await plays(video))) {
+      const browser = typeof window !== "undefined";
+      if (browser) notePornhubMiss();
+      const hint = { title: video.title, kw: video.keywords.slice(0, 6) };
+      const pair = browser ? contentParams(readSettings()).pair : undefined;
+      const stand = await fetchFullReplacement(video.id, hint, pair);
+      const ok = stand && (stand.source !== "pornhub" || (await plays(stand))) ? stand : null;
+      // Else the closest Eporner video, which plays everywhere.
+      const alt =
+        ok ??
+        (await fetchFullVideos(titleWords(video.title))
+          .then((vs) => vs.find((v) => v.source !== "pornhub") ?? null)
+          .catch(() => null));
+      if (alt) throw redirect({ to: "/e/$id", params: { id: alt.id }, replace: true });
+      video = null;
     }
     if (!video) {
       // Gone (or its source is down): never a "no longer available" page. The same video at

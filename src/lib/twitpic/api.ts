@@ -399,8 +399,42 @@ export async function fetchFull(
   return { ...ep, videos: interleave(ep.videos, ph) };
 }
 
+/**
+ * Pornhub videos that wouldn't play for this visitor (their area, or embedding off), counted on
+ * this device: after two, lists stop offering Pornhub to them for a day, so a tile always plays.
+ */
+const PH_MISS_KEY = "xtube.phMiss";
+
+export function notePornhubMiss() {
+  try {
+    const prev = JSON.parse(localStorage.getItem(PH_MISS_KEY) ?? "null") as {
+      n: number;
+      at: number;
+    } | null;
+    const fresh = prev && Date.now() - prev.at < 86_400_000;
+    localStorage.setItem(
+      PH_MISS_KEY,
+      JSON.stringify({ n: (fresh ? prev.n : 0) + 1, at: Date.now() }),
+    );
+  } catch {
+    /* storage blocked */
+  }
+}
+
+function pornhubOff(): boolean {
+  try {
+    const m = JSON.parse(localStorage.getItem(PH_MISS_KEY) ?? "null") as {
+      n: number;
+      at: number;
+    } | null;
+    return !!m && m.n >= 2 && Date.now() - m.at < 86_400_000;
+  } catch {
+    return false;
+  }
+}
+
 async function fetchPornhub(eporner: URL, signal?: AbortSignal): Promise<FullVideo[]> {
-  if (typeof window === "undefined") return [];
+  if (typeof window === "undefined" || pornhubOff()) return [];
   try {
     const u = new URL("/api/ph", window.location.origin);
     for (const k of ["q", "order", "page", "pair", "adult"]) {

@@ -48,6 +48,8 @@ export function AgeGate() {
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 backdrop-blur-md sm:items-center sm:p-4">
       <div
         role="dialog"
+        // Search engines quote the page's own description, not this notice.
+        data-nosnippet=""
         aria-modal="true"
         aria-labelledby="age-gate-title"
         aria-describedby="age-gate-text"

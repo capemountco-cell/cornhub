@@ -37,16 +37,17 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "Xtube — explicit videos from adult creators, ranked live" },
+      { title: "Xtube is back — free full-length porn videos & top X creators" },
       {
         name: "description",
         content:
-          "The hottest explicit videos from adult creators on X, ranked and refreshed live. 18+ only.",
+          "Xtube is back as a new site: free full-length porn videos in 80 categories, plus the hottest adult creators on X, ranked and refreshed live. No sign-up. 18+ only.",
       },
-      { property: "og:title", content: "Xtube — explicit videos from adult creators" },
+      { property: "og:title", content: "Xtube is back — free full-length porn videos" },
       {
         property: "og:description",
-        content: "The hottest explicit videos from adult creators on X, ranked live. 18+ only.",
+        content:
+          "The new Xtube: free full-length porn videos in 80 categories and the hottest adult creators on X, ranked live. 18+ only.",
       },
     ],
     // ?range= and ?sort= views are the same page to search engines.
