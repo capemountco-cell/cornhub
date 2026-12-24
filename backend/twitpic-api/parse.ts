@@ -4067,7 +4067,8 @@ export function toRedtubeVideo(raw: unknown): FullVideo | null {
   const key = String(r["video_id"] ?? "");
   if (!/^\d{3,12}$/.test(key)) return null;
   const thumb = typeof r["default_thumb"] === "string" ? r["default_thumb"] : "";
-  if (!thumb.startsWith("https://")) return null;
+  // Some of RedTube's thumbnail addresses lack their date folder ("videos//…") and don't load.
+  if (!thumb.startsWith("https://") || thumb.includes("/videos//")) return null;
   const title = typeof r["title"] === "string" ? r["title"].slice(0, 200) : "";
   const keywords = namesOf(r["tags"], "tag_name")
     .filter((k, i, all) => all.findIndex((x) => x.toLowerCase() === k.toLowerCase()) === i)

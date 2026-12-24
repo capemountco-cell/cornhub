@@ -1793,9 +1793,8 @@ describe("categories", () => {
 
 describe("RedTube", () => {
   it("reads a listed video and builds its embed", async () => {
-    const { toRedtubeVideo, fullIdParts, redtubeSearchUrl } = await import(
-      "../../backend/twitpic-api/parse"
-    );
+    const { toRedtubeVideo, fullIdParts, redtubeSearchUrl } =
+      await import("../../backend/twitpic-api/parse");
     const v = toRedtubeVideo({
       video: {
         duration: "15:24",
@@ -1803,7 +1802,7 @@ describe("RedTube", () => {
         video_id: "263784531",
         rating: "96.8992",
         title: "Female Boss wanted to fire Employee",
-        default_thumb: "https://ei-ph.rdtcdn.com/videos/x/0.jpg",
+        default_thumb: "https://ei-ph.rdtcdn.com/videos/202409/26/458314441/original/0.jpg",
         publish_date: "2026-08-05 13:05:48",
         tags: [{ tag_name: "skirt" }, { tag_name: "big boobs" }],
       },
