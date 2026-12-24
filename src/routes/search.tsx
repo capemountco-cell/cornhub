@@ -1,5 +1,5 @@
 import { track } from "@/lib/twitpic/taste";
-import { everyOther, type Mixed } from "@/lib/twitpic/mix";
+import { type Mixed } from "@/lib/twitpic/mix";
 import { Spinner } from "@/components/twitpic/Spinner";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -72,8 +72,14 @@ const FULL_ORDER: Record<SearchSort, FullOrder> = {
 
 type Result = Mixed<Video, FullVideo>;
 
-/** The results: a full video first, then every other one (see everyOther). */
-const mixResults = (own: Video[], full: FullVideo[]): Result[] => everyOther(own, full);
+/**
+ * The results: every full video first; the posts from X after them, not mixed in, once the full
+ * videos have no more pages to load (at once when there are none).
+ */
+const orderResults = (own: Video[], full: FullVideo[], fullDone: boolean): Result[] => [
+  ...full.map((video): Result => ({ kind: "full", video })),
+  ...(fullDone ? own.map((video, index): Result => ({ kind: "own", video, index })) : []),
+];
 
 function SearchPage() {
   const { q = "", go: typedNow } = Route.useSearch();
@@ -158,7 +164,8 @@ function SearchPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typedNow, q]);
   const videos = sortSearchResults(res.data ?? [], sort);
-  const results = mixResults(videos, fullVideos);
+  const fullDone = !fullRes.isPending && !fullRes.hasNextPage && !fullRes.isFetching;
+  const results = orderResults(videos, fullVideos, fullDone);
   // A new search starts over in relevance order.
   useEffect(() => setSort("relevant"), [q]);
   // The results show once both kinds are in (posts and full videos), all at once in their places,
