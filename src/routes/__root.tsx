@@ -80,15 +80,11 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Google Analytics and Tag Manager: the data layer first, then the scripts, loaded async.
+    // Google Analytics and Tag Manager. gtag() and the data layer always exist, so code that calls
+    // them never breaks; the two Google scripts load (once, async) only on xtube.fit itself and not
+    // in automated browsers, so previews, local runs and test bots aren't counted as visitors.
     scripts: [
-      {
-        children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});`,
-      },
-      // Google Analytics 4 directly (it counts the app's page changes itself), and the Tag Manager
-      // container for anything added there later.
-      { src: `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`, async: true },
-      { src: `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`, async: true },
+      { children: GOOGLE_TAGS },
       // Klout's visitor analytics.
       {
         src: "https://qxicmbqqyedtggaowvrr.supabase.co/functions/v1/klout-collect/rv.js",
@@ -165,6 +161,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 const GTM_ID = "GTM-M2N3M9CQ";
 /** The site's Google Analytics 4 measurement ID. */
 const GA_ID = "G-YT095LP81M";
+
+/**
+ * The inline script for Google's tags: defines window.dataLayer and gtag() everywhere, then, only
+ * when the hostname is exactly xtube.fit or www.xtube.fit and navigator.webdriver isn't true, runs
+ * the config calls and adds gtag.js and gtm.js (async, once per page load). GA4 counts the app's
+ * page changes itself, so no page views are sent from here.
+ */
+const GOOGLE_TAGS = `(function(){var w=window,d=document;w.dataLayer=w.dataLayer||[];w.gtag=w.gtag||function(){w.dataLayer.push(arguments);};var h=location.hostname;if((h!=='xtube.fit'&&h!=='www.xtube.fit')||navigator.webdriver===true||w.__xtubeTags)return;w.__xtubeTags=true;w.gtag('js',new Date());w.gtag('config','${GA_ID}');w.dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});function add(src){var s=d.createElement('script');s.async=true;s.src=src;d.head.appendChild(s);}add('https://www.googletagmanager.com/gtag/js?id=${GA_ID}');add('https://www.googletagmanager.com/gtm.js?id=${GTM_ID}');})();`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
