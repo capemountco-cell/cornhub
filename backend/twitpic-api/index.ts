@@ -55,6 +55,7 @@ import {
   relatedTerms,
   relatedQueries,
   rankRelated,
+  samePicture,
   isFullId,
   fullFeatures,
   pornhubSearchUrl,
@@ -1148,7 +1149,12 @@ function hashLater(ids: string[]): void {
 async function posterHash(url: string | null): Promise<string> {
   const tiny = tinyPoster(url);
   if (!tiny) return "";
-  const r = await fetch(tiny, { signal: AbortSignal.timeout(8000) });
+  return pictureHash(tiny, 8000);
+}
+
+/** posterHash for any JPEG thumbnail ("::" when it can't be read as one). */
+async function pictureHash(url: string, timeoutMs: number): Promise<string> {
+  const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!r.ok) throw new Error(`poster ${r.status}`);
   const bytes = new Uint8Array(await r.arrayBuffer());
   const decode = () =>
@@ -2117,13 +2123,32 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
       );
       pool.push(...more.flatMap((r) => (r.status === "fulfilled" ? r.value : [])));
     }
-    const videos = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 12, boost);
+    const ranked = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 18, boost);
+    const videos = (await withoutSamePicture(seed, ranked)).slice(0, 12);
     // Personal (taste) answers aren't shared through caches.
     return json({ videos, seen, queries }, 200, device ? 0 : 300);
   } catch (e) {
     console.error("full related", String(e));
     return json({ error: "Related videos are unavailable right now." }, 502);
   }
+}
+
+/** A full video's thumbnail hash, kept a day (a thumbnail that can't be fetched gives ""). */
+function thumbHash(url: string): Promise<string> {
+  if (!/^https:\/\//.test(url)) return Promise.resolve("");
+  return cached(`thumb-hash|${url}`, 86_400_000, 86_400_000, () =>
+    pictureHash(url, 4000).catch(() => ""),
+  );
+}
+
+/**
+ * The picks without the watched scene uploaded elsewhere, found by its thumbnail: the same frame
+ * under another title, language or length. A thumbnail that can't be read keeps its video.
+ */
+async function withoutSamePicture(seed: FullVideo, picks: FullVideo[]): Promise<FullVideo[]> {
+  const [own, ...theirs] = await Promise.all([seed, ...picks].map((v) => thumbHash(v.thumb)));
+  if (!own || own === "::") return picks;
+  return picks.filter((_, i) => !samePicture(own, theirs[i] ?? null));
 }
 
 type SourceRelated = {

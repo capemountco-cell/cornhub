@@ -4444,6 +4444,8 @@ export function rankRelated(
     if (v.id === seed.id || scored.has(v.id)) continue;
     const title = cleanTerm(v.title);
     if (titles.has(title) || sameTitle(v.title, seed.title)) continue;
+    // The watched scene again under another title (a channel posting it twice, or another site).
+    if (sameScene(v, seed)) continue;
     titles.add(title);
     let s = 0;
     for (const t of terms) if (namesTerm(v, t.term)) s += t.weight;
@@ -4482,10 +4484,41 @@ export function rankRelated(
     const tier = [...traits].filter((t) => has.has(t)).length;
     scored.set(v.id, { v, s: s + tier * 1000 });
   }
-  return [...scored.values()]
-    .sort((a, b) => b.s - a.s)
-    .slice(0, limit)
-    .map((x) => x.v);
+  const kept: FullVideo[] = [];
+  for (const { v } of [...scored.values()].sort((a, b) => b.s - a.s)) {
+    if (kept.length >= limit) break;
+    // One copy of a scene that's listed twice under different titles.
+    if (!kept.some((k) => sameScene(k, v))) kept.push(v);
+  }
+  return kept;
+}
+
+/**
+ * Whether two full videos are one scene uploaded twice under different titles: the same length to
+ * the second with a performer in common (a studio's channel posts its scenes more than once, with
+ * a new title and thumbnail each time).
+ */
+export function sameScene(a: FullVideo, b: FullVideo): boolean {
+  if (!a.lengthSec || a.lengthSec !== b.lengthSec) return false;
+  const names = (v: FullVideo) => new Set((v.performers ?? []).map(cleanTerm).filter(Boolean));
+  const an = names(a);
+  const bn = names(b);
+  if ([...an].some((n) => bn.has(n))) return true;
+  // Sources that list no performers name them in the title.
+  // ("Lela Star's" names "lela star".)
+  const inTitle = (n: string, v: FullVideo) =>
+    ` ${cleanTerm(v.title).replace(/'/g, " ")} `.includes(` ${n} `);
+  return [...an].some((n) => inTitle(n, b)) || [...bn].some((n) => inTitle(n, a));
+}
+
+/**
+ * Whether two thumbnails hashed with posterHashes show the same picture: the same frame of a scene
+ * uploaded to two sites, whatever its title, language or length there.
+ */
+export function samePicture(a: string | null, b: string | null): boolean {
+  const x = posterLooks(a);
+  const y = posterLooks(b);
+  return !!x && !!y && sameLook({ ...x, ar: null }, y, null);
 }
 
 /** Body, clothing and setting words that make a good search on their own. */

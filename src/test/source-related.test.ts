@@ -73,7 +73,7 @@ describe("ranking with the source's picks", () => {
     const pool = [
       v("plain", "Hot MILF next door", ["milf"]),
       v("picked", "Stepmom seduces the plumber", ["milf"]),
-      v("star", "London River Naughty Games With My Stepmom", ["milf"]),
+      { ...v("star", "London River Naughty Games With My Stepmom", ["milf"]), lengthSec: 812 },
     ];
     const ids = rankRelated(seed, pool, terms, new Map(), 3, new Map([["picked", 2.5]])).map(
       (x) => x.id,
