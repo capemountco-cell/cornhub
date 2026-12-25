@@ -470,7 +470,14 @@ export function CategoryChips({ label, list }: { label: string; list: Category[]
  * The embed's page paints white for a moment before its player shows, so it stays hidden until it
  * has loaded and then fades in: the viewer sees the thumbnail, then the video, never a white box.
  */
-export function FullPlayer({ video: v }: { video: FullVideo }) {
+export function FullPlayer({
+  video: v,
+  box = 16 / 9,
+}: {
+  video: FullVideo;
+  /** The shape of the box it fills (an upright box for an upright video). */
+  box?: number;
+}) {
   const [shown, setShown] = useState(false);
   // Eporner's player shows its own title bar and boxed play button until played. Ours goes over it
   // instead (its thumbnail, a plain play button) and lets the tap through to their video, which
@@ -530,7 +537,7 @@ export function FullPlayer({ video: v }: { video: FullVideo }) {
           aria-hidden
           className={`pointer-events-none absolute inset-0 overflow-hidden bg-black transition-opacity duration-300 ${played ? "opacity-0" : "opacity-100"}`}
         >
-          <FullThumb video={v} box={16 / 9} fit="contain" />
+          <FullThumb video={v} box={box} fit={box < 1.2 ? "cover" : "contain"} />
           <span className="absolute inset-0 grid place-items-center">
             <span className="grid size-16 place-items-center rounded-full bg-black/55 ring-1 ring-white/25 backdrop-blur-sm">
               <svg viewBox="0 0 24 24" className="ml-1 size-7 fill-white" aria-hidden>

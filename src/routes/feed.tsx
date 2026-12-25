@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { everyOther } from "@/lib/twitpic/mix";
 import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
@@ -8,6 +7,7 @@ import { AppShell } from "@/components/twitpic/AppShell";
 import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
 import { FullLike, FullPlayer, FullThumb } from "@/components/twitpic/SeoPage";
+import { useFullShape } from "@/lib/twitpic/fullShape";
 import { PanicButton } from "@/components/twitpic/Panic";
 import { usePanic } from "@/lib/twitpic/panic";
 import {
@@ -37,11 +37,14 @@ import { dropSnapshot, readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot
 /** A slide of the feed: one of its own videos (with its place in the list), or a full video. */
 type Slide = { kind: "own"; video: Video; own: number } | { kind: "full"; video: FullVideo };
 
-/** The feed's slides: a full video first, then every other one (see everyOther). */
-function buildSlides(list: Video[], full: FullVideo[]): Slide[] {
-  return everyOther(list, full).map((m) =>
-    m.kind === "own" ? { kind: "own", video: m.video, own: m.index } : m,
-  );
+/**
+ * The feed's slides: full videos only. Videos from X fill in only once full videos can't be had
+ * (their source is down or has no more), after the full ones already shown.
+ */
+function buildSlides(list: Video[], full: FullVideo[], fullOut: boolean): Slide[] {
+  const slides: Slide[] = full.map((video) => ({ kind: "full", video }));
+  if (fullOut) list.forEach((video, own) => slides.push({ kind: "own", video, own }));
+  return slides;
 }
 
 /** Unreached For You videos older than this are not shown on the next visit. */
@@ -101,7 +104,11 @@ function Feed() {
   const [full, setFull] = useState<FullVideo[]>([]);
   const fullPage = useRef(0);
   const fullBusy = useRef(false);
-  const slides = useMemo(() => buildSlides(list, full), [list, full]);
+  // Set once full videos can't be had (an error, or no more): videos from X fill in after them.
+  const [fullOut, setFullOut] = useState(false);
+  // Bumped after each page of full videos, so one that brought nothing new asks for the next.
+  const [fullTick, setFullTick] = useState(0);
+  const slides = useMemo(() => buildSlides(list, full, fullOut), [list, full, fullOut]);
   const slidesRef = useRef<Slide[]>([]);
   slidesRef.current = slides;
   // The slide on screen, and the feed's own video at or before it (what paging and the saved
@@ -168,6 +175,8 @@ function Feed() {
   // Loads again from the top when the sensitive / 18+ choice changes. The videos this browser was
   // sent last time but hadn't reached yet play at once, while the next page loads behind them.
   useEffect(() => {
+    // Only needed once full videos run out.
+    if (!fullOut) return;
     const snap = readSnapshot<Video[]>(`foryou:${content}`, FORYOU_SNAPSHOT_MAX_AGE);
     if (snap?.value.length) {
       gen.current += 1;
@@ -179,7 +188,7 @@ function Feed() {
       setMeta((m) => ({ ...m, loading: false, error: null }));
       void load();
     } else void load(true);
-  }, [load, content]);
+  }, [load, content, fullOut]);
   // What's still ahead is kept for the next visit (never what was already on screen).
   useEffect(() => {
     if (!list.length) return;
@@ -187,29 +196,35 @@ function Feed() {
     if (ahead.length) saveSnapshot(`foryou:${content}`, ahead.slice(0, 12));
     else dropSnapshot(`foryou:${content}`);
   }, [list, active, content]);
-  // More full videos once the feed's own reach past what's loaded.
+  // More full videos when the viewer is a few from the end of them.
   useEffect(() => {
-    const need = list.length + 2;
-    if (full.length >= need || fullBusy.current || fullPage.current >= 100) return;
+    if (fullOut || full.length > slide + 4 || fullBusy.current) return;
+    if (fullPage.current >= 50) {
+      setFullOut(true);
+      return;
+    }
     fullBusy.current = true;
     fetchFullForYou(fullPage.current + 1)
       .then((r) => {
         fullPage.current += 1;
+        if (!r.more) fullPage.current = 50;
         setFull((cur) => {
           const seen = new Set(cur.map((v) => v.id));
           return [...cur, ...r.videos.filter((v) => !seen.has(v.id))];
         });
       })
       .catch(() => {
-        fullPage.current = 100;
+        fullPage.current = 50;
       })
       .finally(() => {
         fullBusy.current = false;
+        setFullTick((t) => t + 1);
       });
-  }, [list.length, full.length]);
+  }, [slide, full.length, fullOut, fullTick, content]);
   // A new 18+ or pairing choice starts the full videos over too.
   useEffect(() => {
     setFull([]);
+    setFullOut(false);
     fullPage.current = 0;
   }, [content]);
 
@@ -272,9 +287,9 @@ function Feed() {
     return () => document.removeEventListener("keydown", onKey);
   }, [chrome]);
 
-  const loading = meta.loading && !list.length && !full.length;
+  const loading = !slides.length && (!fullOut || (meta.loading && !list.length));
   // Loading, an error or an empty feed keep everything on, so the viewer can always get elsewhere.
-  const showChrome = chrome || !list.length;
+  const showChrome = chrome || !slides.length;
   const hidden = showChrome ? "" : "pointer-events-none opacity-0";
 
   return (
@@ -353,6 +368,7 @@ function Feed() {
                   video={s.video}
                   index={i}
                   active={i === slide}
+                  onToggleChrome={() => setChrome((c) => !c)}
                 />
               ) : (
                 <FeedItem
@@ -388,10 +404,12 @@ function FullSlide({
   video: v,
   index,
   active,
+  onToggleChrome,
 }: {
   video: FullVideo;
   index: number;
   active: boolean;
+  onToggleChrome: () => void;
 }) {
   // Staying on a full video counts as watching it: its tags teach this viewer's taste.
   useEffect(() => {
@@ -401,17 +419,38 @@ function FullSlide({
   }, [active, v.id]);
   // The panic cover takes the player off the page, so nothing plays behind it.
   const panic = usePanic();
+  // An upright or square video gets a box of its own shape, as tall as the screen allows.
+  const shape = useFullShape(v);
+  const tall = shape !== null && shape < 1.2;
   return (
     <section
       data-index={index}
       aria-label={v.title}
-      className="relative flex h-dvh snap-start snap-always flex-col items-center justify-center bg-black pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))]"
+      // A tap beside the player brings the logo, buttons and bars back (or hides them).
+      onClick={(e) => e.target === e.currentTarget && onToggleChrome()}
+      className={`relative flex h-dvh snap-start snap-always flex-col items-center justify-center bg-black ${
+        tall
+          ? "pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] pt-[max(0.75rem,env(safe-area-inset-top))]"
+          : "pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))]"
+      }`}
     >
       {/* As wide as fits: the full width, or less when the screen is too short for it. */}
-      <div className="w-full max-w-[calc((100dvh-15rem)*16/9)]">
-        <div className="relative aspect-video w-full overflow-hidden bg-black">
-          <FullThumb video={v} box={16 / 9} fit="contain" className="opacity-80" />
-          {active && !panic && <FullPlayer video={v} />}
+      <div
+        className={tall ? "max-w-full" : "w-full max-w-[calc((100dvh-15rem)*16/9)]"}
+        style={tall ? { width: `min(100vw, calc((100dvh - 8rem) * ${shape}))` } : undefined}
+        onClick={(e) => e.target === e.currentTarget && onToggleChrome()}
+      >
+        <div
+          className={`relative w-full overflow-hidden bg-black ${tall ? "" : "aspect-video"}`}
+          style={tall ? { aspectRatio: String(shape) } : undefined}
+        >
+          <FullThumb
+            video={v}
+            box={tall ? shape : 16 / 9}
+            fit={tall ? "cover" : "contain"}
+            className="opacity-80"
+          />
+          {active && !panic && <FullPlayer video={v} box={tall ? shape : 16 / 9} />}
         </div>
         <div className="flex items-center gap-3 px-4 pt-3">
           <div className="min-w-0 flex-1">
