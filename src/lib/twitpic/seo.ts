@@ -214,6 +214,37 @@ async function getJSON<T>(url: string, timeoutMs = 8000): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Cloudflare's cache where the server runs (none in a browser or in development). */
+const edgeCache = (): Cache | undefined =>
+  (globalThis as { caches?: { default?: Cache } }).caches?.default;
+
+/**
+ * getJSON kept in Cloudflare's cache for `ttlSec` when `keep` accepts the answer: crawlers open
+ * thousands of pages that ask the backend the same things, which would otherwise reach the video
+ * sources each time until they refuse us.
+ */
+async function edgeJSON<T>(
+  url: string,
+  ttlSec: number,
+  keep: (body: T) => boolean,
+  timeoutMs = 8000,
+): Promise<T> {
+  const cache = edgeCache();
+  const hit = cache ? await cache.match(url).catch(() => undefined) : undefined;
+  if (hit) return (await hit.json()) as T;
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  const body = JSON.parse(text) as T;
+  if (cache && keep(body)) {
+    const copy = new Response(text, {
+      headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttlSec}` },
+    });
+    await cache.put(url, copy).catch(() => undefined);
+  }
+  return body;
+}
+
 /** A trending ranking, safe videos only (nothing sensitive or 18+), as search engines see it. */
 export async function fetchTrending(period: TrendingPeriod): Promise<Video[]> {
   const url = feedURL({
@@ -421,7 +452,13 @@ export async function fetchFullVideos(
   u.searchParams.set("page", String(page));
   u.searchParams.set("adult", "show");
   u.searchParams.set("pair", pair);
-  return (await getJSON<{ videos: FullVideo[] }>(u.toString(), timeoutMs)).videos ?? [];
+  const body = await edgeJSON<{ videos?: FullVideo[] }>(
+    u.toString(),
+    1800,
+    (b) => !!b.videos?.length,
+    timeoutMs,
+  );
+  return body.videos ?? [];
 }
 
 /** One full video for its watch page; null once its source removed it (or it isn't safe to show). */
@@ -429,10 +466,26 @@ export async function fetchFullVideo(id: string): Promise<FullVideo | null> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "full_one");
   u.searchParams.set("id", id);
-  const res = await fetch(u.toString(), { signal: AbortSignal.timeout(8000) });
+  const url = u.toString();
+  const hit = await edgeCache()
+    ?.match(url)
+    .catch(() => undefined);
+  if (hit) return ((await hit.json()) as { video: FullVideo }).video;
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return ((await res.json()) as { video: FullVideo }).video;
+  const text = await res.text();
+  const video = (JSON.parse(text) as { video: FullVideo }).video;
+  if (video)
+    await edgeCache()
+      ?.put(
+        url,
+        new Response(text, {
+          headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=1800" },
+        }),
+      )
+      .catch(() => undefined);
+  return video;
 }
 
 /**

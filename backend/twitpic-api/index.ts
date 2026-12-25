@@ -334,7 +334,7 @@ async function dbAll<T>(path: string, max = 10_000): Promise<T[]> {
  */
 type Memo = { at: number; value?: unknown; loading?: Promise<unknown> };
 const memo = new Map<string, Memo>();
-const MEMO_MAX = 400;
+const MEMO_MAX = 1200;
 
 function background(job: Promise<unknown>): void {
   const rt = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
@@ -1943,7 +1943,14 @@ async function fullGet(url: string): Promise<unknown> {
       console.error(`${source} refused (${res.status}): paused 30 minutes`);
     }
     if (!res.ok) throw new Error(`${source} ${res.status}`);
-    return (await res.json()) as unknown;
+    try {
+      return (await res.json()) as unknown;
+    } catch {
+      // A web page instead of an answer (a bot check): refused all the same.
+      fullPausedUntil[source] = Date.now() + FULL_PAUSE_MS;
+      console.error(`${source} sent a page, not an answer: paused 30 minutes`);
+      throw new Error(`${source} sent a page`);
+    }
   });
   fullQueues[source] = turn.catch(() => null);
   return await turn;
@@ -2133,12 +2140,20 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
   }
 }
 
-/** A full video's thumbnail hash, kept a day (a thumbnail that can't be fetched gives ""). */
+/**
+ * Full videos' thumbnail hashes (a thumbnail that can't be fetched gives ""), kept apart from the
+ * shared memo so they don't push searches out of it.
+ */
+const thumbHashes = new Map<string, Promise<string>>();
+
 function thumbHash(url: string): Promise<string> {
   if (!/^https:\/\//.test(url)) return Promise.resolve("");
-  return cached(`thumb-hash|${url}`, 86_400_000, 86_400_000, () =>
-    pictureHash(url, 4000).catch(() => ""),
-  );
+  const hit = thumbHashes.get(url);
+  if (hit) return hit;
+  const job = pictureHash(url, 4000).catch(() => "");
+  thumbHashes.set(url, job);
+  if (thumbHashes.size > 5000) thumbHashes.delete(thumbHashes.keys().next().value!);
+  return job;
 }
 
 /**
@@ -2545,12 +2560,16 @@ async function fullReplace(p: URLSearchParams): Promise<Response> {
   return json({ error: "No video to show right now" }, 502);
 }
 
-/** One page of a source's search, checked, for 5 minutes (as Eporner asks results to be kept). */
+/**
+ * One page of a source's search, checked: fresh for 15 minutes, then shown while it's fetched again
+ * for up to 6 hours, so the same searches (crawlers ask for the same tags all day) don't press the
+ * sources, and a source that's paused still has its recent pages.
+ */
 /** How many videos a search has at its source (Eporner says; Pornhub doesn't), by search address. */
 const fullTotals = new Map<string, number>();
 
 async function fullPage(url: string): Promise<FullVideo[]> {
-  return await cached(`full|${url}`, 5 * 60_000, 5 * 60_000, async () => {
+  return await cached(`full|${url}`, 15 * 60_000, 6 * 3_600_000, async () => {
     const body = (await fullGet(url)) as { videos?: unknown[]; total_count?: unknown };
     const total = Number(body?.total_count);
     if (Number.isFinite(total) && total > 0) {
