@@ -124,7 +124,9 @@ export const Route = createFileRoute("/e/$id")({
       };
     }
     const title = `${v.title} — Xtube`;
-    const description = `Watch ${v.title} (${v.length}). ${v.keywords.slice(0, 8).join(", ")}.`;
+    const description = `Watch ${v.title}${v.length ? ` (${v.length})` : ""}.${
+      v.keywords.length ? ` ${v.keywords.slice(0, 8).join(", ")}.` : ""
+    }`;
     return {
       meta: [
         { title },
@@ -189,7 +191,9 @@ function FullWatchPage() {
               {v.title}
             </h1>
             <p className="mt-1 text-[14px] text-muted-foreground">
-              {v.length} · {compactCount(v.views)} views
+              {[v.length, v.views ? `${compactCount(v.views)} views` : ""]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           </div>
           <FullLike video={v} />
