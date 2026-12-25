@@ -4186,9 +4186,17 @@ const BISEXUAL = /\b(bi ?sex\w*|bisexual|bi ?(guys?|boys?|men|male)|mmf bi|swing
 const WOMEN_ONLY =
   /\blesbians?\b|\blez be bad\b|\bgirlsway\b|\bgirls way\b|\bwebyoung\b|\ball girl\b/i;
 
+/** A man on his own (or men only), by its tags or title: never Straight. */
+const SOLO_MALE =
+  /\b(solo[- ]?(male|guy|man|men|boy|dude)s?|(male|guy|man|boy)[- ]solo|male[- ]masturbation|men[- ]masturbating|guy[- ]jerk(s|ing)?[- ]off|twinks?|gay)\b/i;
+
 export function fullFitsPairing(v: FullVideo, pair: Pairing): boolean {
   if (pair === "all") return true;
+  // A video known only by its title and picture (a saved copy, when its source is slow) can't be
+  // told apart: it's left out of filtered lists.
+  if (!v.keywords.length && !v.lengthSec) return false;
   const tags = captionTags(`${v.title}, ${v.keywords.join(", ")}`);
+  if (pair === "straight" && SOLO_MALE.test(`${v.title} ${v.keywords.join(" ")}`)) return false;
   // Bisexual scenes (two men together) aren't Straight.
   if (pair === "straight" && BISEXUAL.test(`${v.title} ${v.keywords.join(" ")}`)) return false;
   // Nor are lesbian scenes, however a source tags them ("lesbian-interracial", "LEZ BE BAD - …").
