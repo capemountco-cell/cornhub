@@ -20,3 +20,24 @@ export function everyOther<O, F>(
   }
   return out;
 }
+
+/**
+ * Full videos from every loaded page (several sources mixed), most viewed first, all the way down.
+ * Each source lists its own most viewed first, so a video is shown only once no video still to
+ * come from any source can have more views: at least the fewest views each source had on the last
+ * page (a source missing from it has no more). With no more pages, all of them.
+ */
+export function inViewOrder<F extends { id: string; views: number; source: string }>(
+  pages: readonly (readonly F[])[],
+  more: boolean,
+): F[] {
+  const seen = new Set<string>();
+  const all = pages.flat().filter((v) => !seen.has(v.id) && !!seen.add(v.id));
+  all.sort((a, b) => b.views - a.views);
+  const last = pages[pages.length - 1];
+  if (!more || !last?.length) return all;
+  const least = new Map<string, number>();
+  for (const v of last) least.set(v.source, Math.min(least.get(v.source) ?? Infinity, v.views));
+  const bar = Math.max(...least.values());
+  return all.filter((v) => v.views >= bar);
+}
