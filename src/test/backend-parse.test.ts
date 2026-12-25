@@ -1634,6 +1634,24 @@ describe("related full videos", () => {
     expect(samePicture(null, hash(scene))).toBe(false);
   });
 
+  it("keeps solo male scenes off Straight", () => {
+    const solo = fv("SOLO1a", "Hot guy jerks off in the shower", ["solo male", "masturbation"]);
+    const twink = fv("TWNK1a", "Cute twink strokes his cock", ["amateur"]);
+    const herSolo = fv("HERS1a", "Stunning babe plays with her toy", ["solo", "masturbation"]);
+    const caught = fv("CAUG1a", "Stepmom catches stepson masturbating", ["milf", "blowjob"]);
+    expect(fullFitsPairing(solo, "straight")).toBe(false);
+    expect(fullFitsPairing(twink, "straight")).toBe(false);
+    expect(fullFitsPairing(solo, "gay")).toBe(true);
+    expect(fullFitsPairing(herSolo, "straight")).toBe(true);
+    expect(fullFitsPairing(caught, "straight")).toBe(true);
+  });
+
+  it("leaves a video known only by its title and picture out of filtered lists", () => {
+    const saved = { ...fv("SAVE1a", "Mystery scene", []), lengthSec: 0, length: "" };
+    expect(fullFitsPairing(saved, "straight")).toBe(false);
+    expect(fullFitsPairing(saved, "all")).toBe(true);
+  });
+
   it("keeps lesbian scenes off Straight", () => {
     const lez = fv("LEZB1a", "LEZ BE BAD - Bikini Tanning", ["lesbian-interracial", "bikini"]);
     expect(fullFitsPairing(lez, "straight")).toBe(false);
