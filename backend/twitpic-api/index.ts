@@ -1962,7 +1962,27 @@ async function fullOne(id: string): Promise<FullVideo | null> {
   const parts = fullIdParts(id);
   if (!parts) return null;
   const [source, key] = parts;
-  return await cached(`full1|${id}`, 60_000, 60_000, async () => {
+  try {
+    return await fullOneAsked(id, source, key);
+  } catch (e) {
+    // The source is paused or slow (crawlers open thousands of watch pages an hour): the copy the
+    // sitemap keeps (checked when it was listed) stands in, so the page still opens.
+    const saved = source === "pornhub" ? null : await savedFull(id, source, key);
+    if (saved) return saved;
+    throw e;
+  }
+}
+
+/**
+ * fullOne as its source answers. Kept 6 hours (and shown up to a day while it's asked again): a
+ * video's details hardly change, and crawlers come back to the same pages.
+ */
+async function fullOneAsked(
+  id: string,
+  source: FullSource,
+  key: string,
+): Promise<FullVideo | null> {
+  return await cached(`full1|${id}`, 6 * 3_600_000, 24 * 3_600_000, async () => {
     let v: FullVideo | null;
     if (source === "pornhub") {
       const body = (await fullGet(`${PORNHUB_API}video_by_id?id=${key}&thumbsize=large_hd`)) as {
@@ -1979,6 +1999,41 @@ async function fullOne(id: string): Promise<FullVideo | null> {
     }
     return v && (await fullShowable(v)) ? v : null;
   });
+}
+
+/** The sitemap's videos by id (thumbnail and title), read at most every 10 minutes. */
+async function savedFulls(): Promise<Map<string, { thumb: string; title: string }>> {
+  return await cached("full-saved", 10 * 60_000, 60 * 60_000, async () => {
+    const stored = await getFetch(FULL_MAP_KEY);
+    const out = new Map<string, { thumb: string; title: string }>();
+    for (const line of stored?.tweet_ids ?? []) {
+      const [vid, thumb, title] = line.split("\t");
+      if (vid && thumb && title) out.set(vid, { thumb, title });
+    }
+    return out;
+  });
+}
+
+/** A video the sitemap lists, from what it keeps: no length, views or tags, but it plays. */
+async function savedFull(id: string, source: FullSource, key: string): Promise<FullVideo | null> {
+  const hit = (await savedFulls().catch(() => null))?.get(id);
+  if (!hit) return null;
+  const redtube = source === "redtube";
+  return {
+    id,
+    source,
+    title: hit.title,
+    keywords: [],
+    views: 0,
+    lengthSec: 0,
+    length: "",
+    thumb: hit.thumb,
+    embed: redtube
+      ? `https://embed.redtube.com/?id=${key}`
+      : `https://www.eporner.com/embed/${key}/`,
+    url: redtube ? `https://www.redtube.com/${key}` : `https://www.eporner.com/video-${key}/`,
+    added: "",
+  };
 }
 
 /** What the AI saw in a full video's thumbnail, kept for the life of the instance. */
