@@ -287,6 +287,28 @@ function Feed() {
     return () => document.removeEventListener("keydown", onKey);
   }, [chrome]);
 
+  // A tap on a video (its player takes the page's focus) puts the logo, buttons and bars away, so
+  // they don't sit over what's playing. The tap lands in the source's player, out of the page's
+  // reach: the page losing focus to it is the sign, checked a few times a second as well, since
+  // iPhones don't always report it. Focus then comes back to the page, so the next tap shows too.
+  useEffect(() => {
+    if (!chrome) return;
+    const focused = document.hasFocus();
+    const check = () => {
+      const inPlayer = document.activeElement instanceof HTMLIFrameElement;
+      if (!inPlayer && (!focused || document.hasFocus())) return;
+      setChrome(false);
+      if (inPlayer) (document.activeElement as HTMLElement).blur();
+    };
+    const onBlur = () => setTimeout(check, 0);
+    window.addEventListener("blur", onBlur);
+    const poll = setInterval(() => document.visibilityState === "visible" && check(), 250);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      clearInterval(poll);
+    };
+  }, [chrome]);
+
   const loading = !slides.length && (!fullOut || (meta.loading && !list.length));
   // Loading, an error or an empty feed keep everything on, so the viewer can always get elsewhere.
   const showChrome = chrome || !slides.length;
@@ -479,8 +501,10 @@ function FullSlide({
           {active &&
             !panic &&
             (fill ? (
-              // The whole widescreen player, as tall as the box, centred: only its middle shows.
-              <div className="absolute inset-y-0 left-1/2 aspect-video h-full -translate-x-1/2">
+              // The whole widescreen player, as tall as the box, centred: only its middle shows. It
+              // reaches a little past the box's top and bottom, so its title and control bar (which
+              // would show only as a bare strip, their ends cut off) fall outside; Fit shows them.
+              <div className="absolute -top-10 left-1/2 aspect-video h-[calc(100%+5.5rem)] -translate-x-1/2">
                 <FullPlayer video={playerVideo} box={16 / 9} />
               </div>
             ) : (
