@@ -1921,6 +1921,7 @@ const sourceOf = (url: string): FullSource =>
  */
 const fullPausedUntil: Record<FullSource, number> = { eporner: 0, pornhub: 0, redtube: 0 };
 const FULL_PAUSE_MS = 30 * 60_000;
+const FULL_SLOW_PAUSE_MS = 2 * 60_000;
 
 /** One GET to a source's API, after that source's request before it has finished. */
 async function fullGet(url: string): Promise<unknown> {
@@ -1935,7 +1936,9 @@ async function fullGet(url: string): Promise<unknown> {
         signal: AbortSignal.timeout(15_000),
       });
     } catch (e) {
-      fullPausedUntil[source] = Date.now() + FULL_PAUSE_MS;
+      // Slow or unreachable: a short pause (one slow answer isn't a refusal).
+      fullPausedUntil[source] = Date.now() + FULL_SLOW_PAUSE_MS;
+      console.error(`${source} didn't answer (${String(e)}): paused 2 minutes`);
       throw e;
     }
     if (res.status === 403 || res.status === 429) {
