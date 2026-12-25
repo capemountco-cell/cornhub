@@ -33,6 +33,9 @@ import { Route as EIdRouteImport } from './routes/e/$id'
 import { Route as GifIdRouteImport } from './routes/gif/$id'
 import { Route as GifsIndexRouteImport } from './routes/gifs/index'
 import { Route as GifsTagRouteImport } from './routes/gifs/$tag'
+import { Route as PhotoIdRouteImport } from './routes/photo/$id'
+import { Route as PhotosIndexRouteImport } from './routes/photos/index'
+import { Route as PhotosTagRouteImport } from './routes/photos/$tag'
 import { Route as SCodeRouteImport } from './routes/s/$code'
 import { Route as StarIndexRouteImport } from './routes/star/index'
 import { Route as StarSlugRouteImport } from './routes/star/$slug'
@@ -165,6 +168,21 @@ const GifsTagRoute = GifsTagRouteImport.update({
   path: '/gifs/$tag',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PhotoIdRoute = PhotoIdRouteImport.update({
+  id: '/photo/$id',
+  path: '/photo/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PhotosIndexRoute = PhotosIndexRouteImport.update({
+  id: '/photos/',
+  path: '/photos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PhotosTagRoute = PhotosTagRouteImport.update({
+  id: '/photos/$tag',
+  path: '/photos/$tag',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SCodeRoute = SCodeRouteImport.update({
   id: '/s/$code',
   path: '/s/$code',
@@ -243,6 +261,8 @@ export interface FileRoutesByFullPath {
   '/e/$id': typeof EIdRoute
   '/gif/$id': typeof GifIdRoute
   '/gifs/$tag': typeof GifsTagRoute
+  '/photo/$id': typeof PhotoIdRoute
+  '/photos/$tag': typeof PhotosTagRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
   '/stars/$letter': typeof StarsLetterRoute
@@ -253,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/articles/': typeof ArticlesIndexRoute
   '/categories/': typeof CategoriesIndexRoute
   '/gifs/': typeof GifsIndexRoute
+  '/photos/': typeof PhotosIndexRoute
   '/star/': typeof StarIndexRoute
   '/stars/': typeof StarsIndexRoute
   '/trending/': typeof TrendingIndexRoute
@@ -280,6 +301,8 @@ export interface FileRoutesByTo {
   '/e/$id': typeof EIdRoute
   '/gif/$id': typeof GifIdRoute
   '/gifs/$tag': typeof GifsTagRoute
+  '/photo/$id': typeof PhotoIdRoute
+  '/photos/$tag': typeof PhotosTagRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
   '/stars/$letter': typeof StarsLetterRoute
@@ -290,6 +313,7 @@ export interface FileRoutesByTo {
   '/articles': typeof ArticlesIndexRoute
   '/categories': typeof CategoriesIndexRoute
   '/gifs': typeof GifsIndexRoute
+  '/photos': typeof PhotosIndexRoute
   '/star': typeof StarIndexRoute
   '/stars': typeof StarsIndexRoute
   '/trending': typeof TrendingIndexRoute
@@ -318,6 +342,8 @@ export interface FileRoutesById {
   '/e/$id': typeof EIdRoute
   '/gif/$id': typeof GifIdRoute
   '/gifs/$tag': typeof GifsTagRoute
+  '/photo/$id': typeof PhotoIdRoute
+  '/photos/$tag': typeof PhotosTagRoute
   '/s/$code': typeof SCodeRoute
   '/star/$slug': typeof StarSlugRoute
   '/stars/$letter': typeof StarsLetterRoute
@@ -328,6 +354,7 @@ export interface FileRoutesById {
   '/articles/': typeof ArticlesIndexRoute
   '/categories/': typeof CategoriesIndexRoute
   '/gifs/': typeof GifsIndexRoute
+  '/photos/': typeof PhotosIndexRoute
   '/star/': typeof StarIndexRoute
   '/stars/': typeof StarsIndexRoute
   '/trending/': typeof TrendingIndexRoute
@@ -357,6 +384,8 @@ export interface FileRouteTypes {
     | '/e/$id'
     | '/gif/$id'
     | '/gifs/$tag'
+    | '/photo/$id'
+    | '/photos/$tag'
     | '/s/$code'
     | '/star/$slug'
     | '/stars/$letter'
@@ -367,6 +396,7 @@ export interface FileRouteTypes {
     | '/articles/'
     | '/categories/'
     | '/gifs/'
+    | '/photos/'
     | '/star/'
     | '/stars/'
     | '/trending/'
@@ -394,6 +424,8 @@ export interface FileRouteTypes {
     | '/e/$id'
     | '/gif/$id'
     | '/gifs/$tag'
+    | '/photo/$id'
+    | '/photos/$tag'
     | '/s/$code'
     | '/star/$slug'
     | '/stars/$letter'
@@ -404,6 +436,7 @@ export interface FileRouteTypes {
     | '/articles'
     | '/categories'
     | '/gifs'
+    | '/photos'
     | '/star'
     | '/stars'
     | '/trending'
@@ -431,6 +464,8 @@ export interface FileRouteTypes {
     | '/e/$id'
     | '/gif/$id'
     | '/gifs/$tag'
+    | '/photo/$id'
+    | '/photos/$tag'
     | '/s/$code'
     | '/star/$slug'
     | '/stars/$letter'
@@ -441,6 +476,7 @@ export interface FileRouteTypes {
     | '/articles/'
     | '/categories/'
     | '/gifs/'
+    | '/photos/'
     | '/star/'
     | '/stars/'
     | '/trending/'
@@ -469,6 +505,8 @@ export interface RootRouteChildren {
   EIdRoute: typeof EIdRoute
   GifIdRoute: typeof GifIdRoute
   GifsTagRoute: typeof GifsTagRoute
+  PhotoIdRoute: typeof PhotoIdRoute
+  PhotosTagRoute: typeof PhotosTagRoute
   SCodeRoute: typeof SCodeRoute
   StarSlugRoute: typeof StarSlugRoute
   StarsLetterRoute: typeof StarsLetterRoute
@@ -479,6 +517,7 @@ export interface RootRouteChildren {
   ArticlesIndexRoute: typeof ArticlesIndexRoute
   CategoriesIndexRoute: typeof CategoriesIndexRoute
   GifsIndexRoute: typeof GifsIndexRoute
+  PhotosIndexRoute: typeof PhotosIndexRoute
   StarIndexRoute: typeof StarIndexRoute
   StarsIndexRoute: typeof StarsIndexRoute
   TrendingIndexRoute: typeof TrendingIndexRoute
@@ -655,6 +694,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GifsTagRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/photo/$id': {
+      id: '/photo/$id'
+      path: '/photo/$id'
+      fullPath: '/photo/$id'
+      preLoaderRoute: typeof PhotoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/photos/': {
+      id: '/photos/'
+      path: '/photos'
+      fullPath: '/photos/'
+      preLoaderRoute: typeof PhotosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/photos/$tag': {
+      id: '/photos/$tag'
+      path: '/photos/$tag'
+      fullPath: '/photos/$tag'
+      preLoaderRoute: typeof PhotosTagRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$code': {
       id: '/s/$code'
       path: '/s/$code'
@@ -757,6 +817,8 @@ const rootRouteChildren: RootRouteChildren = {
   EIdRoute: EIdRoute,
   GifIdRoute: GifIdRoute,
   GifsTagRoute: GifsTagRoute,
+  PhotoIdRoute: PhotoIdRoute,
+  PhotosTagRoute: PhotosTagRoute,
   SCodeRoute: SCodeRoute,
   StarSlugRoute: StarSlugRoute,
   StarsLetterRoute: StarsLetterRoute,
@@ -767,6 +829,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArticlesIndexRoute: ArticlesIndexRoute,
   CategoriesIndexRoute: CategoriesIndexRoute,
   GifsIndexRoute: GifsIndexRoute,
+  PhotosIndexRoute: PhotosIndexRoute,
   StarIndexRoute: StarIndexRoute,
   StarsIndexRoute: StarsIndexRoute,
   TrendingIndexRoute: TrendingIndexRoute,

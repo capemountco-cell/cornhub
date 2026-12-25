@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore } from "@/components/twitpic/SeoPage";
 import { GifFeed, GifTags } from "@/components/twitpic/Gifs";
@@ -42,7 +42,13 @@ function GifsPage() {
         <h1 className="text-[28px] font-extrabold leading-tight tracking-tight md:text-[34px]">
           {HEADING}
         </h1>
-        <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted-foreground">{BLURB}</p>
+        <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted-foreground">
+          {BLURB} Prefer stills? See the{" "}
+          <Link to="/photos" className="underline">
+            nude photos
+          </Link>
+          .
+        </p>
         <GifTags />
         <GifFeed q="" first={gifs} next={2} />
         <Explore />

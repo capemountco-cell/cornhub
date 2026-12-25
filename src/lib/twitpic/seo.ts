@@ -1,7 +1,12 @@
 import { API_BASE, BRAND } from "./config";
 import { feedURL } from "./api";
 import type { FeedPage, Range, Video } from "./types";
-import { SEO_TOPICS, seoIndexable, type SeoTopic } from "../../../backend/twitpic-api/parse.ts";
+import {
+  CATEGORIES,
+  SEO_TOPICS,
+  seoIndexable,
+  type SeoTopic,
+} from "../../../backend/twitpic-api/parse.ts";
 
 export {
   SEO_TOPICS,
@@ -564,6 +569,8 @@ export type Gif = {
   user: string;
   views: number;
   duration: number;
+  /** The full-size picture (photos). */
+  hd?: string;
 };
 
 /** Trending GIFs for a search (a category's words; empty for all), each checked by the backend. */
@@ -591,4 +598,45 @@ export async function fetchGif(id: string): Promise<Gif | null> {
 export function gifTitle(g: Gif): string {
   const tags = g.tags.slice(0, 3).join(", ");
   return tags ? `${tags} GIF` : "Porn GIF";
+}
+
+// ---- photos (RedGIFs' photo posts) ----
+
+/** A RedGIFs photo: the same shape as a GIF, with its full-size picture in `hd`. */
+export type Photo = Gif;
+
+/** Trending photos for a search (a category's words; empty for all), each checked by the backend. */
+export async function fetchPhotos(
+  q: string,
+  page = 1,
+): Promise<{ photos: Photo[]; more: boolean }> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "photos");
+  if (q) u.searchParams.set("q", q);
+  u.searchParams.set("page", String(page));
+  u.searchParams.set("adult", "show");
+  return await getJSON<{ photos: Photo[]; more: boolean }>(u.toString());
+}
+
+/** One photo; null when it's gone or not safe to show. */
+export async function fetchPhoto(id: string): Promise<Photo | null> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "photo");
+  u.searchParams.set("id", id);
+  const res = await fetch(u.toString(), { signal: AbortSignal.timeout(10_000) });
+  if (res.status === 404 || res.status === 400) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return ((await res.json()) as { photo: Photo }).photo;
+}
+
+/** "Redhead, Tattoo nude photo": a photo's name from its first tags. */
+export function photoTitle(g: Photo): string {
+  const tags = g.tags.slice(0, 3).join(", ");
+  return tags ? `${tags} nude photo` : "Nude photo";
+}
+
+/** The category a GIF's or photo's tags name, for its related pictures and links. */
+export function categoryOfTags(tags: string[]) {
+  const set = new Set(tags.map((t) => t.toLowerCase()));
+  return CATEGORIES.find((c) => set.has(c.name.toLowerCase()) || set.has(c.q.toLowerCase()));
 }
