@@ -7,7 +7,7 @@ import { AppShell } from "@/components/twitpic/AppShell";
 import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
 import { FullLike, FullPlayer, FullThumb } from "@/components/twitpic/SeoPage";
-import { useFullShape } from "@/lib/twitpic/fullShape";
+import { hdThumb, useFullShape } from "@/lib/twitpic/fullShape";
 import { PanicButton } from "@/components/twitpic/Panic";
 import { usePanic } from "@/lib/twitpic/panic";
 import {
@@ -419,9 +419,34 @@ function FullSlide({
   }, [active, v.id]);
   // The panic cover takes the player off the page, so nothing plays behind it.
   const panic = usePanic();
-  // An upright or square video gets a box of its own shape, as tall as the screen allows.
+  // An upright or square video gets a box of its own shape, as tall as the screen allows. A
+  // widescreen one fills a tall box too, cut at the sides as on TikTok, unless the viewer asks to
+  // see the whole frame (with its player's controls at the edges).
   const shape = useFullShape(v);
-  const tall = shape !== null && shape < 1.2;
+  const tall = shape != null && shape < 1.2;
+  const [fit, setFit] = useState(false);
+  // Only on a screen taller than wide (a phone held upright): on a wide screen it already fits.
+  const [upright, setUpright] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia("(max-aspect-ratio: 1/1)");
+    const on = () => setUpright(q.matches);
+    on();
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, []);
+  const fill = upright && !tall && !fit && shape !== undefined;
+  const box = tall ? shape : fill ? 9 / 16 : 16 / 9;
+  const big = tall || fill;
+  // Posters drawn at the box's size (a sharp picture rather than a blown-up thumbnail), unless one
+  // fails to load. Only once the shape is known, so the frame is cut to the right shape.
+  const [hdFailed, setHdFailed] = useState(false);
+  const known = !hdFailed && shape !== undefined;
+  const poster = useMemo(() => (known ? { ...v, thumb: hdThumb(v, box) } : v), [v, known, box]);
+  // The player's own cover spans the whole widescreen frame when filling (the box shows its middle).
+  const playerVideo = useMemo(
+    () => (known ? { ...v, thumb: hdThumb(v, fill ? 16 / 9 : box) } : v),
+    [v, known, fill, box],
+  );
   return (
     <section
       data-index={index}
@@ -429,36 +454,57 @@ function FullSlide({
       // A tap beside the player brings the logo, buttons and bars back (or hides them).
       onClick={(e) => e.target === e.currentTarget && onToggleChrome()}
       className={`relative flex h-dvh snap-start snap-always flex-col items-center justify-center bg-black ${
-        tall
+        big
           ? "pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] pt-[max(0.75rem,env(safe-area-inset-top))]"
           : "pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))]"
       }`}
     >
-      {/* As wide as fits: the full width, or less when the screen is too short for it. */}
+      {/* As big as fits: the full width, or less when the screen is too short for it. */}
       <div
-        className={tall ? "max-w-full" : "w-full max-w-[calc((100dvh-15rem)*16/9)]"}
-        style={tall ? { width: `min(100vw, calc((100dvh - 8rem) * ${shape}))` } : undefined}
+        className={big ? "max-w-full" : "w-full max-w-[calc((100dvh-15rem)*16/9)]"}
+        style={big ? { width: `min(100vw, calc((100dvh - 8rem) * ${box}))` } : undefined}
         onClick={(e) => e.target === e.currentTarget && onToggleChrome()}
       >
         <div
-          className={`relative w-full overflow-hidden bg-black ${tall ? "" : "aspect-video"}`}
-          style={tall ? { aspectRatio: String(shape) } : undefined}
+          className={`relative w-full overflow-hidden bg-black ${big ? "" : "aspect-video"}`}
+          style={big ? { aspectRatio: String(box) } : undefined}
         >
           <FullThumb
-            video={v}
-            box={tall ? shape : 16 / 9}
-            fit={tall ? "cover" : "contain"}
+            video={poster}
+            box={box}
+            fit={big ? "cover" : "contain"}
             className="opacity-80"
+            imgProps={{ onError: () => setHdFailed(true) }}
           />
-          {active && !panic && <FullPlayer video={v} box={tall ? shape : 16 / 9} />}
+          {active &&
+            !panic &&
+            (fill ? (
+              // The whole widescreen player, as tall as the box, centred: only its middle shows.
+              <div className="absolute inset-y-0 left-1/2 aspect-video h-full -translate-x-1/2">
+                <FullPlayer video={playerVideo} box={16 / 9} />
+              </div>
+            ) : (
+              <FullPlayer video={playerVideo} box={box} />
+            ))}
         </div>
-        <div className="flex items-center gap-3 px-4 pt-3">
+        <div className="flex items-center gap-2 px-4 pt-3">
           <div className="min-w-0 flex-1">
             <h2 className="line-clamp-2 text-[16px] font-bold leading-snug">{v.title}</h2>
             <p className="mt-0.5 text-[13px] text-white/60">
-              {v.length} · {compact(v.views)} views
+              {[v.length, v.views ? `${compact(v.views)} views` : ""].filter(Boolean).join(" · ")}
             </p>
           </div>
+          {upright && !tall && shape !== undefined && (
+            <button
+              type="button"
+              onClick={() => setFit((f) => !f)}
+              aria-pressed={fit}
+              title={fit ? "Fill the screen" : "Show the whole picture"}
+              className="shrink-0 rounded-full border border-white/20 px-3 py-1.5 text-[13px] font-semibold text-white/80"
+            >
+              {fit ? "Fill" : "Fit"}
+            </button>
+          )}
           <FullLike video={v} className="text-white/70" />
         </div>
       </div>
