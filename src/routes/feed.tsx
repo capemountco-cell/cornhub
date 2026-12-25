@@ -466,7 +466,7 @@ function FullSlide({
         onClick={(e) => e.target === e.currentTarget && onToggleChrome()}
       >
         <div
-          className={`relative w-full overflow-hidden bg-black ${big ? "" : "aspect-video"}`}
+          className={`relative w-full overflow-hidden rounded bg-black [transform:translateZ(0)] ${big ? "" : "aspect-video"}`}
           style={big ? { aspectRatio: String(box) } : undefined}
         >
           <FullThumb
