@@ -1570,6 +1570,30 @@ describe("related full videos", () => {
     );
   });
 
+  it("counts a re-upload trimmed by a few seconds as the same scene", () => {
+    const watched = {
+      ...fv(
+        "ph-ph5a7f1ba584481",
+        "Playing a New Game With Hot Step Sister - Anastasia Knight - Family Therapy - Alex Adams",
+        ["babe"],
+      ),
+      lengthSec: 1730,
+      performers: ["anastasia knight", "alex adams"],
+    };
+    const trimmed = {
+      ...fv(
+        "ph-ph5c4d0c73ef2e2",
+        "Playing a Game With Hot Step Sister - Anastasia Knight - Family Therapy",
+        ["babe"],
+      ),
+      lengthSec: 1724,
+      performers: ["anastasia knight", "alex adams"],
+    };
+    const nextEpisode = { ...trimmed, id: "ph-ph5c4d0c73ef2e3", lengthSec: 1380 };
+    expect(sameScene(trimmed, watched)).toBe(true);
+    expect(sameScene(nextEpisode, watched)).toBe(false);
+  });
+
   it("leaves out the watched scene posted again under another title", () => {
     const watched = {
       ...fv("ph-ph5d9675e4798a0", "Brazzers - Dirty Masseur pounds thicc PAWG Lela Star", ["pawg"]),
@@ -1580,7 +1604,7 @@ describe("related full videos", () => {
       ...fv("ph-ph5e1a2b3c4d5e6", "Dirty Masseur Rips Lela Star's Pantyhose Open", ["pawg"]),
       lengthSec: 643,
     };
-    const otherScene = { ...again, id: "ph-ph5f0000000000a", lengthSec: 650 };
+    const otherScene = { ...again, id: "ph-ph5f0000000000a", lengthSec: 700 };
     const sameLengthOtherStar = {
       ...fv("ph-ph5f0000000000b", "Brazzers - Sara Retali shows off her new skirt", ["pawg"]),
       lengthSec: 643,

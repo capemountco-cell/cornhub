@@ -4507,7 +4507,9 @@ export function rankRelated(
  * a new title and thumbnail each time).
  */
 export function sameScene(a: FullVideo, b: FullVideo): boolean {
-  if (!a.lengthSec || a.lengthSec !== b.lengthSec) return false;
+  // About the same length: a re-upload is often trimmed by a few seconds (28:50 against 28:44).
+  if (!a.lengthSec || !b.lengthSec) return false;
+  if (Math.abs(a.lengthSec - b.lengthSec) > Math.max(10, a.lengthSec * 0.01)) return false;
   const names = (v: FullVideo) => new Set((v.performers ?? []).map(cleanTerm).filter(Boolean));
   const an = names(a);
   const bn = names(b);

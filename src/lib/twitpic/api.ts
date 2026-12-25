@@ -3,7 +3,7 @@ import { voterId } from "./library";
 import { contentParams, readSettings, type ContentChoice } from "./settings";
 import type { FeedPage, Range, Sort, Video } from "./types";
 import type { CoverNews, CoverWeather } from "../../../backend/twitpic-api/parse.ts";
-import { sameTitle, titleQuery } from "../../../backend/twitpic-api/parse.ts";
+import { sameScene, sameTitle, titleQuery } from "../../../backend/twitpic-api/parse.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -357,9 +357,16 @@ export async function fetchFullRelated(
   } | null;
   if (!res.ok || !body)
     throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
-  const picks = body.videos ?? [];
+  // Never the video itself again, nor the same scene uploaded twice (here or elsewhere).
+  const picks = (body.videos ?? []).filter((x) => x.id !== v.id && !sameScene(x, v));
   const extra = fromPornhub
-    .filter((x) => x.id !== v.id && !sameTitle(x.title, v.title))
+    .filter(
+      (x) =>
+        x.id !== v.id &&
+        !sameTitle(x.title, v.title) &&
+        !sameScene(x, v) &&
+        !picks.some((p) => p.id === x.id || sameScene(p, x)),
+    )
     .slice(0, 4);
   return { videos: withEvery(picks, extra, 2), ...(body.seen ? { seen: body.seen } : {}) };
 }
