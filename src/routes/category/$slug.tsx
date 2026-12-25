@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
+import { fetchPornhubPage } from "@/lib/twitpic/api";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { CategoryChips, Explore, FullTile } from "@/components/twitpic/SeoPage";
 import {
@@ -75,7 +76,12 @@ function CategoryPage() {
   const loadMore = async () => {
     setState("loading");
     try {
-      const next = await fetchFullVideos(c.q, page + 1, c.pair);
+      // Pornhub's next page too (our backend doesn't ask Pornhub), one from each in turn.
+      const [ours, ph] = await Promise.all([
+        fetchFullVideos(c.q, page + 1, c.pair),
+        fetchPornhubPage({ q: c.q, order: "most-popular", page: page + 1, pair: c.pair }),
+      ]);
+      const next = ours.flatMap((v, i) => (ph[i] ? [v, ph[i]] : [v])).concat(ph.slice(ours.length));
       setMore((m) => [...m, ...next]);
       setPage((p) => p + 1);
       setState(next.length ? "idle" : "done");
