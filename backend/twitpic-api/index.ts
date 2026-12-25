@@ -58,10 +58,8 @@ import {
   samePicture,
   isFullId,
   fullFeatures,
-  pornhubSearchUrl,
   toPornhubVideo,
   toRedtubeVideo,
-  titleWords,
   redtubeSearchUrl,
   redtubeVideoUrl,
   REDTUBE_API,
@@ -2591,8 +2589,10 @@ async function fullPage(url: string): Promise<FullVideo[]> {
 }
 
 /**
- * A page of full videos from both sources, one from each in turn, fitting the pairing. Fails only
- * if both sources do.
+ * A page of full videos from Eporner and RedTube, one from each in turn, fitting the pairing. Fails
+ * only if both do. Pornhub isn't asked from here: it refuses our backend's addresses once they ask
+ * often (crawlers made them), so viewers' browsers get Pornhub's page from xtube.fit's own server
+ * at Cloudflare (/api/ph), where Pornhub serves them.
  */
 async function fullBoth(
   q: string,
@@ -2600,21 +2600,15 @@ async function fullBoth(
   order: EpornerOrder,
   page: number,
 ): Promise<FullVideo[]> {
-  const [ep, ph, rt] = await Promise.allSettled([
+  const [ep, rt] = await Promise.allSettled([
     fullPage(epornerSearchUrl(q, pair, order, page)),
-    fullPage(pornhubSearchUrl(q, pair, order, page)),
     fullPage(redtubeSearchUrl(q, pair, order, page)),
   ]);
-  if (ep.status === "rejected" && ph.status === "rejected" && rt.status === "rejected")
-    throw ep.reason;
-  if (ph.status === "rejected") console.error("full pornhub", String(ph.reason));
+  if (ep.status === "rejected" && rt.status === "rejected") throw ep.reason;
   if (rt.status === "rejected") console.error("full redtube", String(rt.reason));
   const fits = (r: PromiseSettledResult<FullVideo[]>) =>
     r.status === "fulfilled" ? r.value.filter((v) => fullFitsPairing(v, pair)) : [];
-  // RedTube's library overlaps Pornhub's (one owner): a RedTube copy of a title already listed is left out.
-  const listed = new Set([...fits(ep), ...fits(ph)].map((v) => titleWords(v.title).join(" ")));
-  const rtNew = fits(rt).filter((v) => !listed.has(titleWords(v.title).join(" ")));
-  return sortFull(interleaveFull(fits(ep), fits(ph), rtNew), order, q);
+  return sortFull(interleaveFull(fits(ep), fits(rt)), order, q);
 }
 
 /** Pages of the most popular full videos (every topic aside) listed in the sitemap. */

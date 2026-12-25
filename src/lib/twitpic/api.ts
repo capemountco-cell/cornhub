@@ -3,6 +3,7 @@ import { voterId } from "./library";
 import { contentParams, readSettings, type ContentChoice } from "./settings";
 import type { FeedPage, Range, Sort, Video } from "./types";
 import type { CoverNews, CoverWeather } from "../../../backend/twitpic-api/parse.ts";
+import { sameTitle, titleQuery } from "../../../backend/twitpic-api/parse.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -337,10 +338,18 @@ export async function fetchFullRelated(
   u.searchParams.set("thumb", v.thumb);
   if (v.performers?.length) u.searchParams.set("names", v.performers.join(","));
   withContent(u);
-  const res = await fetch(u.toString(), {
-    headers: { "X-Twitpic-Device": voterId() },
-    ...(signal ? { signal } : {}),
-  });
+  // Pornhub's videos like it, from xtube.fit's own server (our backend doesn't ask Pornhub).
+  const ph = new URL(u.toString());
+  ph.searchParams.set("q", titleQuery(v.title) || v.keywords[0] || "");
+  ph.searchParams.set("order", "relevant");
+  ph.searchParams.set("page", "1");
+  const [res, fromPornhub] = await Promise.all([
+    fetch(u.toString(), {
+      headers: { "X-Twitpic-Device": voterId() },
+      ...(signal ? { signal } : {}),
+    }),
+    fetchPornhub(ph, signal),
+  ]);
   const body = (await res.json().catch(() => null)) as {
     videos?: FullVideo[];
     seen?: string[];
@@ -348,7 +357,49 @@ export async function fetchFullRelated(
   } | null;
   if (!res.ok || !body)
     throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
-  return { videos: body.videos ?? [], ...(body.seen ? { seen: body.seen } : {}) };
+  const picks = body.videos ?? [];
+  const extra = fromPornhub
+    .filter((x) => x.id !== v.id && !sameTitle(x.title, v.title))
+    .slice(0, 4);
+  return { videos: withEvery(picks, extra, 2), ...(body.seen ? { seen: body.seen } : {}) };
+}
+
+/** `extra` slotted in after every `n` of `main`, the rest of either at the end, each id once. */
+function withEvery(main: FullVideo[], extra: FullVideo[], n: number): FullVideo[] {
+  const out: FullVideo[] = [];
+  const seen = new Set<string>();
+  const add = (x: FullVideo | undefined) => {
+    if (x && !seen.has(x.id)) {
+      seen.add(x.id);
+      out.push(x);
+    }
+  };
+  let e = 0;
+  main.forEach((x, i) => {
+    add(x);
+    if ((i + 1) % n === 0) add(extra[e++]);
+  });
+  while (e < extra.length) add(extra[e++]);
+  return out;
+}
+
+/**
+ * Pornhub's page of a search for this viewer, from xtube.fit's own server where Pornhub serves
+ * them (empty elsewhere, on the server, and if it fails).
+ */
+export async function fetchPornhubPage(p: {
+  q: string;
+  order: FullOrder;
+  page: number;
+  pair?: string;
+}): Promise<FullVideo[]> {
+  const u = new URL(API_BASE);
+  if (p.q) u.searchParams.set("q", p.q);
+  u.searchParams.set("order", p.order);
+  u.searchParams.set("page", String(p.page));
+  withContent(u);
+  if (p.pair) u.searchParams.set("pair", p.pair);
+  return fetchPornhub(u);
 }
 
 /**
