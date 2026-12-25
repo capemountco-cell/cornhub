@@ -73,6 +73,8 @@ function PhotoPage() {
         <img
           src={photo.hd ?? photo.poster}
           alt={photoTitle(photo)}
+          crossOrigin="anonymous"
+          referrerPolicy="no-referrer"
           width={photo.width || undefined}
           height={photo.height || undefined}
           className={`mx-auto mt-4 h-auto w-full rounded-md bg-surface ${tall ? "max-w-md" : ""}`}

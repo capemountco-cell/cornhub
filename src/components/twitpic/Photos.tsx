@@ -15,6 +15,8 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
               src={p.poster}
               alt={photoTitle(p)}
               loading="lazy"
+              crossOrigin="anonymous"
+              referrerPolicy="no-referrer"
               width={p.width || undefined}
               height={p.height || undefined}
               className="aspect-[3/4] w-full rounded bg-surface object-cover transition-opacity group-hover:opacity-90"
