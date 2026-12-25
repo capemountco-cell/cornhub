@@ -43,11 +43,12 @@ async function paddedShape(src: string): Promise<number | null> {
 
 /**
  * A full video's real shape (width over height) when it isn't widescreen: from the server when it
- * knows, else measured from the black bars in its thumbnail. Null for widescreen or unknown.
+ * knows, else measured from the black bars in its thumbnail. Null for widescreen or unknown;
+ * undefined while it is being measured.
  */
-export function useFullShape(v: Pick<FullVideo, "thumb" | "ratio">): number | null {
-  const [shape, setShape] = useState<number | null>(
-    () => v.ratio ?? thumbShapes.get(v.thumb) ?? null,
+export function useFullShape(v: Pick<FullVideo, "thumb" | "ratio">): number | null | undefined {
+  const [shape, setShape] = useState<number | null | undefined>(() =>
+    v.ratio ? v.ratio : thumbShapes.has(v.thumb) ? (thumbShapes.get(v.thumb) ?? null) : undefined,
   );
   useEffect(() => {
     if (v.ratio) return setShape(v.ratio);
@@ -64,4 +65,16 @@ export function useFullShape(v: Pick<FullVideo, "thumb" | "ratio">): number | nu
     };
   }, [v.thumb, v.ratio]);
   return shape;
+}
+
+/**
+ * A sharper poster for a full video: Eporner draws any of its frames at the size asked for (cut to
+ * that shape around the middle), where its thumbnails stop at 640×360. Other sources keep theirs.
+ * `shape` is the box's width over height.
+ */
+export function hdThumb(v: Pick<FullVideo, "thumb" | "source">, shape: number): string {
+  const m = /\/(\d+)\/(\d+)_\d+\.jpg$/.exec(v.thumb);
+  if (v.source !== "eporner" || !m) return v.thumb;
+  const [w, h] = shape >= 1 ? [1280, Math.round(1280 / shape)] : [720, Math.round(720 / shape)];
+  return `https://imggen.eporner.com/${m[1]}/${w}/${h}/${m[2]}.jpg`;
 }
