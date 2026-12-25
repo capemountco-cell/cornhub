@@ -41,6 +41,8 @@ import {
   relatedTerms,
   relatedQueries,
   rankRelated,
+  sameScene,
+  samePicture,
   isFullId,
   parseEvents,
   toPornhubVideo,
@@ -1555,6 +1557,7 @@ describe("related full videos", () => {
     const same = {
       ...fv("SAME1a", "Busty blowjob", ["blowjob", "asian", "pregnant"]),
       performers: ["mia khalifa"],
+      lengthSec: 731,
     };
     const other = fv("OTHR1a", "Busty sloppy blowjob", [
       "blowjob",
@@ -1565,6 +1568,70 @@ describe("related full videos", () => {
     expect(rankRelated(star, [other, same], relatedTerms(star, []), new Map())[0]?.id).toBe(
       "SAME1a",
     );
+  });
+
+  it("leaves out the watched scene posted again under another title", () => {
+    const watched = {
+      ...fv("ph-ph5d9675e4798a0", "Brazzers - Dirty Masseur pounds thicc PAWG Lela Star", ["pawg"]),
+      lengthSec: 643,
+      performers: ["lela star"],
+    };
+    const again = {
+      ...fv("ph-ph5e1a2b3c4d5e6", "Dirty Masseur Rips Lela Star's Pantyhose Open", ["pawg"]),
+      lengthSec: 643,
+    };
+    const otherScene = { ...again, id: "ph-ph5f0000000000a", lengthSec: 650 };
+    const sameLengthOtherStar = {
+      ...fv("ph-ph5f0000000000b", "Brazzers - Sara Retali shows off her new skirt", ["pawg"]),
+      lengthSec: 643,
+      performers: ["sara retali"],
+    };
+    expect(sameScene(again, watched)).toBe(true);
+    expect(sameScene(otherScene, watched)).toBe(false);
+    expect(sameScene(sameLengthOtherStar, watched)).toBe(false);
+    const ids = rankRelated(
+      watched,
+      [again, otherScene, sameLengthOtherStar],
+      relatedTerms(watched, []),
+      new Map(),
+    ).map((v) => v.id);
+    expect(ids).not.toContain(again.id);
+    expect(ids).toEqual(expect.arrayContaining([otherScene.id, sameLengthOtherStar.id]));
+    // Two picks that are one scene show once.
+    const twice = rankRelated(
+      fv("SEED1a", "Lela Star", []),
+      [
+        again,
+        {
+          ...again,
+          id: "ph-ph5e1a2b3c4d5e7",
+          title: "Ripped pantyhose massage",
+          performers: ["lela star"],
+        },
+      ],
+      [],
+      new Map(),
+    );
+    expect(twice).toHaveLength(1);
+  });
+
+  it("tells the same thumbnail apart from a different one", () => {
+    const w = 64;
+    const h = 36;
+    const scene = Array.from(
+      { length: w * h },
+      (_, i) => ((i % w) * 7 + Math.floor(i / w) * 3) % 256,
+    );
+    const nudged = scene.map((v, i) => (i % 97 === 0 ? 255 - v : v));
+    const other = Array.from(
+      { length: w * h },
+      (_, i) => (Math.floor(i / w) * 11 + (i % w) * 2) % 256,
+    );
+    const hash = (g: number[]) => posterHashes(g, w, h);
+    expect(samePicture(hash(scene), hash(nudged))).toBe(true);
+    expect(samePicture(hash(scene), hash(other))).toBe(false);
+    expect(samePicture(hash(scene), "::")).toBe(false);
+    expect(samePicture(null, hash(scene))).toBe(false);
   });
 
   it("keeps lesbian scenes off Straight", () => {
