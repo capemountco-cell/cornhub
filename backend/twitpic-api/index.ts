@@ -2424,6 +2424,10 @@ type Gif = {
   user: string;
   views: number;
   duration: number;
+  /** The full-size picture (photos). */
+  hd?: string;
+  /** RedGIFs' kind: 1 a GIF, 2 a photo. */
+  kind?: number;
 };
 
 let redgifsToken: { token: string; at: number } | null = null;
@@ -2453,7 +2457,7 @@ async function redgifs(path: string, retry = true): Promise<unknown> {
 function toGif(g: unknown): Gif | null {
   const o = g as {
     id?: string;
-    urls?: { poster?: string; thumbnail?: string };
+    urls?: { poster?: string; thumbnail?: string; hd?: string };
     width?: number;
     height?: number;
     tags?: string[];
@@ -2462,7 +2466,8 @@ function toGif(g: unknown): Gif | null {
     duration?: number;
     type?: number;
   };
-  const poster = o.urls?.poster ?? o.urls?.thumbnail ?? "";
+  const urls = o.urls;
+  const poster = urls?.poster ?? urls?.thumbnail ?? "";
   if (!o.id || !/^[a-z]{3,60}$/.test(o.id) || !poster.startsWith("https://")) return null;
   return {
     id: o.id,
@@ -2473,6 +2478,8 @@ function toGif(g: unknown): Gif | null {
     user: o.userName ?? "",
     views: o.views ?? 0,
     duration: o.duration ?? 0,
+    ...(urls?.hd?.startsWith("https://") ? { hd: urls.hd } : {}),
+    ...(o.type ? { kind: o.type } : {}),
   };
 }
 
@@ -2488,10 +2495,11 @@ async function gifs(p: URLSearchParams): Promise<Response> {
   const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 50));
   try {
     const list = await cached(`gifs|${q}|${page}`, 30 * 60_000, 6 * 60 * 60_000, async () => {
+      // ("search_text" is ignored by RedGIFs; "query" filters. Type 1 is GIFs, not photos.)
       const body = (await redgifs(
-        `gifs/search?${q ? `search_text=${encodeURIComponent(q)}&` : ""}order=trending&count=40&page=${page}`,
+        `gifs/search?${q ? `query=${encodeURIComponent(q)}&` : ""}type=g&order=trending&count=40&page=${page}`,
       )) as { gifs?: unknown[]; pages?: number };
-      const found = (body.gifs ?? []).map(toGif).filter((g): g is Gif => !!g);
+      const found = (body.gifs ?? []).map(toGif).filter((g): g is Gif => !!g && g.kind !== 2);
       const ok = await Promise.all(found.map((g) => gifSafe(g).catch(() => false)));
       return { gifs: found.filter((_, i) => ok[i]), more: page < (body.pages ?? 1) };
     });
@@ -2499,6 +2507,44 @@ async function gifs(p: URLSearchParams): Promise<Response> {
   } catch (e) {
     console.error("gifs", String(e));
     return json({ error: "GIFs are unavailable right now." }, 502);
+  }
+}
+
+/** GET ?action=photos&q=&page=: RedGIFs' trending photos for a search (a category's words), checked. */
+async function photos(p: URLSearchParams): Promise<Response> {
+  if (p.get("adult") === "hide") return json({ photos: [], more: false });
+  const q = (p.get("q") ?? "").trim().slice(0, 60);
+  const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 50));
+  try {
+    const list = await cached(`photos|${q}|${page}`, 30 * 60_000, 6 * 60 * 60_000, async () => {
+      const body = (await redgifs(
+        `gifs/search?${q ? `query=${encodeURIComponent(q)}&` : ""}type=i&order=trending&count=40&page=${page}`,
+      )) as { gifs?: unknown[]; pages?: number };
+      const found = (body.gifs ?? []).map(toGif).filter((g): g is Gif => !!g && g.kind === 2);
+      const ok = await Promise.all(found.map((g) => gifSafe(g).catch(() => false)));
+      return { photos: found.filter((_, i) => ok[i]), more: page < (body.pages ?? 1) };
+    });
+    return json(list, 200, 600);
+  } catch (e) {
+    console.error("photos", String(e));
+    return json({ error: "Photos are unavailable right now." }, 502);
+  }
+}
+
+/** GET ?action=photo&id=: one RedGIFs photo for its page (404 when gone, not a photo, or not safe). */
+async function photoOne(p: URLSearchParams): Promise<Response> {
+  const id = p.get("id") ?? "";
+  if (!/^[a-z]{3,60}$/.test(id)) return json({ error: "Bad id" }, 400);
+  try {
+    const g = await cached(`photo1|${id}`, 30 * 60_000, 6 * 60 * 60_000, async () => {
+      const body = (await redgifs(`gifs/${id}`)) as { gif?: unknown };
+      const photo = toGif(body.gif);
+      return photo && photo.kind === 2 && (await gifSafe(photo)) ? photo : null;
+    });
+    return g ? json({ photo: g }, 200, 1800) : json({ error: "Photo not found" }, 404);
+  } catch (e) {
+    console.error("photo", String(e));
+    return json({ error: "Photo not found" }, 404);
   }
 }
 
@@ -6341,6 +6387,10 @@ Deno.serve(async (req) => {
         return await fullVideos(p);
       case "full_one":
         return await fullVideo(p);
+      case "photos":
+        return await photos(p);
+      case "photo":
+        return await photoOne(p);
       case "gifs":
         return await gifs(p);
       case "gif":

@@ -399,6 +399,16 @@ export function Explore() {
             </Link>
           </li>
         )}
+        {ADULT_SITE && (
+          <li>
+            <Link
+              to="/photos"
+              className="inline-flex min-h-10 items-center rounded-full bg-surface px-4 text-[14px] font-semibold hover:bg-secondary"
+            >
+              Photos
+            </Link>
+          </li>
+        )}
         <li>
           <Link
             to="/articles"
