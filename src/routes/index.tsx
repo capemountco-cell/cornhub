@@ -1,5 +1,5 @@
 import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { everyOther } from "@/lib/twitpic/mix";
+import { everyOther, inViewOrder } from "@/lib/twitpic/mix";
 import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -150,19 +150,39 @@ function Ranking() {
   const fullVideos = useMemo(() => {
     const seen = new Set<string>();
     const own = withOwnTop ? (ownTop.data ?? []) : [];
-    const sources = (full.data?.pages ?? []).flatMap((pg) => pg.videos);
+    const pages = (full.data?.pages ?? []).map((pg) => pg.videos);
+    // Most viewed is in order of views all the way down, across sources and pages.
+    const sources =
+      fullOrder === "most-popular" ? inViewOrder(pages, !!full.hasNextPage) : pages.flat();
     return [...own, ...sources].filter(
       (v) =>
         (fullOrder !== "latest" || readableTitle(v.title) || v.views >= POPULAR_VIEWS) &&
         !seen.has(v.id) &&
         !!seen.add(v.id),
     );
-  }, [full.data, fullOrder, ownTop.data, withOwnTop]);
+  }, [full.data, full.hasNextPage, fullOrder, ownTop.data, withOwnTop]);
   // A screenful of full videos before anything else.
   useEffect(() => {
     if (fullVideos.length < FULL_SCREEN && full.hasNextPage && !full.isFetchingNextPage)
       void full.fetchNextPage();
   }, [fullVideos.length, full]);
+  // On Most viewed a page can add nothing to show yet (its videos wait for the other sources to
+  // reach them): the next one is loaded then, as scrolling to the end would find nothing new.
+  const shownAt = useRef({ pages: 0, shown: 0 });
+  const fullPages = full.data?.pages.length ?? 0;
+  useEffect(() => {
+    const before = shownAt.current;
+    shownAt.current = { pages: fullPages, shown: fullVideos.length };
+    if (
+      fullOrder === "most-popular" &&
+      fullPages > before.pages &&
+      fullVideos.length === before.shown &&
+      fullPages < 40 &&
+      full.hasNextPage &&
+      !full.isFetchingNextPage
+    )
+      void full.fetchNextPage();
+  }, [fullPages, fullVideos.length, fullOrder, full]);
   // Videos from X change far more slowly than the sources' uploads: shown, every visit would open
   // on the same ones for days. They only fill in when the full videos run short (a source down,
   // or the end of its list); /clips has them all.

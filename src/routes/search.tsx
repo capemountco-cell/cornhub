@@ -1,3 +1,4 @@
+import { inViewOrder } from "@/lib/twitpic/mix";
 import { track } from "@/lib/twitpic/taste";
 import { type Mixed } from "@/lib/twitpic/mix";
 import { Spinner } from "@/components/twitpic/Spinner";
@@ -126,11 +127,28 @@ function SearchPage() {
     retry: 1,
   });
   const fullVideos = (() => {
+    const pages = (fullRes.data?.pages ?? []).map((pg) => pg.videos);
+    // Most viewed is in order of views all the way down, across sources and pages.
+    if (FULL_ORDER[sort] === "most-popular") return inViewOrder(pages, !!fullRes.hasNextPage);
     const seen = new Set<string>();
-    return (fullRes.data?.pages ?? [])
-      .flatMap((pg) => pg.videos)
-      .filter((v) => !seen.has(v.id) && !!seen.add(v.id));
+    return pages.flat().filter((v) => !seen.has(v.id) && !!seen.add(v.id));
   })();
+  // A page that adds nothing to show yet on Most viewed: the next one is loaded.
+  const shownAt = useRef({ pages: 0, shown: 0 });
+  const loadedPages = fullRes.data?.pages.length ?? 0;
+  useEffect(() => {
+    const before = shownAt.current;
+    shownAt.current = { pages: loadedPages, shown: fullVideos.length };
+    if (
+      FULL_ORDER[sort] === "most-popular" &&
+      loadedPages > before.pages &&
+      fullVideos.length === before.shown &&
+      loadedPages < 40 &&
+      fullRes.hasNextPage &&
+      !fullRes.isFetchingNextPage
+    )
+      void fullRes.fetchNextPage();
+  }, [loadedPages, fullVideos.length, sort, fullRes]);
   const fullTotal = fullRes.data?.pages[0]?.total ?? null;
   const moreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
