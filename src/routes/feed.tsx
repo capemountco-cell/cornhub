@@ -441,34 +441,16 @@ function FullSlide({
   }, [active, v.id]);
   // The panic cover takes the player off the page, so nothing plays behind it.
   const panic = usePanic();
-  // An upright or square video gets a box of its own shape, as tall as the screen allows. A
-  // widescreen one fills a tall box too, cut at the sides as on TikTok, unless the viewer asks to
-  // see the whole frame (with its player's controls at the edges).
+  // An upright or square video gets a box of its own shape, as tall as the screen allows.
   const shape = useFullShape(v);
   const tall = shape != null && shape < 1.2;
-  const [fit, setFit] = useState(false);
-  // Only on a screen taller than wide (a phone held upright): on a wide screen it already fits.
-  const [upright, setUpright] = useState(false);
-  useEffect(() => {
-    const q = window.matchMedia("(max-aspect-ratio: 1/1)");
-    const on = () => setUpright(q.matches);
-    on();
-    q.addEventListener("change", on);
-    return () => q.removeEventListener("change", on);
-  }, []);
-  const fill = upright && !tall && !fit && shape !== undefined;
-  const box = tall ? shape : fill ? 9 / 16 : 16 / 9;
-  const big = tall || fill;
+  const box = tall ? shape : 16 / 9;
+  const big = tall;
   // Posters drawn at the box's size (a sharp picture rather than a blown-up thumbnail), unless one
   // fails to load. Only once the shape is known, so the frame is cut to the right shape.
   const [hdFailed, setHdFailed] = useState(false);
   const known = !hdFailed && shape !== undefined;
   const poster = useMemo(() => (known ? { ...v, thumb: hdThumb(v, box) } : v), [v, known, box]);
-  // The player's own cover spans the whole widescreen frame when filling (the box shows its middle).
-  const playerVideo = useMemo(
-    () => (known ? { ...v, thumb: hdThumb(v, fill ? 16 / 9 : box) } : v),
-    [v, known, fill, box],
-  );
   return (
     <section
       data-index={index}
@@ -498,18 +480,7 @@ function FullSlide({
             className="opacity-80"
             imgProps={{ onError: () => setHdFailed(true) }}
           />
-          {active &&
-            !panic &&
-            (fill ? (
-              // The whole widescreen player, as tall as the box, centred: only its middle shows. It
-              // reaches a little past the box's top and bottom, so its title and control bar (which
-              // would show only as a bare strip, their ends cut off) fall outside; Fit shows them.
-              <div className="absolute -top-10 left-1/2 aspect-video h-[calc(100%+5.5rem)] -translate-x-1/2">
-                <FullPlayer video={playerVideo} box={16 / 9} />
-              </div>
-            ) : (
-              <FullPlayer video={playerVideo} box={box} />
-            ))}
+          {active && !panic && <FullPlayer video={poster} box={box} />}
         </div>
         <div className="flex items-center gap-2 px-4 pt-3">
           <div className="min-w-0 flex-1">
@@ -518,17 +489,6 @@ function FullSlide({
               {[v.length, v.views ? `${compact(v.views)} views` : ""].filter(Boolean).join(" · ")}
             </p>
           </div>
-          {upright && !tall && shape !== undefined && (
-            <button
-              type="button"
-              onClick={() => setFit((f) => !f)}
-              aria-pressed={fit}
-              title={fit ? "Fill the screen" : "Show the whole picture"}
-              className="shrink-0 rounded-full border border-white/20 px-3 py-1.5 text-[13px] font-semibold text-white/80"
-            >
-              {fit ? "Fill" : "Fit"}
-            </button>
-          )}
           <FullLike video={v} className="text-white/70" />
         </div>
       </div>
