@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { CATEGORIES, GIF_ORDERS, type GifOrder } from "@/lib/twitpic/seo";
 
@@ -70,16 +71,29 @@ export function TagLinks({ tags, kind }: { tags: string[]; kind: "gifs" | "photo
   );
 }
 
-export function LoadMore({ onClick, loading }: { onClick: () => void; loading: boolean }) {
+/**
+ * "Load more": a full-width outlined button with a down arrow, set apart from the list above and
+ * what follows (unlike the round filled tags), so it reads as a button and not one more tag.
+ */
+export function LoadMore({
+  onClick,
+  loading,
+  label = "Load more",
+}: {
+  onClick: () => void;
+  loading: boolean;
+  label?: string;
+}) {
   return (
-    <div className="mt-6 flex justify-center">
+    <div className="mb-10 mt-8">
       <button
         type="button"
         onClick={onClick}
         disabled={loading}
-        className="min-h-11 rounded-full bg-surface px-6 text-[15px] font-semibold hover:bg-secondary disabled:opacity-60"
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-transparent text-[15px] font-semibold transition-colors hover:border-white/40 hover:bg-white/5 active:scale-[0.99] disabled:opacity-60"
       >
-        {loading ? "Loading…" : "Load more"}
+        {loading ? "Loading…" : label}
+        {!loading && <ChevronDown className="size-5" aria-hidden />}
       </button>
     </div>
   );
