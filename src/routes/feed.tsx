@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { gifFitsPairing } from "@/lib/twitpic/gifPairing";
 import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
@@ -63,8 +64,6 @@ function buildSlides(list: Video[], full: FullVideo[], fullOut: boolean, gifs: G
   return slides;
 }
 
-/** GIFs for the feed's pairing: upright or square ones, not one shown on an earlier visit. */
-const NOT_STRAIGHT = /\b(gay|twinks?|trans|shemale|tgirl|femboy|sissy|ladyboy|futa)\b/i;
 function feedGifs(list: Gif[], pairing: string): Gif[] {
   const before = shownFull();
   return list.filter(
@@ -72,7 +71,7 @@ function feedGifs(list: Gif[], pairing: string): Gif[] {
       g.width > 0 &&
       g.height >= g.width * 0.95 &&
       !before.has(`gif:${g.id}`) &&
-      (pairing !== "straight" || !g.tags.some((t) => NOT_STRAIGHT.test(t))),
+      gifFitsPairing(g.tags, pairing),
   );
 }
 

@@ -43,6 +43,7 @@ import {
   rankRelated,
   sameScene,
   namesFromTitle,
+  rankByTags,
   samePicture,
   isFullId,
   parseEvents,
@@ -1994,5 +1995,26 @@ describe("related for a video whose source lists no performers", () => {
     ).map((v) => v.id);
     expect(ids[0]).toBe("db-1");
     expect(ids.indexOf("s-1")).toBe(3);
+  });
+});
+
+describe("rankByTags", () => {
+  const g = (id: string, tags: string[], user = id, views = 10) => ({ id, tags, user, views });
+  it("ranks by tags shared with the seed, never the seed, a few per poster", () => {
+    const seed = { id: "s", tags: ["Violet Myers", "Booty", "Solo"] };
+    const out = rankByTags(seed, [
+      g("s", ["Violet Myers"]),
+      g("a", ["Booty"]),
+      g("b", ["Violet Myers", "Booty"]),
+      g("c", ["Cats"]),
+      g("d1", ["Booty"], "same"),
+      g("d2", ["Booty"], "same"),
+      g("d3", ["Booty"], "same"),
+      g("d4", ["Booty"], "same"),
+    ]).map((x) => x.id);
+    expect(out[0]).toBe("b");
+    expect(out).not.toContain("s");
+    expect(out).not.toContain("c");
+    expect(out.filter((id) => id.startsWith("d"))).toHaveLength(3);
   });
 });

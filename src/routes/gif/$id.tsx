@@ -2,6 +2,8 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore, RuledHeading } from "@/components/twitpic/SeoPage";
 import { GifGrid } from "@/components/twitpic/Gifs";
+import { LoadMore, TagLinks } from "@/components/twitpic/RedgifsExtras";
+import { useRelatedRedgifs } from "@/lib/twitpic/redgifsRelated";
 import {
   CATEGORIES,
   SITE,
@@ -66,6 +68,8 @@ export const Route = createFileRoute("/gif/$id")({
 
 function GifPage() {
   const { gif, related } = Route.useLoaderData();
+  // GIFs sharing its tags, 12 at a time (the category's trending ones until they arrive).
+  const more = useRelatedRedgifs(gif.id, "g", related);
   const c = categoryOf(gif);
   const tall = gif.height > gif.width;
   return (
@@ -111,13 +115,12 @@ function GifPage() {
             </>
           )}
         </p>
-        {gif.tags.length > 0 && (
-          <p className="mt-2 text-[13px] text-muted-foreground">Tags: {gif.tags.join(", ")}</p>
-        )}
-        {related.length > 0 && (
+        <TagLinks tags={gif.tags} kind="gifs" />
+        {more.shown.length > 0 && (
           <section className="mt-8">
             <RuledHeading>More like this</RuledHeading>
-            <GifGrid gifs={related} />
+            <GifGrid gifs={more.shown} />
+            {more.canMore && <LoadMore onClick={more.more} loading={more.loading} />}
           </section>
         )}
         <Explore />

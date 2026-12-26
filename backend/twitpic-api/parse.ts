@@ -5457,3 +5457,38 @@ export function sourcePageIn(source: FullSource, html: string): SourcePage {
   }
   return { performers: [...new Set(performers)], uploader, related };
 }
+
+/**
+ * GIFs or photos like one: by how many of its tags they share (rarer tags of the seed first count
+ * more), then views. Never the seed, and no more than `perUser` from one poster, for variety.
+ */
+export function rankByTags<G extends { id: string; tags: string[]; user: string; views: number }>(
+  seed: { id: string; tags: string[] },
+  pool: G[],
+  perUser = 3,
+): G[] {
+  const mine = seed.tags.map((t) => t.toLowerCase());
+  const seen = new Set<string>([seed.id]);
+  const scored: { g: G; s: number }[] = [];
+  for (const g of pool) {
+    if (seen.has(g.id)) continue;
+    seen.add(g.id);
+    const theirs = new Set(g.tags.map((t) => t.toLowerCase()));
+    // The seed's tags come most telling first: the first counts most.
+    let s = 0;
+    mine.forEach((t, i) => {
+      if (theirs.has(t)) s += 1 + 1 / (i + 1);
+    });
+    if (!s) continue;
+    scored.push({ g, s: s + 0.1 * Math.log10(g.views + 1) });
+  }
+  const per = new Map<string, number>();
+  return scored
+    .sort((a, b) => b.s - a.s)
+    .map((x) => x.g)
+    .filter((g) => {
+      const n = per.get(g.user) ?? 0;
+      per.set(g.user, n + 1);
+      return !g.user || n < perUser;
+    });
+}

@@ -2,6 +2,8 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { Explore, RuledHeading } from "@/components/twitpic/SeoPage";
 import { PhotoGrid } from "@/components/twitpic/Photos";
+import { LoadMore, TagLinks } from "@/components/twitpic/RedgifsExtras";
+import { useRelatedRedgifs } from "@/lib/twitpic/redgifsRelated";
 import {
   SITE,
   canonical,
@@ -62,6 +64,8 @@ export const Route = createFileRoute("/photo/$id")({
 
 function PhotoPage() {
   const { photo, related } = Route.useLoaderData();
+  // Photos sharing its tags, 12 at a time (the category's trending ones until they arrive).
+  const more = useRelatedRedgifs(photo.id, "i", related);
   const c = categoryOfTags(photo.tags);
   const tall = photo.height > photo.width;
   return (
@@ -102,13 +106,12 @@ function PhotoPage() {
             </>
           )}
         </p>
-        {photo.tags.length > 0 && (
-          <p className="mt-2 text-[13px] text-muted-foreground">Tags: {photo.tags.join(", ")}</p>
-        )}
-        {related.length > 0 && (
+        <TagLinks tags={photo.tags} kind="photos" />
+        {more.shown.length > 0 && (
           <section className="mt-8">
             <RuledHeading>More like this</RuledHeading>
-            <PhotoGrid photos={related} />
+            <PhotoGrid photos={more.shown} />
+            {more.canMore && <LoadMore onClick={more.more} loading={more.loading} />}
           </section>
         )}
         <Explore />

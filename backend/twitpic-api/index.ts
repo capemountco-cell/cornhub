@@ -55,6 +55,7 @@ import {
   relatedTerms,
   relatedQueries,
   namesFromTitle,
+  rankByTags,
   rankRelated,
   samePicture,
   isFullId,
@@ -2505,26 +2506,47 @@ function toGif(g: unknown): Gif | null {
   };
 }
 
-/** A GIF shows only once its picture passes the same check as full videos (no one under age). */
+/** Celebrity GIFs are fakes of real people who never agreed to them: never shown. */
+const FAKE_PEOPLE =
+  /\b(celeb|celebs|celebrity|celebrities|deepfakes?|fakes?|face ?swap|faceswap)\b/i;
+
+/**
+ * A GIF shows only once its picture passes the same check as full videos (no one under age), and
+ * never a celebrity fake.
+ */
 async function gifSafe(g: Gif): Promise<boolean> {
+  if (g.tags.some((t) => FAKE_PEOPLE.test(t))) return false;
   return await fullThumbSafe({ id: `rg-${g.id}`, thumb: g.poster } as FullVideo);
 }
 
-/** GET ?action=gifs&q=&page=: the trending GIFs for a search (a category's words), checked. */
+/** RedGIFs' orders a page can ask for: trending, the week's and month's top, all-time top, newest. */
+const GIF_ORDERS = ["trending", "top7", "top28", "top", "latest"] as const;
+function gifOrder(p: URLSearchParams): string {
+  const o = p.get("order") ?? "";
+  return (GIF_ORDERS as readonly string[]).includes(o) ? o : "trending";
+}
+
+/** GET ?action=gifs&q=&order=&page=: GIFs for a search (a category's words), checked. */
 async function gifs(p: URLSearchParams): Promise<Response> {
   if (p.get("adult") === "hide") return json({ gifs: [], more: false });
   const q = (p.get("q") ?? "").trim().slice(0, 60);
   const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 50));
+  const order = gifOrder(p);
   try {
-    const list = await cached(`gifs|${q}|${page}`, 30 * 60_000, 6 * 60 * 60_000, async () => {
-      // ("search_text" is ignored by RedGIFs; "query" filters. Type 1 is GIFs, not photos.)
-      const body = (await redgifs(
-        `gifs/search?${q ? `query=${encodeURIComponent(q)}&` : ""}type=g&order=trending&count=40&page=${page}`,
-      )) as { gifs?: unknown[]; pages?: number };
-      const found = (body.gifs ?? []).map(toGif).filter((g): g is Gif => !!g && g.kind !== 2);
-      const ok = await Promise.all(found.map((g) => gifSafe(g).catch(() => false)));
-      return { gifs: found.filter((_, i) => ok[i]), more: page < (body.pages ?? 1) };
-    });
+    const list = await cached(
+      `gifs|${q}|${order}|${page}`,
+      30 * 60_000,
+      6 * 60 * 60_000,
+      async () => {
+        // ("search_text" is ignored by RedGIFs; "query" filters. Type 1 is GIFs, not photos.)
+        const body = (await redgifs(
+          `gifs/search?${q ? `query=${encodeURIComponent(q)}&` : ""}type=g&order=${order}&count=40&page=${page}`,
+        )) as { gifs?: unknown[]; pages?: number };
+        const found = (body.gifs ?? []).map(toGif).filter((g): g is Gif => !!g && g.kind !== 2);
+        const ok = await Promise.all(found.map((g) => gifSafe(g).catch(() => false)));
+        return { gifs: found.filter((_, i) => ok[i]), more: page < (body.pages ?? 1) };
+      },
+    );
     return json(list, 200, 600);
   } catch (e) {
     console.error("gifs", String(e));
@@ -2537,19 +2559,72 @@ async function photos(p: URLSearchParams): Promise<Response> {
   if (p.get("adult") === "hide") return json({ photos: [], more: false });
   const q = (p.get("q") ?? "").trim().slice(0, 60);
   const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 50));
+  const order = gifOrder(p);
   try {
-    const list = await cached(`photos|${q}|${page}`, 30 * 60_000, 6 * 60 * 60_000, async () => {
-      const body = (await redgifs(
-        `gifs/search?${q ? `query=${encodeURIComponent(q)}&` : ""}type=i&order=trending&count=40&page=${page}`,
-      )) as { gifs?: unknown[]; pages?: number };
-      const found = (body.gifs ?? []).map(toGif).filter((g): g is Gif => !!g && g.kind === 2);
-      const ok = await Promise.all(found.map((g) => gifSafe(g).catch(() => false)));
-      return { photos: found.filter((_, i) => ok[i]), more: page < (body.pages ?? 1) };
-    });
+    const list = await cached(
+      `photos|${q}|${order}|${page}`,
+      30 * 60_000,
+      6 * 60 * 60_000,
+      async () => {
+        const body = (await redgifs(
+          `gifs/search?${q ? `query=${encodeURIComponent(q)}&` : ""}type=i&order=${order}&count=40&page=${page}`,
+        )) as { gifs?: unknown[]; pages?: number };
+        const found = (body.gifs ?? []).map(toGif).filter((g): g is Gif => !!g && g.kind === 2);
+        const ok = await Promise.all(found.map((g) => gifSafe(g).catch(() => false)));
+        return { photos: found.filter((_, i) => ok[i]), more: page < (body.pages ?? 1) };
+      },
+    );
     return json(list, 200, 600);
   } catch (e) {
     console.error("photos", String(e));
     return json({ error: "Photos are unavailable right now." }, 502);
+  }
+}
+
+/**
+ * GET ?action=gif_related&id=&kind=g|i&page=: GIFs (or photos) like one, by the tags they share: a
+ * search for each of its first tags (this month's top), ranked by tags in common, checked.
+ */
+async function gifRelated(p: URLSearchParams): Promise<Response> {
+  if (p.get("adult") === "hide") return json({ gifs: [], more: false });
+  const id = p.get("id") ?? "";
+  if (!/^[a-z]{3,60}$/.test(id)) return json({ error: "Bad id" }, 400);
+  const type = p.get("kind") === "i" ? "i" : "g";
+  const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 10));
+  try {
+    const out = await cached(
+      `gifrel|${id}|${type}|${page}`,
+      30 * 60_000,
+      6 * 60 * 60_000,
+      async () => {
+        const one = toGif(((await redgifs(`gifs/${id}`)) as { gif?: unknown }).gif);
+        if (!one) return { gifs: [] as Gif[], more: false };
+        const tags = one.tags.slice(0, 4);
+        const pages = await Promise.allSettled(
+          tags.map((t) =>
+            redgifs(
+              `gifs/search?query=${encodeURIComponent(t)}&type=${type}&order=top28&count=40&page=${page}`,
+            ),
+          ),
+        );
+        const pool = pages
+          .flatMap((r) =>
+            r.status === "fulfilled" ? ((r.value as { gifs?: unknown[] }).gifs ?? []) : [],
+          )
+          .map(toGif)
+          .filter((g): g is Gif => !!g && (type === "i" ? g.kind === 2 : g.kind !== 2));
+        const ranked = rankByTags(one, pool).slice(0, 30);
+        const ok = await Promise.all(ranked.map((g) => gifSafe(g).catch(() => false)));
+        return {
+          gifs: ranked.filter((_, i) => ok[i]).slice(0, 24),
+          more: pool.length > 0 && page < 10,
+        };
+      },
+    );
+    return json(out, 200, 600);
+  } catch (e) {
+    console.error("gif related", String(e));
+    return json({ error: "Related GIFs are unavailable right now." }, 502);
   }
 }
 
@@ -6413,6 +6488,8 @@ Deno.serve(async (req) => {
         return await photos(p);
       case "photo":
         return await photoOne(p);
+      case "gif_related":
+        return await gifRelated(p);
       case "gifs":
         return await gifs(p);
       case "gif":

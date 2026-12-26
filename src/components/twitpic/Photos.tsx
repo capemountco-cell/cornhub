@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CATEGORIES, fetchPhotos, photoTitle, type Photo } from "@/lib/twitpic/seo";
+import { CATEGORIES, fetchPhotos, photoTitle, type GifOrder, type Photo } from "@/lib/twitpic/seo";
 import { Spinner } from "./Spinner";
+import { SortChips } from "./RedgifsExtras";
 
 /** Photos as a grid of real pictures (with alt text, for Google Images), each linking to its page. */
 export function PhotoGrid({ photos }: { photos: Photo[] }) {
@@ -36,10 +37,13 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
  * nears the end, the next pages of the same search, endlessly while RedGIFs has more.
  */
 export function PhotoFeed({ q, first, next }: { q: string; first: Photo[]; next: number }) {
+  // Trending (the page's first photos lead) or another sort, from its first page.
+  const [order, setOrder] = useState<GifOrder>("trending");
+  const sorted = order !== "trending";
   const more = useInfiniteQuery({
-    queryKey: ["photos-more", q, next],
-    queryFn: ({ pageParam }) => fetchPhotos(q, pageParam),
-    initialPageParam: next,
+    queryKey: ["photos-more", q, next, order],
+    queryFn: ({ pageParam }) => fetchPhotos(q, pageParam, order),
+    initialPageParam: sorted ? 1 : next,
     getNextPageParam: (last, _all, page) => (last.more && page < 50 ? page + 1 : undefined),
     staleTime: 10 * 60_000,
     retry: 1,
@@ -57,11 +61,13 @@ export function PhotoFeed({ q, first, next }: { q: string; first: Photo[]; next:
     return () => io.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const seen = new Set<string>();
-  const photos = [...first, ...(more.data?.pages ?? []).flatMap((pg) => pg.photos)].filter(
-    (p) => !seen.has(p.id) && !!seen.add(p.id),
-  );
+  const photos = [
+    ...(sorted ? [] : first),
+    ...(more.data?.pages ?? []).flatMap((pg) => pg.photos),
+  ].filter((p) => !seen.has(p.id) && !!seen.add(p.id));
   return (
     <>
+      <SortChips value={order} onChange={setOrder} />
       <PhotoGrid photos={photos} />
       <div ref={end} className="grid min-h-16 place-items-center py-6">
         {(more.isPending || isFetchingNextPage) && <Spinner label="Loading more photos" />}

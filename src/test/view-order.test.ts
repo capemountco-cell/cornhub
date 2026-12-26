@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inViewOrder, inWindow } from "@/lib/twitpic/mix";
+import { gifFitsPairing } from "@/lib/twitpic/gifPairing";
 
 const v = (id: string, source: string, views: number) => ({ id, source, views });
 
@@ -49,5 +50,15 @@ describe("inWindow", () => {
   it("falls back to the whole list in order when too few are that new", () => {
     const list = [v("a", "2026-12-01 00:00:00", 5, 0.9), v("b", "2026-12-26 01:00:00", 9, 0.5)];
     expect(inWindow(list, 24, "rating", now).map((x) => x.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("gifFitsPairing", () => {
+  it("keeps straight GIFs with a woman in them, not solo male or untagged ones", () => {
+    expect(gifFitsPairing(["Amateur", "Big Tits"], "straight")).toBe(true);
+    expect(gifFitsPairing(["Cock", "Fat Cock"], "straight")).toBe(false);
+    expect(gifFitsPairing([], "straight")).toBe(false);
+    expect(gifFitsPairing(["Gay", "Ass"], "straight")).toBe(false);
+    expect(gifFitsPairing(["Cock"], "gay")).toBe(true);
   });
 });
