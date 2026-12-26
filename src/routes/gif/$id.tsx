@@ -120,7 +120,9 @@ function GifPage() {
           <section className="mt-8">
             <RuledHeading>More like this</RuledHeading>
             <GifGrid gifs={more.shown} />
-            {more.canMore && <LoadMore onClick={more.more} loading={more.loading} />}
+            {more.canMore && (
+              <LoadMore label="Load more GIFs" onClick={more.more} loading={more.loading} />
+            )}
           </section>
         )}
         <Explore />

@@ -111,7 +111,9 @@ function PhotoPage() {
           <section className="mt-8">
             <RuledHeading>More like this</RuledHeading>
             <PhotoGrid photos={more.shown} />
-            {more.canMore && <LoadMore onClick={more.more} loading={more.loading} />}
+            {more.canMore && (
+              <LoadMore label="Load more photos" onClick={more.more} loading={more.loading} />
+            )}
           </section>
         )}
         <Explore />

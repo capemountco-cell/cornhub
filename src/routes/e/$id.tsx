@@ -25,6 +25,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { fetchFullRelated } from "@/lib/twitpic/api";
 import { withoutRepeats } from "@/lib/twitpic/mix";
+import { LoadMore } from "@/components/twitpic/RedgifsExtras";
 import { track } from "@/lib/twitpic/taste";
 import { rememberFull, rememberedFull } from "@/lib/twitpic/fullMemory";
 import { contentParams, readSettings } from "@/lib/twitpic/settings";
@@ -219,16 +220,11 @@ function FullWatchPage() {
           <div className="animate-in fade-in duration-700">
             <FullSection heading="Videos you might like" videos={related.slice(0, count)} divider />
             {canMore && (
-              <div className="mt-6 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setCount((c) => c + 12)}
-                  disabled={picked.isFetchingNextPage && related.length <= count}
-                  className="min-h-11 rounded-full bg-surface px-6 text-[15px] font-semibold hover:bg-secondary disabled:opacity-60"
-                >
-                  {picked.isFetchingNextPage && related.length <= count ? "Loading…" : "Load more"}
-                </button>
-              </div>
+              <LoadMore
+                label="Load more videos"
+                onClick={() => setCount((c) => c + 12)}
+                loading={picked.isFetchingNextPage && related.length <= count}
+              />
             )}
           </div>
         ) : (
