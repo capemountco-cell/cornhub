@@ -50,6 +50,7 @@ export function AppShell({
     <div className="min-h-dvh bg-background font-sans text-foreground">
       {!bare && (
         <header
+          data-header
           className={
             overlay
               ? "pointer-events-none fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-black/70 via-black/35 to-transparent pb-6 pt-[env(safe-area-inset-top)] md:pointer-events-auto md:sticky md:border-b md:border-line/60 md:bg-background/85 md:bg-none md:pb-0 md:pt-0 md:backdrop-blur-xl"
