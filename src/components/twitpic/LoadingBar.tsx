@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { busyNow, subscribe } from "./loadingBarStore";
 
 /**
- * A thin red bar along the very top of the screen, as a browser shows, while a page, a search or a
- * video loads (nothing covers the video meanwhile): it shows after 150 ms (instant pages show
+ * A thin red bar along the header's bottom line (the top of the screen on a page without one, such
+ * as For You), while a page, a search or a video loads (nothing covers the video meanwhile): it shows after 150 ms (instant pages show
  * none), creeps toward the end, shoots to 100% when ready and fades. `useLoadingBar` holds it on.
  */
 export function LoadingBar() {
@@ -22,6 +22,13 @@ export function LoadingBar() {
   const widthRef = useRef(0);
   widthRef.current = width;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Where the header's line is (measured each time the bar starts: the header can differ by page).
+  const [top, setTop] = useState(0);
+  const place = () => {
+    const header = document.querySelector("header[data-header]");
+    const bottom = header?.getBoundingClientRect().bottom ?? 0;
+    setTop(bottom > 0 ? Math.max(0, bottom - 2) : 0);
+  };
 
   useEffect(() => {
     const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
@@ -29,6 +36,7 @@ export function LoadingBar() {
     timers.current = [];
     if (busy) {
       later(() => {
+        place();
         setShown(true);
         setWidth(20);
       }, 150);
@@ -45,7 +53,8 @@ export function LoadingBar() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[80] h-[3px] overflow-hidden"
+      className="pointer-events-none fixed inset-x-0 z-[80] h-[3px] overflow-hidden"
+      style={{ top }}
     >
       <div
         className="h-full rounded-r-full bg-primary shadow-[0_0_10px_var(--primary),0_0_4px_var(--primary)]"
