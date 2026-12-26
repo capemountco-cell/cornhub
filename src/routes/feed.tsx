@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/twitpic/AppShell";
 import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
+import { markShownFull, shownFull } from "@/lib/twitpic/shownFull";
+import { withoutRepeats } from "@/lib/twitpic/mix";
 import { FullLike, FullPlayer, FullThumb } from "@/components/twitpic/SeoPage";
 import { hdThumb, useFullShape } from "@/lib/twitpic/fullShape";
 import { PanicButton } from "@/components/twitpic/Panic";
@@ -103,6 +105,8 @@ function Feed() {
   // Full-length videos, loaded a page at a time as the feed grows (never the same one twice).
   const [full, setFull] = useState<FullVideo[]>([]);
   const fullPage = useRef(0);
+  // Where this visit starts in the For You lists (a different page each time).
+  const fullStart = useRef(Math.floor(Math.random() * 8));
   const fullBusy = useRef(false);
   // Set once full videos can't be had (an error, or no more): videos from X fill in after them.
   const [fullOut, setFullOut] = useState(false);
@@ -114,6 +118,11 @@ function Feed() {
   // The slide on screen, and the feed's own video at or before it (what paging and the saved
   // list go by). On a full video no own video plays.
   const [slide, setSlide] = useState(0);
+  // A full video once on screen isn't shown again on a later visit.
+  useEffect(() => {
+    const cur = slides[slide];
+    if (cur?.kind === "full") markShownFull(cur.video.id);
+  }, [slides, slide]);
   const slideRef = useRef(0);
   slideRef.current = slide;
   const active =
@@ -204,14 +213,20 @@ function Feed() {
       return;
     }
     fullBusy.current = true;
-    fetchFullForYou(fullPage.current + 1)
+    // Each visit starts somewhere else in the lists, and leaves out what this device was shown.
+    fetchFullForYou(Math.min(50, fullPage.current + 1 + fullStart.current))
       .then((r) => {
         fullPage.current += 1;
-        if (!r.more) fullPage.current = 50;
-        setFull((cur) => {
-          const seen = new Set(cur.map((v) => v.id));
-          return [...cur, ...r.videos.filter((v) => !seen.has(v.id))];
-        });
+        if (!r.more || fullPage.current + fullStart.current >= 50) fullPage.current = 50;
+        const before = shownFull();
+        // Not what's already in the feed, nor the same video uploaded again.
+        setFull((cur) => [
+          ...cur,
+          ...withoutRepeats(
+            r.videos.filter((v) => !before.has(v.id)),
+            cur,
+          ),
+        ]);
       })
       .catch(() => {
         fullPage.current = 50;
@@ -446,11 +461,6 @@ function FullSlide({
   const tall = shape != null && shape < 1.2;
   const box = tall ? shape : 16 / 9;
   const big = tall;
-  // Posters drawn at the box's size (a sharp picture rather than a blown-up thumbnail), unless one
-  // fails to load. Only once the shape is known, so the frame is cut to the right shape.
-  const [hdFailed, setHdFailed] = useState(false);
-  const known = !hdFailed && shape !== undefined;
-  const poster = useMemo(() => (known ? { ...v, thumb: hdThumb(v, box) } : v), [v, known, box]);
   return (
     <section
       data-index={index}
@@ -473,14 +483,8 @@ function FullSlide({
           className={`relative w-full overflow-hidden rounded bg-black [transform:translateZ(0)] ${big ? "" : "aspect-video"}`}
           style={big ? { aspectRatio: String(box) } : undefined}
         >
-          <FullThumb
-            video={poster}
-            box={box}
-            fit={big ? "cover" : "contain"}
-            className="opacity-80"
-            imgProps={{ onError: () => setHdFailed(true) }}
-          />
-          {active && !panic && <FullPlayer video={poster} box={box} />}
+          {/* Just the player: no picture loaded first. */}
+          {active && !panic && <FullPlayer video={v} box={box} bare />}
         </div>
         <div className="flex items-center gap-2 px-4 pt-3">
           <div className="min-w-0 flex-1">

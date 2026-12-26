@@ -1,3 +1,6 @@
+import type { FullVideo } from "./api";
+import { sameScene, sameTitle } from "../../../backend/twitpic-api/parse.ts";
+
 /**
  * Lists mix full-length videos (Eporner, Pornhub: hundreds of thousands of them, free to show)
  * with the site's own videos from X (each costs API credits to find): a full video first, then
@@ -40,4 +43,47 @@ export function inViewOrder<F extends { id: string; views: number; source: strin
   for (const v of last) least.set(v.source, Math.min(least.get(v.source) ?? Infinity, v.views));
   const bar = Math.max(...least.values());
   return all.filter((v) => v.views >= bar);
+}
+
+/**
+ * The videos added in the last `hours`, best first by `by` (views or rating). Too few in the window
+ * (a source that puts older videos in its weekly top): the whole list in that order instead.
+ */
+export function inWindow<F extends { id: string; added: string; views: number; rating?: number }>(
+  list: readonly F[],
+  hours: number,
+  by: "views" | "rating",
+  now = Date.now(),
+  least = 8,
+): F[] {
+  const seen = new Set<string>();
+  const all = list.filter((v) => !seen.has(v.id) && !!seen.add(v.id));
+  const score = (v: F) => (by === "views" ? v.views : (v.rating ?? 0));
+  all.sort((a, b) => score(b) - score(a));
+  const since = now - hours * 3_600_000;
+  const recent = all.filter((v) => {
+    const t = Date.parse(v.added.replace(" ", "T") + (v.added.includes("Z") ? "" : "Z"));
+    return Number.isFinite(t) && t >= since;
+  });
+  return recent.length >= least ? recent : all;
+}
+
+/**
+ * The list without repeats: a video once, and one copy of a video uploaded twice (near the same
+ * title, or the same scene under another title).
+ */
+export function withoutRepeats(
+  list: readonly FullVideo[],
+  before: readonly FullVideo[] = [],
+): FullVideo[] {
+  const kept: FullVideo[] = [];
+  const ids = new Set(before.map((v) => v.id));
+  for (const v of list) {
+    if (ids.has(v.id)) continue;
+    const dupe = (o: FullVideo) => sameTitle(o.title, v.title) || sameScene(o, v);
+    if (kept.some(dupe) || before.some(dupe)) continue;
+    ids.add(v.id);
+    kept.push(v);
+  }
+  return kept;
 }

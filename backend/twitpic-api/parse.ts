@@ -4314,6 +4314,8 @@ const TRAITS: [string, RegExp][] = [
   ["milf", /\b(milf|milfs|cougar|stepmom|step mom|stepmother)\b/],
   ["animated", /\b(hentai|cartoon|anime|animated|animation|3d)\b/],
   ["interracial", /\b(interracial|bbc|big black cock)\b/],
+  // A compilation is like other compilations, not like one scene.
+  ["compilation", /\b(compilation|compilations|cumpilation|pmv|best of)\b/],
 ];
 
 /** The traits that say who is in a video. */
@@ -4338,6 +4340,7 @@ const TRAIT_WORD: Record<string, string> = {
   milf: "milf",
   animated: "hentai",
   interracial: "interracial",
+  compilation: "compilation",
 };
 
 /**
@@ -4395,6 +4398,36 @@ export function relatedQueries(seed: FullVideo, seen: string[]): string[] {
     [...traits.slice(0, 1), ...look.slice(0, 2)].join(" "),
   ].map((q) => q.replace(/\s+/g, " ").trim().slice(0, 80));
   return [...new Set(qs.filter(Boolean))];
+}
+
+/**
+ * Performers named in a title, for sources that list none (Eporner's API): two words of the title
+ * that other videos found for it also have in their title or performers ("Asian Nymphomaniac Yasmina
+ * Khan" and "Yasmina Khan squirts…" give "yasmina khan").
+ */
+export function namesFromTitle(
+  title: string,
+  others: { id: string; title: string; performers?: string[] }[],
+  selfId = "",
+): string[] {
+  const words = cleanTerm(title).replace(/'/g, " ").split(" ").filter(Boolean);
+  const found: string[] = [];
+  for (let i = 0; i + 1 < words.length; i++) {
+    const a = words[i] ?? "";
+    const b = words[i + 1] ?? "";
+    if (a.length < 3 || b.length < 3 || /\d/.test(a + b)) continue;
+    const name = `${a} ${b}`;
+    if (RELATED_NOISE.test(name) || RELATED_COMMON.test(a) || RELATED_COMMON.test(b)) continue;
+    if (traitsOf({ title: name, keywords: [] }).size) continue;
+    const hits = others.filter(
+      (o) =>
+        o.id !== selfId &&
+        ((o.performers ?? []).some((n) => cleanTerm(n) === name) ||
+          ` ${cleanTerm(o.title).replace(/'/g, " ")} `.includes(` ${name} `)),
+    ).length;
+    if (hits >= 2 && !found.includes(name)) found.push(name);
+  }
+  return found.slice(0, 3);
 }
 
 /** Words in nearly every adult video's tags: no sign of a viewer's taste. */
@@ -4468,11 +4501,11 @@ export function rankRelated(
     // The same performer, and the same words in the title (the scene's story), count for a lot.
     // (Eporner names no performers in its listings: their name in the title counts.)
     const hay = ` ${cleanTerm(v.title)} `;
-    if (
+    // Someone who liked a performer wants more of them first, whatever else differs.
+    const samePerformer =
       (v.performers ?? []).some((n) => names.has(n)) ||
-      [...names].some((n) => hay.includes(` ${cleanTerm(n)} `))
-    )
-      s += 2.5;
+      [...names].some((n) => hay.includes(` ${cleanTerm(n)} `));
+    if (samePerformer) s += 4;
     s += boost.get(v.id) ?? 0;
     const shared = [...titleWordsOf(v.title)].filter((w) => seedWords.has(w)).length;
     s += Math.min(shared * 0.5, 2);
@@ -4489,7 +4522,8 @@ export function rankRelated(
     s += 0.2 * Math.log10(v.views + 1);
     // Those with more of the watched video's defining traits always come first (all of them, then
     // all but one…), so a mix like ebony and Latina still leads with ebony or Latina videos.
-    const tier = [...traits].filter((t) => has.has(t)).length;
+    // The same performer or series counts as one more trait in common.
+    const tier = [...traits].filter((t) => has.has(t)).length + (samePerformer ? 1 : 0);
     scored.set(v.id, { v, s: s + tier * 1000 });
   }
   const kept: FullVideo[] = [];
@@ -4545,35 +4579,45 @@ export function tasteTerms(taste: Map<string, number>, n: number): string[] {
     .filter(([f, w]) => w > 0.3 && f.startsWith("g:"))
     .map(([f, w]) => [categoryBySlug(f.slice(2))?.q ?? "", w] as const)
     .filter(([q]) => q);
-  return [
-    ...cats,
-    ...[...taste.entries()]
-      .filter(([f, w]) => w > 0.3 && /^[kvh]:/.test(f))
-      .map(
-        ([f, w]) =>
-          [
-            f
-              .slice(2)
-              .replace(/_/g, " ")
-              .replace(/^bigbooty$/, "big booty"),
-            w,
-          ] as const,
-      )
-      .filter(([t]) => t.length > 2 && !TASTE_NOISE.has(t) && !RELATED_NOISE.test(t))
-      // Only what reads as a taste in porn: an adult word, a defining trait, a body or setting word
-      // ("love", "subject", "pair-mf" say nothing to search on).
+  return (
+    [
+      ...cats,
+      ...[...taste.entries()]
+        .filter(([f, w]) => w > 0.3 && /^[kvh]:/.test(f))
+        .map(
+          ([f, w]) =>
+            [
+              f
+                .slice(2)
+                .replace(/_/g, " ")
+                .replace(/^bigbooty$/, "big booty"),
+              w,
+            ] as const,
+        )
+        .filter(([t]) => t.length > 2 && !TASTE_NOISE.has(t) && !RELATED_NOISE.test(t))
+        // Only what reads as a taste in porn: an adult word, a defining trait, a body or setting word
+        // ("love", "subject", "pair-mf" say nothing to search on).
+        .filter(
+          ([t]) =>
+            !/[^a-z ]/.test(t) &&
+            (adultSuggestion(t) ||
+              traitsOf({ title: t, keywords: [] }).size > 0 ||
+              TASTE_SEARCHABLE.test(t)),
+        ),
+    ]
+      .sort((a, b) => b[1] - a[1])
+      .map(([t]) => t)
+      .filter((t, i, all) => all.indexOf(t) === i)
+      // One search per defining trait ("asian", "japanese" and "jav" are all Asian), so one strong
+      // taste doesn't take over every search.
       .filter(
-        ([t]) =>
-          !/[^a-z ]/.test(t) &&
-          (adultSuggestion(t) ||
-            traitsOf({ title: t, keywords: [] }).size > 0 ||
-            TASTE_SEARCHABLE.test(t)),
-      ),
-  ]
-    .sort((a, b) => b[1] - a[1])
-    .map(([t]) => t)
-    .filter((t, i, all) => all.indexOf(t) === i)
-    .slice(0, n);
+        (
+          (used) => (t: string) =>
+            [...traitsOf({ title: t, keywords: [] })].every((x) => !used.has(x) && !!used.add(x))
+        )(new Set<string>()),
+      )
+      .slice(0, n)
+  );
 }
 
 /**

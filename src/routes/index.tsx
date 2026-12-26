@@ -1,5 +1,5 @@
 import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { everyOther, inViewOrder } from "@/lib/twitpic/mix";
+import { everyOther, inViewOrder, inWindow, withoutRepeats } from "@/lib/twitpic/mix";
 import { Spinner } from "@/components/twitpic/Spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -42,6 +42,9 @@ const RANGE_TITLES: Record<Range, string> = {
   "3d": "Top, last 3 days",
   "7d": "Top this week",
 };
+
+/** How far back each time range looks. */
+const RANGE_HOURS: Record<Range, number> = { live: 24 * 7, "24h": 24, "3d": 72, "7d": 24 * 7 };
 
 export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): { range?: Range; sort?: Sort } => ({
@@ -118,8 +121,11 @@ function Ranking() {
   // Full-length videos (Eporner, Pornhub) follow the sort: Most liked their best rated, Most viewed
   // their most watched; Trending on New (the default) their newest uploads, two before each video
   // from X, refreshed every few minutes, and on 24h/3d/7d the week's most watched.
-  const fullOrder: FullOrder =
-    sort === "likes"
+  // Most liked or Most viewed on 24h/3d/7d: the week's top, those added in that window, best first.
+  const ranked = range !== "live" && (sort === "likes" || sort === "views");
+  const fullOrder: FullOrder = ranked
+    ? "top-weekly"
+    : sort === "likes"
       ? "top-rated"
       : sort === "views"
         ? "most-popular"
@@ -139,7 +145,7 @@ function Ranking() {
   });
   // On 24h/3d/7d, what Xtube's own viewers watched most in that window comes first; the sources'
   // weekly top fills the rest.
-  const withOwnTop = range !== "live" && (sort === "trending" || sort === "views");
+  const withOwnTop = range !== "live" && sort === "trending";
   const ownTop = useQuery({
     queryKey: ["full-top", range, contentKey(content)],
     queryFn: ({ signal }) => fetchFullTop(range as "24h" | "3d" | "7d", signal),
@@ -152,15 +158,21 @@ function Ranking() {
     const own = withOwnTop ? (ownTop.data ?? []) : [];
     const pages = (full.data?.pages ?? []).map((pg) => pg.videos);
     // Most viewed is in order of views all the way down, across sources and pages.
-    const sources =
-      fullOrder === "most-popular" ? inViewOrder(pages, !!full.hasNextPage) : pages.flat();
-    return [...own, ...sources].filter(
-      (v) =>
-        (fullOrder !== "latest" || readableTitle(v.title) || v.views >= POPULAR_VIEWS) &&
-        !seen.has(v.id) &&
-        !!seen.add(v.id),
+    const sources = ranked
+      ? inWindow(pages.flat(), RANGE_HOURS[range], sort === "likes" ? "rating" : "views")
+      : fullOrder === "most-popular"
+        ? inViewOrder(pages, !!full.hasNextPage)
+        : pages.flat();
+    // One copy of a video uploaded twice (to two sites, or twice to one).
+    return withoutRepeats(
+      [...own, ...sources].filter(
+        (v) =>
+          (fullOrder !== "latest" || readableTitle(v.title) || v.views >= POPULAR_VIEWS) &&
+          !seen.has(v.id) &&
+          !!seen.add(v.id),
+      ),
     );
-  }, [full.data, full.hasNextPage, fullOrder, ownTop.data, withOwnTop]);
+  }, [full.data, full.hasNextPage, fullOrder, ownTop.data, withOwnTop, ranked, range, sort]);
   // A screenful of full videos before anything else.
   useEffect(() => {
     if (fullVideos.length < FULL_SCREEN && full.hasNextPage && !full.isFetchingNextPage)

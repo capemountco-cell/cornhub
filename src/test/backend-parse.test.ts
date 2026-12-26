@@ -42,6 +42,7 @@ import {
   relatedQueries,
   rankRelated,
   sameScene,
+  namesFromTitle,
   samePicture,
   isFullId,
   parseEvents,
@@ -1933,5 +1934,65 @@ describe("RedTube", () => {
         default_thumb: "https://ei-ph.rdtcdn.com/a.jpg",
       }),
     ).toBeNull();
+  });
+});
+
+describe("related for a video whose source lists no performers", () => {
+  const fv = (id: string, title: string, keywords: string[]) => ({
+    id,
+    source: "eporner" as const,
+    title,
+    keywords,
+    views: 1000,
+    lengthSec: 600,
+    length: "10:00",
+    thumb: "https://x/t.jpg",
+    embed: "https://www.eporner.com/embed/" + id + "/",
+    url: "https://www.eporner.com/video-" + id + "/",
+    added: "2025-01-01 00:00:00",
+  });
+  it("finds the performer in the title and puts her videos first", () => {
+    const seed = {
+      ...fv("28ZeZh8VI3U", "Asian Nymphomaniac Yasmina Khan", ["homemade", "asian"]),
+      lengthSec: 837,
+    };
+    const hers = [
+      { ...fv("rt-1", "Yasmina Khan squirts like crazy", ["big boobs"]), lengthSec: 1304 },
+      { ...fv("rt-2", "Danny D Fills up YASMINA KHAN", ["pov"]), lengthSec: 1033 },
+    ];
+    const other = { ...fv("rt-3", "Petite Asian With Big Titties", ["asian"]), lengthSec: 658 };
+    const names = namesFromTitle(seed.title, [...hers, other], seed.id);
+    expect(names).toEqual(["yasmina khan"]);
+    const ids = rankRelated({ ...seed, performers: names }, [other, ...hers], [], new Map()).map(
+      (v) => v.id,
+    );
+    expect(ids.slice(0, 2).sort()).toEqual(["rt-1", "rt-2"]);
+  });
+
+  it("puts compilations first for a compilation, its series' own first of all", () => {
+    const seed = {
+      ...fv("db-seed", "Dancing Bear Facial Compilation", ["facial", "compilation"]),
+      lengthSec: 1351,
+    };
+    const seriesComp = {
+      ...fv("db-1", "Dancing Bear Cumshot Compilation", ["facial"]),
+      lengthSec: 900,
+    };
+    const series = {
+      ...fv("db-2", "DANCING BEAR - Bachelorette Party", ["facial"]),
+      lengthSec: 700,
+    };
+    const otherComp = { ...fv("c-1", "Best Facial Compilation Ever", ["facial"]), lengthSec: 1500 };
+    const scene = { ...fv("s-1", "Hot facial in the kitchen", ["facial"]), lengthSec: 600 };
+    const names = namesFromTitle(seed.title, [seriesComp, series, otherComp, scene], seed.id);
+    expect(names).toEqual(["dancing bear"]);
+    const ids = rankRelated(
+      { ...seed, performers: names },
+      [scene, otherComp, series, seriesComp],
+      [],
+      new Map(),
+    ).map((v) => v.id);
+    expect(ids[0]).toBe("db-1");
+    expect(ids.indexOf("s-1")).toBe(3);
   });
 });

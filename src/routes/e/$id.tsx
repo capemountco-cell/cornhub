@@ -21,9 +21,10 @@ import {
   FullThumb,
 } from "@/components/twitpic/SeoPage";
 import { markUpstreamDown } from "@/lib/twitpic/upstream";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { fetchFullRelated } from "@/lib/twitpic/api";
+import { withoutRepeats } from "@/lib/twitpic/mix";
 import { track } from "@/lib/twitpic/taste";
 import { rememberFull, rememberedFull } from "@/lib/twitpic/fullMemory";
 import { contentParams, readSettings } from "@/lib/twitpic/settings";
@@ -147,16 +148,31 @@ function FullWatchPage() {
   const { video: v, related: firstRelated } = Route.useLoaderData();
   // In the browser, the related videos the AI and this viewer's taste pick replace the plain list
   // the page was served with (which search engines read).
-  const picked = useQuery({
+  const picked = useInfiniteQuery({
     queryKey: ["full-related", v?.id],
-    queryFn: ({ signal }) => fetchFullRelated(v!, signal),
+    queryFn: ({ signal, pageParam }) => fetchFullRelated(v!, signal, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last, all) =>
+      last.videos.length && all.length < 10 ? all.length + 1 : undefined,
     enabled: !!v,
     staleTime: 10 * 60_000,
   });
+  // Each video once, and one copy of a video uploaded twice (a later page can find some again).
+  const pickedAll = useMemo(() => {
+    return withoutRepeats((picked.data?.pages ?? []).flatMap((pg) => pg.videos));
+  }, [picked.data]);
   // Until the picks arrive, a skeleton (not the plain list, which then jumped to the picks); the
   // plain list only if they can't be had.
-  const failed = picked.isError || (picked.isSuccess && !picked.data.videos.length);
-  const related = picked.data?.videos.length ? picked.data.videos : failed ? firstRelated : null;
+  const failed = picked.isError || (picked.isSuccess && !pickedAll.length);
+  const related = pickedAll.length ? pickedAll : failed ? firstRelated : null;
+  // Twelve at a time: Load more shows the next twelve, fetching more when those run out.
+  const [count, setCount] = useState(12);
+  useEffect(() => setCount(12), [v?.id]);
+  useEffect(() => {
+    if (pickedAll.length < count && picked.hasNextPage && !picked.isFetchingNextPage)
+      void picked.fetchNextPage();
+  }, [count, pickedAll.length, picked]);
+  const canMore = !!related && (related.length > count || (!failed && !!picked.hasNextPage));
   // Staying on a full video's page counts as watching it: its tags teach this viewer's taste.
   useEffect(() => {
     if (!v) return;
@@ -201,7 +217,19 @@ function FullWatchPage() {
         {/* A skeleton while the picks are found, then they fade in. */}
         {related ? (
           <div className="animate-in fade-in duration-700">
-            <FullSection heading="Videos you might like" videos={related} divider />
+            <FullSection heading="Videos you might like" videos={related.slice(0, count)} divider />
+            {canMore && (
+              <div className="mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setCount((c) => c + 12)}
+                  disabled={picked.isFetchingNextPage && related.length <= count}
+                  className="min-h-11 rounded-full bg-surface px-6 text-[15px] font-semibold hover:bg-secondary disabled:opacity-60"
+                >
+                  {picked.isFetchingNextPage && related.length <= count ? "Loading…" : "Load more"}
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <FullSectionSkeleton heading="Videos you might like" />

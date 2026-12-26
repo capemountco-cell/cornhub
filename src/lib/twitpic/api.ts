@@ -328,9 +328,11 @@ export type FullOrder = "most-popular" | "latest" | "top-rated" | "top-weekly" |
 export async function fetchFullRelated(
   v: FullVideo,
   signal?: AbortSignal,
+  page = 1,
 ): Promise<{ videos: FullVideo[]; seen?: string[] }> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "full_related");
+  if (page > 1) u.searchParams.set("page", String(page));
   u.searchParams.set("id", v.id);
   // What the page shows of the video, for when its source can't be asked just now.
   u.searchParams.set("title", v.title.slice(0, 200));
@@ -342,7 +344,7 @@ export async function fetchFullRelated(
   const ph = new URL(u.toString());
   ph.searchParams.set("q", titleQuery(v.title) || v.keywords[0] || "");
   ph.searchParams.set("order", "relevant");
-  ph.searchParams.set("page", "1");
+  ph.searchParams.set("page", String(page));
   const [res, fromPornhub] = await Promise.all([
     fetch(u.toString(), {
       headers: { "X-Twitpic-Device": voterId() },
@@ -367,7 +369,7 @@ export async function fetchFullRelated(
         !sameScene(x, v) &&
         !picks.some((p) => p.id === x.id || sameScene(p, x)),
     )
-    .slice(0, 4);
+    .slice(0, 8);
   return { videos: withEvery(picks, extra, 2), ...(body.seen ? { seen: body.seen } : {}) };
 }
 

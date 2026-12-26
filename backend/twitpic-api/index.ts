@@ -54,6 +54,7 @@ import {
   interleaveFull,
   relatedTerms,
   relatedQueries,
+  namesFromTitle,
   rankRelated,
   samePicture,
   isFullId,
@@ -2150,6 +2151,8 @@ async function cover(p: URLSearchParams): Promise<Response> {
 async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> {
   if (p.get("adult") === "hide") return json({ videos: [] });
   const pair = parsePairing(p.get("pair"));
+  // Load more asks for the next page of each search (the source's own picks come with the first).
+  const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 10));
   try {
     // The page sends what it shows of the video, for when its source can't be asked just now
     // (Pornhub paused after refusing us): the picks then still follow the video.
@@ -2165,16 +2168,29 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
       fromSource,
     ]);
     // Eporner's API doesn't name performers: its page does.
-    const seed =
+    let seed =
       !found.performers?.length && src?.performers.length
         ? { ...found, performers: src.performers.slice(0, 4) }
         : found;
     const queries = relatedQueries(seed, seen);
     const [pages, picked] = await Promise.all([
-      Promise.allSettled(queries.map((q) => fullBoth(q, pair, "relevant", 1))),
-      sourcePicks(src, pair),
+      Promise.allSettled(queries.map((q) => fullBoth(q, pair, "relevant", page))),
+      page === 1 ? sourcePicks(src, pair) : Promise.resolve([] as FullVideo[]),
     ]);
     const pool = [...picked, ...pages.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
+    // Names in its title the videos found share (a performer the source doesn't list, a series like
+    // "Dancing Bear"), and more of theirs.
+    {
+      const listed = (seed.performers ?? []).map((n) => n.toLowerCase());
+      const names = namesFromTitle(seed.title, pool, seed.id).filter((n) => !listed.includes(n));
+      if (names.length) {
+        seed = { ...seed, performers: [...listed, ...names].slice(0, 6) };
+        const more = await Promise.allSettled(
+          names.slice(0, 2).map((n) => fullBoth(n, pair, "relevant", page)),
+        );
+        pool.push(...more.flatMap((r) => (r.status === "fulfilled" ? r.value : [])));
+      }
+    }
     // The source's own picks lead (its first ones most), and the same uploader's videos.
     const boost = new Map<string, number>();
     src?.related.forEach((v, i) => boost.set(v.id, Math.max(0.8, 2.5 - i * 0.1)));
@@ -2182,12 +2198,12 @@ async function fullRelated(req: Request, p: URLSearchParams): Promise<Response> 
     // Too few with the video's defining traits (Asian, BBW, ebony…): search for those too.
     if (pool.filter((v) => v.id !== seed.id && hasTraitsOf(seed, v)).length < 8) {
       const more = await Promise.allSettled(
-        traitQueries(seed, seen).map((q) => fullBoth(q, pair, "relevant", 1)),
+        traitQueries(seed, seen).map((q) => fullBoth(q, pair, "relevant", page)),
       );
       pool.push(...more.flatMap((r) => (r.status === "fulfilled" ? r.value : [])));
     }
-    const ranked = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 18, boost);
-    const videos = (await withoutSamePicture(seed, ranked)).slice(0, 12);
+    const ranked = rankRelated(seed, pool, relatedTerms(seed, seen), taste, 30, boost);
+    const videos = (await withoutSamePicture(seed, ranked)).slice(0, 24);
     // Personal (taste) answers aren't shared through caches.
     return json({ videos, seen, queries }, 200, device ? 0 : 300);
   } catch (e) {
@@ -2395,11 +2411,17 @@ async function fullForYou(req: Request, p: URLSearchParams): Promise<Response> {
   const page = Math.max(1, Math.min(Number(p.get("page")) || 1, 50));
   const device = deviceOf(req);
   const taste = device ? await tasteOf(device) : new Map<string, number>();
-  const likes = tasteTerms(taste, 4);
+  // Each page asks for some of the device's tastes (a few more than four, taking turns) and one of
+  // the lists in turn, so the pages bring different videos rather than the same top ones.
+  const all = tasteTerms(taste, 8);
+  const likes = all.length > 3 ? [0, 1, 2].map((i) => all[(page + i) % all.length]!) : all;
+  const lists: EpornerOrder[] = ["top-weekly", "most-popular", "top-rated", "latest"];
   try {
+    // Three of its tastes and two of the general lists, so For You isn't all one kind of video.
     const searches = [
-      ...likes.map((t) => fullBoth(t, pair, "relevant", page)),
-      fullBoth("", pair, "top-weekly", page),
+      ...likes.map((t) => fullBoth(t, pair, "relevant", Math.ceil(page / 2))),
+      fullBoth("", pair, lists[page % lists.length]!, page),
+      fullBoth("", pair, lists[(page + 1) % lists.length]!, page),
     ];
     const pages = await Promise.allSettled(searches);
     const pool = pages.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
