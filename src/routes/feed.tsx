@@ -502,14 +502,14 @@ function Feed() {
  * in it).
  */
 /**
- * A GIF from RedGIFs: its clip plays as soon as it's on screen, muted and looping, with no picture
- * first. (The page sends no referrer: RedGIFs refuses its clips to other sites' pages otherwise.)
+ * A GIF from RedGIFs: its picture with a play button; a tap plays the clip right there (muted,
+ * looping, never the phone's full-screen player), another pauses it. Nothing plays on its own.
+ * (The page sends no referrer: RedGIFs refuses its clips to other sites' pages otherwise.)
  */
 function GifSlide({
   gif: g,
   index,
   active,
-  near,
   onToggleChrome,
 }: {
   gif: Gif;
@@ -521,12 +521,17 @@ function GifSlide({
   const ref = useRef<HTMLVideoElement>(null);
   const clip = g.poster.replace(/-(poster|medium|mobile|large)\.jpg$/, "-mobile.mp4");
   const ratio = g.width && g.height ? g.width / g.height : 9 / 16;
+  const [playing, setPlaying] = useState(false);
+  // Swiped away: it stops (and starts from its picture when back).
+  useEffect(() => {
+    if (!active) setPlaying(false);
+  }, [active]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (active) void el.play().catch(() => {});
+    if (playing) void el.play().catch(() => setPlaying(false));
     else el.pause();
-  }, [active]);
+  }, [playing]);
   return (
     <section
       data-index={index}
@@ -539,25 +544,43 @@ function GifSlide({
         style={{ width: `min(100vw, calc((100dvh - 8rem) * ${ratio}))` }}
         onClick={(e) => e.target === e.currentTarget && onToggleChrome()}
       >
-        <div
-          className="relative w-full overflow-hidden rounded bg-black [transform:translateZ(0)]"
+        <button
+          type="button"
+          aria-label={playing ? "Pause" : "Play"}
+          onClick={() => setPlaying((p) => !p)}
+          className="relative block w-full overflow-hidden rounded bg-black [transform:translateZ(0)]"
           style={{ aspectRatio: String(ratio) }}
-          onClick={onToggleChrome}
         >
-          {near && (
+          <img
+            src={g.poster}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className={`absolute inset-0 size-full object-cover ${playing ? "opacity-0" : ""}`}
+          />
+          {playing && (
             <video
               ref={ref}
               src={clip}
               muted
               loop
               playsInline
-              autoPlay={active}
+              // Older iPhones open a video full screen without this.
+              {...{ "webkit-playsinline": "true" }}
+              disablePictureInPicture
               preload="auto"
               aria-label={gifTitle(g)}
-              className="absolute inset-0 size-full object-cover"
+              className="pointer-events-none absolute inset-0 size-full object-cover"
             />
           )}
-        </div>
+          {!playing && (
+            <span className="absolute inset-0 grid place-items-center">
+              <span className="grid size-16 place-items-center rounded-full bg-black/55 ring-1 ring-white/25 backdrop-blur-sm">
+                <Play className="ml-1 size-7 fill-white text-white" />
+              </span>
+            </span>
+          )}
+        </button>
         <div className="flex items-center gap-2 px-4 pt-3">
           <Link
             to="/gif/$id"
