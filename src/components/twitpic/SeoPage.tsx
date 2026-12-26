@@ -473,16 +473,19 @@ export function CategoryChips({ label, list }: { label: string; list: Category[]
 export function FullPlayer({
   video: v,
   box = 16 / 9,
+  bare = false,
 }: {
   video: FullVideo;
   /** The shape of the box it fills (an upright box for an upright video). */
   box?: number;
+  /** Only the source's player, shown at once: no poster of ours over it. */
+  bare?: boolean;
 }) {
   const [shown, setShown] = useState(false);
   // Eporner's player shows its own title bar and boxed play button until played. Ours goes over it
   // instead (its thumbnail, a plain play button) and lets the tap through to their video, which
   // starts it; once the tap lands in their player (the page loses focus to it), ours fades away.
-  const cover = v.source === "eporner";
+  const cover = !bare && v.source === "eporner";
   const [played, setPlayed] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   useLoadingBar(!shown);
@@ -525,7 +528,7 @@ export function FullPlayer({
         referrerPolicy="origin"
         // A beat after the page loads, for its player to paint.
         onLoad={() => setTimeout(() => setShown(true), 300)}
-        className={`absolute inset-0 size-full border-0 bg-black transition-opacity duration-300 ${shown || played ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 size-full border-0 bg-black transition-opacity duration-300 ${shown || played || bare ? "opacity-100" : "opacity-0"}`}
         // Until it plays, Eporner's player sits under our poster blown up about its centre, where
         // its play button is, so that button fills the whole box: a tap anywhere plays.
         style={
@@ -564,8 +567,9 @@ export function FullLike({ video, className = "" }: { video: FullVideo; classNam
         updateLibrary((l) => toggleSavedFull(l, video));
         track({ kind: liked ? "unlike" : "like", id: video.id });
       }}
-      className={`-mr-2 grid size-11 ${className} shrink-0 place-items-center rounded-full transition-colors active:scale-95 ${
-        liked ? "text-like" : "text-muted-foreground hover:text-foreground"
+      // Red once liked, whatever colour the page gives it otherwise.
+      className={`-mr-2 grid size-11 shrink-0 place-items-center rounded-full transition-colors active:scale-95 ${
+        liked ? "text-like" : className || "text-muted-foreground hover:text-foreground"
       }`}
     >
       <HeartIcon className="size-6" filled={liked} />

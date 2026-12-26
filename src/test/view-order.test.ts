@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inViewOrder } from "@/lib/twitpic/mix";
+import { inViewOrder, inWindow } from "@/lib/twitpic/mix";
 
 const v = (id: string, source: string, views: number) => ({ id, source, views });
 
@@ -26,5 +26,28 @@ describe("inViewOrder", () => {
     const page1 = [v("e1", "eporner", 5e6), v("p1", "pornhub", 90e6)];
     const page2 = [v("e2", "eporner", 4e6)];
     expect(inViewOrder([page1, page2], true).map((x) => x.id)).toEqual(["p1", "e1", "e2"]);
+  });
+});
+
+describe("inWindow", () => {
+  const now = Date.parse("2026-12-26T12:00:00Z");
+  const v = (id: string, added: string, views: number, rating = 0.8) => ({
+    id,
+    added,
+    views,
+    rating,
+  });
+  it("keeps what was added in the window, most viewed first", () => {
+    const list = [
+      v("old", "2026-12-01 00:00:00", 9_000_000),
+      ...Array.from({ length: 8 }, (_, i) => v(`n${i}`, "2026-12-26 01:00:00", 1000 * (i + 1))),
+    ];
+    const out = inWindow(list, 24, "views", now);
+    expect(out.map((x) => x.id)).not.toContain("old");
+    expect(out[0]!.id).toBe("n7");
+  });
+  it("falls back to the whole list in order when too few are that new", () => {
+    const list = [v("a", "2026-12-01 00:00:00", 5, 0.9), v("b", "2026-12-26 01:00:00", 9, 0.5)];
+    expect(inWindow(list, 24, "rating", now).map((x) => x.id)).toEqual(["a", "b"]);
   });
 });
