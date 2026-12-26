@@ -2507,7 +2507,8 @@ function toGif(g: unknown): Gif | null {
 }
 
 /** Celebrity GIFs are fakes of real people who never agreed to them: never shown. */
-const FAKE_PEOPLE = /\b(celeb|celebs|celebrity|celebrities|deepfakes?|fakes?|face ?swap|faceswap)\b/i;
+const FAKE_PEOPLE =
+  /\b(celeb|celebs|celebrity|celebrities|deepfakes?|fakes?|face ?swap|faceswap)\b/i;
 
 /**
  * A GIF shows only once its picture passes the same check as full videos (no one under age), and
