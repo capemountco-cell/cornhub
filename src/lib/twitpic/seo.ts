@@ -560,6 +560,31 @@ export function fullItemList(name: string, path: string, videos: FullVideo[]) {
 
 // ---- GIFs (RedGIFs) ----
 
+/** How a list of GIFs or photos is sorted: trending, the week's or month's top, all-time, newest. */
+export type GifOrder = "trending" | "top7" | "top28" | "top" | "latest";
+export const GIF_ORDERS: { value: GifOrder; label: string }[] = [
+  { value: "trending", label: "Trending" },
+  { value: "top7", label: "Top this week" },
+  { value: "top28", label: "Top this month" },
+  { value: "top", label: "All time" },
+  { value: "latest", label: "Newest" },
+];
+
+/** GIFs (kind "g") or photos ("i") like one, by the tags they share, a page at a time. */
+export async function fetchRedgifsRelated(
+  id: string,
+  kind: "g" | "i",
+  page = 1,
+): Promise<{ gifs: Gif[]; more: boolean }> {
+  const u = new URL(API_BASE);
+  u.searchParams.set("action", "gif_related");
+  u.searchParams.set("id", id);
+  u.searchParams.set("kind", kind);
+  u.searchParams.set("page", String(page));
+  u.searchParams.set("adult", "show");
+  return await getJSON<{ gifs: Gif[]; more: boolean }>(u.toString());
+}
+
 export type Gif = {
   id: string;
   poster: string;
@@ -574,10 +599,15 @@ export type Gif = {
 };
 
 /** Trending GIFs for a search (a category's words; empty for all), each checked by the backend. */
-export async function fetchGifs(q: string, page = 1): Promise<{ gifs: Gif[]; more: boolean }> {
+export async function fetchGifs(
+  q: string,
+  page = 1,
+  order: GifOrder = "trending",
+): Promise<{ gifs: Gif[]; more: boolean }> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "gifs");
   if (q) u.searchParams.set("q", q);
+  if (order !== "trending") u.searchParams.set("order", order);
   u.searchParams.set("page", String(page));
   u.searchParams.set("adult", "show");
   return await getJSON<{ gifs: Gif[]; more: boolean }>(u.toString());
@@ -609,10 +639,12 @@ export type Photo = Gif;
 export async function fetchPhotos(
   q: string,
   page = 1,
+  order: GifOrder = "trending",
 ): Promise<{ photos: Photo[]; more: boolean }> {
   const u = new URL(API_BASE);
   u.searchParams.set("action", "photos");
   if (q) u.searchParams.set("q", q);
+  if (order !== "trending") u.searchParams.set("order", order);
   u.searchParams.set("page", String(page));
   u.searchParams.set("adult", "show");
   return await getJSON<{ photos: Photo[]; more: boolean }>(u.toString());

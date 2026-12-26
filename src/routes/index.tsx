@@ -13,6 +13,7 @@ import { fetchFeed, fetchFull, fetchFullTop, type FullOrder } from "@/lib/twitpi
 import { readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 import { SortMenu } from "@/components/twitpic/SortMenu";
 import { contentKey, updateSettings, useSettings } from "@/lib/twitpic/settings";
+import { PortraitGifs } from "@/components/twitpic/Gifs";
 import { RANGE_OPTIONS, isTall, type FeedPage, type Range, type Sort } from "@/lib/twitpic/types";
 import { Explore, FullTile } from "@/components/twitpic/SeoPage";
 import { canonical, jsonLd, webSite } from "@/lib/twitpic/seo";
@@ -248,7 +249,21 @@ function Ranking() {
           </div>
         </div>
 
-        {noFull && (q.isPending || full.isPending) ? (
+        {tallOnly ? (
+          // Portrait Only: upright GIFs from RedGIFs, sorted as the page is.
+          <PortraitGifs
+            pairing={pairing}
+            order={
+              range !== "live" && sort !== "latest"
+                ? "top7"
+                : sort === "views" || sort === "likes"
+                  ? "top"
+                  : sort === "latest"
+                    ? "latest"
+                    : "trending"
+            }
+          />
+        ) : noFull && (q.isPending || full.isPending) ? (
           <div className="grid min-h-[60vh] place-items-center">
             <Spinner size={40} label="Loading videos" />
           </div>

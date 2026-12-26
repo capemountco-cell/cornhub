@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { gifFitsPairing } from "@/lib/twitpic/gifPairing";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CATEGORIES, fetchGifs, gifTitle, type Gif } from "@/lib/twitpic/seo";
+import { CATEGORIES, fetchGifs, gifTitle, type GifOrder, type Gif } from "@/lib/twitpic/seo";
 import { Spinner } from "./Spinner";
+import { SortChips } from "./RedgifsExtras";
 
 /** GIFs as a grid of their pictures, each linking to its page. */
 export function GifGrid({ gifs }: { gifs: Gif[] }) {
@@ -27,10 +29,13 @@ export function GifGrid({ gifs }: { gifs: Gif[] }) {
  * the end, the next pages of the same search, endlessly while RedGIFs has more.
  */
 export function GifFeed({ q, first, next }: { q: string; first: Gif[]; next: number }) {
+  // Trending (the page's first GIFs lead) or another sort, from its first page.
+  const [order, setOrder] = useState<GifOrder>("trending");
+  const sorted = order !== "trending";
   const more = useInfiniteQuery({
-    queryKey: ["gifs-more", q, next],
-    queryFn: ({ pageParam }) => fetchGifs(q, pageParam),
-    initialPageParam: next,
+    queryKey: ["gifs-more", q, next, order],
+    queryFn: ({ pageParam }) => fetchGifs(q, pageParam, order),
+    initialPageParam: sorted ? 1 : next,
     getNextPageParam: (last, _all, page) => (last.more && page < 50 ? page + 1 : undefined),
     staleTime: 10 * 60_000,
     retry: 1,
@@ -48,11 +53,13 @@ export function GifFeed({ q, first, next }: { q: string; first: Gif[]; next: num
     return () => io.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const seen = new Set<string>();
-  const gifs = [...first, ...(more.data?.pages ?? []).flatMap((pg) => pg.gifs)].filter(
-    (g) => !seen.has(g.id) && !!seen.add(g.id),
-  );
+  const gifs = [
+    ...(sorted ? [] : first),
+    ...(more.data?.pages ?? []).flatMap((pg) => pg.gifs),
+  ].filter((g) => !seen.has(g.id) && !!seen.add(g.id));
   return (
     <>
+      <SortChips value={order} onChange={setOrder} />
       <GifGrid gifs={gifs} />
       <div ref={end} className="grid min-h-16 place-items-center py-6">
         {(more.isPending || isFetchingNextPage) && <Spinner label="Loading more GIFs" />}
@@ -146,5 +153,52 @@ function GifThumb({ gif: g }: { gif: Gif }) {
       onLoad={check}
       className={box}
     />
+  );
+}
+
+/**
+ * "Portrait Only" on the home page: upright GIFs from RedGIFs (as on /gifs) in place of the videos,
+ * which are nearly all widescreen. Sorted as the page is, endlessly while RedGIFs has more.
+ */
+export function PortraitGifs({ order, pairing }: { order: GifOrder; pairing: string }) {
+  const q = pairing === "gay" ? "gay" : pairing === "lesbian" ? "lesbian" : "";
+  const more = useInfiniteQuery({
+    queryKey: ["portrait-gifs", q, order],
+    queryFn: ({ pageParam }) => fetchGifs(q, pageParam, order),
+    initialPageParam: 1,
+    getNextPageParam: (last, _all, page) => (last.more && page < 50 ? page + 1 : undefined),
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
+  const end = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = more;
+  const seen = new Set<string>();
+  const gifs = (more.data?.pages ?? [])
+    .flatMap((pg) => pg.gifs)
+    .filter(
+      (g) =>
+        g.width > 0 &&
+        g.height >= g.width * 0.95 &&
+        gifFitsPairing(g.tags, pairing) &&
+        !seen.has(g.id) &&
+        !!seen.add(g.id),
+    );
+  useEffect(() => {
+    const el = end.current;
+    if (!el || !hasNextPage) return;
+    const io = new IntersectionObserver(
+      (es) => es[0]?.isIntersecting && !isFetchingNextPage && void fetchNextPage(),
+      { rootMargin: "1200px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, gifs.length]);
+  return (
+    <div className="max-md:px-2 max-md:pt-[calc(env(safe-area-inset-top)+7.5rem)] md:mt-4">
+      <GifGrid gifs={gifs} />
+      <div ref={end} className="grid min-h-16 place-items-center py-6">
+        {(more.isPending || isFetchingNextPage) && <Spinner label="Loading GIFs" />}
+      </div>
+    </div>
   );
 }
