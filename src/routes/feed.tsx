@@ -8,6 +8,7 @@ import { AuthorRow } from "@/components/twitpic/PlayerDialog";
 import { StatusMessage, ghostButton, pillButton } from "@/components/twitpic/StatusMessage";
 import { markShownFull, shownFull } from "@/lib/twitpic/shownFull";
 import { withoutRepeats } from "@/lib/twitpic/mix";
+import { fetchGifs, gifTitle, type Gif } from "@/lib/twitpic/seo";
 import { FullLike, FullPlayer, FullThumb } from "@/components/twitpic/SeoPage";
 import { hdThumb, useFullShape } from "@/lib/twitpic/fullShape";
 import { PanicButton } from "@/components/twitpic/Panic";
@@ -36,17 +37,43 @@ import { flushEvents, track, useWatchTracking } from "@/lib/twitpic/taste";
 import type { Video } from "@/lib/twitpic/types";
 import { dropSnapshot, readSnapshot, saveSnapshot } from "@/lib/twitpic/snapshot";
 
-/** A slide of the feed: one of its own videos (with its place in the list), or a full video. */
-type Slide = { kind: "own"; video: Video; own: number } | { kind: "full"; video: FullVideo };
+/** A slide of the feed: one of its own videos (with its place in the list), a full video or a GIF. */
+type Slide =
+  | { kind: "own"; video: Video; own: number }
+  | { kind: "full"; video: FullVideo }
+  | { kind: "gif"; gif: Gif };
 
 /**
- * The feed's slides: full videos only. Videos from X fill in only once full videos can't be had
- * (their source is down or has no more), after the full ones already shown.
+ * The feed's slides: full videos, with a GIF (upright clips, made for a phone) after every two.
+ * Videos from X fill in only once full videos can't be had (their source is down or has no more),
+ * after the full ones already shown.
  */
-function buildSlides(list: Video[], full: FullVideo[], fullOut: boolean): Slide[] {
-  const slides: Slide[] = full.map((video) => ({ kind: "full", video }));
+function buildSlides(list: Video[], full: FullVideo[], fullOut: boolean, gifs: Gif[]): Slide[] {
+  const slides: Slide[] = [];
+  let g = 0;
+  full.forEach((video, i) => {
+    slides.push({ kind: "full", video });
+    const gif = gifs[g];
+    if (i % 2 === 1 && gif) {
+      slides.push({ kind: "gif", gif });
+      g += 1;
+    }
+  });
   if (fullOut) list.forEach((video, own) => slides.push({ kind: "own", video, own }));
   return slides;
+}
+
+/** GIFs for the feed's pairing: upright or square ones, not one shown on an earlier visit. */
+const NOT_STRAIGHT = /\b(gay|twinks?|trans|shemale|tgirl|femboy|sissy|ladyboy|futa)\b/i;
+function feedGifs(list: Gif[], pairing: string): Gif[] {
+  const before = shownFull();
+  return list.filter(
+    (g) =>
+      g.width > 0 &&
+      g.height >= g.width * 0.95 &&
+      !before.has(`gif:${g.id}`) &&
+      (pairing !== "straight" || !g.tags.some((t) => NOT_STRAIGHT.test(t))),
+  );
 }
 
 /** Unreached For You videos older than this are not shown on the next visit. */
@@ -64,6 +91,8 @@ export const Route = createFileRoute("/feed")({
       },
       // Different for every viewer: nothing for a search engine to list.
       { name: "robots", content: "noindex, follow" },
+      // RedGIFs' clips play only for pages that send no referrer (players that need one say so).
+      { name: "referrer", content: "no-referrer" },
     ],
   }),
   component: Feed,
@@ -82,7 +111,8 @@ function Feed() {
   const busy = useRef(false);
   // Bumped when the content choice changes, so a page loaded for the old choice is dropped.
   const gen = useRef(0);
-  const content = contentKey(useSettings());
+  const settings = useSettings();
+  const content = contentKey(settings);
   const listRef = useRef<Video[]>([]);
   listRef.current = list;
   // Videos whose file wouldn't load (a deleted post, an expired link): dropped from the feed and
@@ -112,7 +142,11 @@ function Feed() {
   const [fullOut, setFullOut] = useState(false);
   // Bumped after each page of full videos, so one that brought nothing new asks for the next.
   const [fullTick, setFullTick] = useState(0);
-  const slides = useMemo(() => buildSlides(list, full, fullOut), [list, full, fullOut]);
+  // GIFs from RedGIFs (as on /gifs), a page at a time as the feed reaches them.
+  const [gifs, setGifs] = useState<Gif[]>([]);
+  const gifPage = useRef(0);
+  const gifBusy = useRef(false);
+  const slides = useMemo(() => buildSlides(list, full, fullOut, gifs), [list, full, fullOut, gifs]);
   const slidesRef = useRef<Slide[]>([]);
   slidesRef.current = slides;
   // The slide on screen, and the feed's own video at or before it (what paging and the saved
@@ -122,7 +156,29 @@ function Feed() {
   useEffect(() => {
     const cur = slides[slide];
     if (cur?.kind === "full") markShownFull(cur.video.id);
+    if (cur?.kind === "gif") markShownFull(`gif:${cur.gif.id}`);
   }, [slides, slide]);
+  // More GIFs while there are fewer than one for every two full videos (and a few to spare).
+  const pairing = settings.pairing;
+  useEffect(() => {
+    if (gifBusy.current || gifPage.current >= 20 || gifs.length >= full.length / 2 + 3) return;
+    gifBusy.current = true;
+    const q = pairing === "gay" ? "gay" : pairing === "lesbian" ? "lesbian" : "";
+    fetchGifs(q, gifPage.current + 1)
+      .then((r) => {
+        gifPage.current = r.more ? gifPage.current + 1 : 20;
+        setGifs((cur) => {
+          const ids = new Set(cur.map((g) => g.id));
+          return [...cur, ...feedGifs(r.gifs, pairing).filter((g) => !ids.has(g.id))];
+        });
+      })
+      .catch(() => {
+        gifPage.current = 20;
+      })
+      .finally(() => {
+        gifBusy.current = false;
+      });
+  }, [gifs.length, full.length, pairing]);
   const slideRef = useRef(0);
   slideRef.current = slide;
   const active =
@@ -399,7 +455,16 @@ function Feed() {
             className="no-scrollbar h-full snap-y snap-mandatory overflow-y-scroll"
           >
             {slides.map((s, i) =>
-              s.kind === "full" ? (
+              s.kind === "gif" ? (
+                <GifSlide
+                  key={`${i}:gif:${s.gif.id}`}
+                  gif={s.gif}
+                  index={i}
+                  active={i === slide}
+                  near={Math.abs(i - slide) <= 1}
+                  onToggleChrome={() => setChrome((c) => !c)}
+                />
+              ) : s.kind === "full" ? (
                 <FullSlide
                   key={`${i}:${s.video.id}`}
                   video={s.video}
@@ -437,6 +502,80 @@ function Feed() {
  * after a swipe. The space around the player is where a swipe goes on (a swipe on the player stays
  * in it).
  */
+/**
+ * A GIF from RedGIFs: its clip plays as soon as it's on screen, muted and looping, with no picture
+ * first. (The page sends no referrer: RedGIFs refuses its clips to other sites' pages otherwise.)
+ */
+function GifSlide({
+  gif: g,
+  index,
+  active,
+  near,
+  onToggleChrome,
+}: {
+  gif: Gif;
+  index: number;
+  active: boolean;
+  near: boolean;
+  onToggleChrome: () => void;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const clip = g.poster.replace(/-(poster|medium|mobile|large)\.jpg$/, "-mobile.mp4");
+  const ratio = g.width && g.height ? g.width / g.height : 9 / 16;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (active) void el.play().catch(() => {});
+    else el.pause();
+  }, [active]);
+  return (
+    <section
+      data-index={index}
+      aria-label={gifTitle(g)}
+      onClick={(e) => e.target === e.currentTarget && onToggleChrome()}
+      className="relative flex h-dvh snap-start snap-always flex-col items-center justify-center bg-black pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] pt-[max(0.75rem,env(safe-area-inset-top))]"
+    >
+      <div
+        className="max-w-full"
+        style={{ width: `min(100vw, calc((100dvh - 8rem) * ${ratio}))` }}
+        onClick={(e) => e.target === e.currentTarget && onToggleChrome()}
+      >
+        <div
+          className="relative w-full overflow-hidden rounded bg-black [transform:translateZ(0)]"
+          style={{ aspectRatio: String(ratio) }}
+          onClick={onToggleChrome}
+        >
+          {near && (
+            <video
+              ref={ref}
+              src={clip}
+              muted
+              loop
+              playsInline
+              autoPlay={active}
+              preload="auto"
+              aria-label={gifTitle(g)}
+              className="absolute inset-0 size-full object-cover"
+            />
+          )}
+        </div>
+        <div className="flex items-center gap-2 px-4 pt-3">
+          <Link
+            to="/gif/$id"
+            params={{ id: g.id }}
+            className="min-w-0 flex-1 text-[16px] font-bold leading-snug"
+          >
+            <span className="line-clamp-1">{gifTitle(g)}</span>
+            {g.user && (
+              <span className="block text-[13px] font-normal text-white/60">By {g.user}</span>
+            )}
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function FullSlide({
   video: v,
   index,
