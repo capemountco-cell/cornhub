@@ -1756,6 +1756,16 @@ describe("panic cover", () => {
     expect(coverCity(null).city).toBe("London");
   });
 
+  it("works out sunrise and sunset", async () => {
+    const { sunTimes } = await import("../../backend/twitpic-api/parse");
+    // Los Angeles, Dec 27: MET Norway gives 06:57 and 16:51 (UTC-8).
+    const t = sunTimes(34.0522, -118.2437, new Date("2026-12-27T20:00:00Z"))!;
+    const min = (iso: string) => new Date(iso).getUTCHours() * 60 + new Date(iso).getUTCMinutes();
+    expect(Math.abs(min(t.sunrise) - (14 * 60 + 57))).toBeLessThanOrEqual(3);
+    expect(Math.abs(min(t.sunset) - (24 * 60 + 51 - 24 * 60))).toBeLessThanOrEqual(3);
+    expect(sunTimes(78, 15, new Date("2026-12-27T12:00:00Z"))).toBeNull();
+  });
+
   it("reads MET Norway's forecast", async () => {
     const { parseMetWeather, coverCity, weatherWords } =
       await import("../../backend/twitpic-api/parse");
@@ -1776,6 +1786,44 @@ describe("panic cover", () => {
     expect(w.symbol).toBe("partlycloudy");
     expect(w.condition).toBe("Partly cloudy");
     expect(w.hours).toHaveLength(3);
+    expect(w.rain).toEqual({ amount: 0, unit: "in" });
+    const full = parseMetWeather(
+      {
+        properties: {
+          timeseries: [
+            {
+              time: "2026-12-27T22:00:00Z",
+              data: {
+                instant: {
+                  details: {
+                    air_temperature: 20,
+                    apparent_air_temperature: 18,
+                    wind_speed: 4,
+                    wind_from_direction: 200,
+                    relative_humidity: 32.4,
+                    ultraviolet_index_clear_sky: 1.6,
+                  },
+                },
+                next_1_hours: {
+                  summary: { symbol_code: "rain" },
+                  details: { precipitation_amount: 12.7 },
+                },
+              },
+            },
+            step(23, 19, "cloudy_night"),
+          ],
+        },
+      },
+      coverCity("America/Los_Angeles"),
+    )!;
+    expect(full).toMatchObject({
+      feels: 64,
+      wind: { speed: 9, unit: "mph", from: "S" },
+      humidity: 32,
+      uv: 2,
+      rain: { amount: 0.5, unit: "in" },
+    });
+    expect(full.hours[0]?.symbol).toBe("cloudy");
     expect(parseMetWeather({}, coverCity("Europe/London"))).toBeNull();
     expect(weatherWords("lightrainshowers")).toBe("Light rain showers");
     expect(weatherWords("heavysnowandthunder")).toBe("Heavy snow and thunder");

@@ -4753,8 +4753,62 @@ export type CoverWeather = {
   symbol: string;
   high: number;
   low: number;
-  hours: { time: string; temp: number }[];
+  hours: { time: string; temp: number; symbol?: string }[];
+  /** What it feels like (wind and humidity counted), in the same unit. */
+  feels?: number;
+  /** Wind: mph where Fahrenheit is used, km/h elsewhere, and the compass point it blows from. */
+  wind?: { speed: number; unit: "mph" | "km/h"; from: string };
+  humidity?: number;
+  /** The UV index under a clear sky, now. */
+  uv?: number;
+  /** Rain (or snow as water) expected over the next 24 hours: inches or millimetres. */
+  rain?: { amount: number; unit: "in" | "mm" };
+  /** Today's sunrise and sunset (ISO, UTC), absent where the sun doesn't rise or set. */
+  sunrise?: string;
+  sunset?: string;
 };
+
+const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
+/**
+ * Sunrise and sunset (UTC) on a day, by NOAA's solar formula: within a minute or two of the
+ * almanac, no service needed. Null for a day without one (polar day or night).
+ */
+export function sunTimes(
+  lat: number,
+  lon: number,
+  day: Date,
+): { sunrise: string; sunset: string } | null {
+  const rad = Math.PI / 180;
+  const start = Date.UTC(day.getUTCFullYear(), 0, 1);
+  const n = Math.floor(
+    (Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - start) / 86_400_000,
+  );
+  const g = ((2 * Math.PI) / 365) * n;
+  const eqTime =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(g) -
+      0.032077 * Math.sin(g) -
+      0.014615 * Math.cos(2 * g) -
+      0.040849 * Math.sin(2 * g));
+  const decl =
+    0.006918 -
+    0.399912 * Math.cos(g) +
+    0.070257 * Math.sin(g) -
+    0.006758 * Math.cos(2 * g) +
+    0.000907 * Math.sin(2 * g) -
+    0.002697 * Math.cos(3 * g) +
+    0.00148 * Math.sin(3 * g);
+  const cosH =
+    Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl)) -
+    Math.tan(lat * rad) * Math.tan(decl);
+  if (cosH < -1 || cosH > 1) return null;
+  const ha = Math.acos(cosH) / rad;
+  const midnight = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
+  const at = (min: number) => new Date(midnight + Math.round(min) * 60_000).toISOString();
+  return { sunrise: at(720 - 4 * (lon + ha) - eqTime), sunset: at(720 - 4 * (lon - ha) - eqTime) };
+}
 
 const WEATHER_WORDS: Record<string, string> = {
   clearsky: "Clear",
@@ -4783,9 +4837,24 @@ export function parseMetWeather(raw: unknown, place: CoverCity): CoverWeather | 
   type Step = {
     time?: string;
     data?: {
-      instant?: { details?: { air_temperature?: number } };
-      next_1_hours?: { summary?: { symbol_code?: string } };
-      next_6_hours?: { summary?: { symbol_code?: string } };
+      instant?: {
+        details?: {
+          air_temperature?: number;
+          apparent_air_temperature?: number;
+          wind_speed?: number;
+          wind_from_direction?: number;
+          relative_humidity?: number;
+          ultraviolet_index_clear_sky?: number;
+        };
+      };
+      next_1_hours?: {
+        summary?: { symbol_code?: string };
+        details?: { precipitation_amount?: number };
+      };
+      next_6_hours?: {
+        summary?: { symbol_code?: string };
+        details?: { precipitation_amount?: number };
+      };
     };
   };
   const conv = (c: number) => Math.round(place.fahrenheit ? c * 1.8 + 32 : c);
@@ -4795,11 +4864,20 @@ export function parseMetWeather(raw: unknown, place: CoverCity): CoverWeather | 
   const now = steps[0];
   if (!now) return null;
   const day = steps.slice(0, 24).map((s) => s.c);
-  const sym = (
-    now.s.data?.next_1_hours?.summary?.symbol_code ??
-    now.s.data?.next_6_hours?.summary?.symbol_code ??
-    "cloudy"
-  ).replace(/_(day|night|polartwilight)$/, "");
+  const symOf = (st: Step) =>
+    (
+      st.data?.next_1_hours?.summary?.symbol_code ?? st.data?.next_6_hours?.summary?.symbol_code
+    )?.replace(/_(day|night|polartwilight)$/, "");
+  const sym = symOf(now.s) ?? "cloudy";
+  const d = now.s.data?.instant?.details ?? {};
+  const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+  // Rain over the next 24 hours: hourly amounts while the forecast is hourly.
+  const hourly = steps.filter((st) => Date.parse(st.time) < Date.parse(now.time) + 24 * 3_600_000);
+  const mm = hourly.reduce(
+    (t, st) => t + (st.s.data?.next_1_hours?.details?.precipitation_amount ?? 0),
+    0,
+  );
+  const sun = sunTimes(place.lat, place.lon, new Date(now.time));
   return {
     city: place.city,
     unit: place.fahrenheit ? "F" : "C",
@@ -4808,7 +4886,28 @@ export function parseMetWeather(raw: unknown, place: CoverCity): CoverWeather | 
     symbol: sym,
     high: conv(Math.max(...day)),
     low: conv(Math.min(...day)),
-    hours: steps.slice(1, 6).map((s) => ({ time: s.time, temp: conv(s.c) })),
+    hours: steps.slice(1, 7).map((st) => {
+      const sy = symOf(st.s);
+      return { time: st.time, temp: conv(st.c), ...(sy ? { symbol: sy } : {}) };
+    }),
+    ...(num(d.apparent_air_temperature) ? { feels: conv(d.apparent_air_temperature) } : {}),
+    ...(num(d.wind_speed)
+      ? {
+          wind: {
+            speed: Math.round(d.wind_speed * (place.fahrenheit ? 2.237 : 3.6)),
+            unit: place.fahrenheit ? ("mph" as const) : ("km/h" as const),
+            from: COMPASS[Math.round(((d.wind_from_direction ?? 0) % 360) / 45) % 8]!,
+          },
+        }
+      : {}),
+    ...(num(d.relative_humidity) ? { humidity: Math.round(d.relative_humidity) } : {}),
+    ...(num(d.ultraviolet_index_clear_sky)
+      ? { uv: Math.round(d.ultraviolet_index_clear_sky) }
+      : {}),
+    rain: place.fahrenheit
+      ? { amount: Math.round((mm / 25.4) * 100) / 100, unit: "in" as const }
+      : { amount: Math.round(mm * 10) / 10, unit: "mm" as const },
+    ...(sun ?? {}),
   };
 }
 
