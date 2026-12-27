@@ -139,6 +139,11 @@ function accentOfToday(): string {
   return ACCENTS[day % ACCENTS.length]!;
 }
 
+/** A picture Wikimedia didn't send (it refuses bursts now and then) leaves no broken icon. */
+function hideBroken(e: { currentTarget: HTMLImageElement }) {
+  e.currentTarget.style.display = "none";
+}
+
 function greeting(): string {
   const h = new Date().getHours();
   return h < 5
@@ -225,6 +230,7 @@ export function PanicCover() {
                 src={t.image}
                 alt=""
                 referrerPolicy="no-referrer"
+                onError={hideBroken}
                 className="absolute inset-0 size-full object-cover"
               />
             )}
@@ -283,6 +289,7 @@ export function PanicCover() {
                     src={lead.image}
                     alt=""
                     referrerPolicy="no-referrer"
+                    onError={hideBroken}
                     className="h-64 w-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
@@ -313,6 +320,7 @@ export function PanicCover() {
                   src={news.picture.image}
                   alt=""
                   referrerPolicy="no-referrer"
+                  onError={hideBroken}
                   className="max-h-80 w-full object-cover"
                 />
                 {news.picture.text && (
@@ -332,6 +340,7 @@ export function PanicCover() {
                     src={news.featured.image}
                     alt=""
                     referrerPolicy="no-referrer"
+                    onError={hideBroken}
                     className="h-40 w-full object-cover"
                   />
                 )}
@@ -395,6 +404,7 @@ function Story({ s, accent }: { s: CoverStory; accent: string }) {
           src={s.image}
           alt=""
           referrerPolicy="no-referrer"
+          onError={hideBroken}
           className="size-[72px] shrink-0 rounded-[12px] object-cover"
         />
       )}
