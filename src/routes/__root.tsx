@@ -78,6 +78,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+const SITE_DESCRIPTION =
+  "Xtube (X Tube): free full-length porn videos in 80 categories, thousands of pornstars, GIFs and photos, plus top X creators. Ranked live, no sign-up. 18+ only.";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     // Google Analytics and Tag Manager. gtag() and the data layer always exist, so code that calls
@@ -101,9 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Xtube" },
       {
         name: "description",
-        content: ADULT_SITE
-          ? "Explicit videos from adult creators on X, ranked and refreshed live. 18+ only."
-          : "Trending videos on X, ranked and refreshed live.",
+        content: ADULT_SITE ? SITE_DESCRIPTION : "Trending videos on X, ranked and refreshed live.",
       },
       { name: "theme-color", content: "#000000" },
       // Dark from the first byte: the browser paints its canvas black before any stylesheet loads.
@@ -121,7 +122,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "Xtube" },
       {
         property: "og:description",
-        content: "Explicit videos from adult creators on X, ranked and refreshed live. 18+ only.",
+        content: SITE_DESCRIPTION,
       },
       { property: "og:type", content: "website" },
       // The site's name for link previews and Google's site name (with the home page's WebSite data).
