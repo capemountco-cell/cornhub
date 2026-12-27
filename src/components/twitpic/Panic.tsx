@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { fetchCover, type CoverWeather } from "@/lib/twitpic/api";
 import type { CoverStory } from "../../../backend/twitpic-api/parse.ts";
-import { closePanic, openPanic, usePanic } from "@/lib/twitpic/panic";
+import { closePanic, openPanic, storyIsFresh, usePanic } from "@/lib/twitpic/panic";
 
 /** The red panic button: one tap puts the news and weather cover over the site. */
 export function PanicButton({ className = "" }: { className?: string }) {
@@ -202,7 +202,48 @@ export function PanicCover() {
     month: "long",
     day: "numeric",
   });
-  const [lead, ...rest] = news?.stories ?? [];
+  // The news leads only while its newest story is under a day old; otherwise yesterday's most read
+  // (new every day) come first and the news follows as plain cards.
+  const stories = news?.stories ?? [];
+  const fresh = storyIsFresh(stories[0]?.date);
+  const [lead, ...rest] = stories;
+  const trending = news?.trending?.length ? (
+    <>
+      <Heading accent={accent}>Trending today</Heading>
+      <div
+        className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {news.trending.map((t, i) => (
+          <article
+            key={t.title}
+            onClick={closePanic}
+            className="relative h-44 w-36 shrink-0 snap-start overflow-hidden rounded-[18px] bg-[#1b1b22]"
+          >
+            {t.image && (
+              <img
+                src={t.image}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 size-full object-cover"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+            <span
+              className="absolute left-2.5 top-2.5 grid size-7 place-items-center rounded-full text-[13px] font-extrabold text-black"
+              style={{ background: accent }}
+            >
+              {i + 1}
+            </span>
+            <div className="absolute inset-x-0 bottom-0 p-2.5">
+              <h3 className="line-clamp-2 text-[14px] font-bold leading-tight">{t.title}</h3>
+              {t.text && <p className="mt-0.5 line-clamp-1 text-[11px] text-white/70">{t.text}</p>}
+            </div>
+          </article>
+        ))}
+      </div>
+    </>
+  ) : null;
   return (
     <div
       onClick={closePanic}
@@ -232,10 +273,11 @@ export function PanicCover() {
           {!q.data && (
             <div className="h-[220px] animate-pulse rounded-[22px] bg-[#1b1b22]" aria-hidden />
           )}
+          {!fresh && trending}
           {lead && (
             <>
               <Heading accent={accent}>In the news</Heading>
-              {lead.image ? (
+              {fresh && lead.image ? (
                 <article className="relative overflow-hidden rounded-[22px] bg-[#1b1b22]">
                   <img
                     src={lead.image}
@@ -262,47 +304,7 @@ export function PanicCover() {
               ))}
             </>
           )}
-          {news?.trending?.length ? (
-            <>
-              <Heading accent={accent}>Trending today</Heading>
-              <div
-                className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {news.trending.map((t, i) => (
-                  <article
-                    key={t.title}
-                    onClick={closePanic}
-                    className="relative h-44 w-36 shrink-0 snap-start overflow-hidden rounded-[18px] bg-[#1b1b22]"
-                  >
-                    {t.image && (
-                      <img
-                        src={t.image}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        className="absolute inset-0 size-full object-cover"
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-                    <span
-                      className="absolute left-2.5 top-2.5 grid size-7 place-items-center rounded-full text-[13px] font-extrabold text-black"
-                      style={{ background: accent }}
-                    >
-                      {i + 1}
-                    </span>
-                    <div className="absolute inset-x-0 bottom-0 p-2.5">
-                      <h3 className="line-clamp-2 text-[14px] font-bold leading-tight">
-                        {t.title}
-                      </h3>
-                      {t.text && (
-                        <p className="mt-0.5 line-clamp-1 text-[11px] text-white/70">{t.text}</p>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </>
-          ) : null}
+          {fresh && trending}
           {news?.picture && (
             <>
               <Heading accent={accent}>Picture of the day</Heading>
