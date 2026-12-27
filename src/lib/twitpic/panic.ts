@@ -53,3 +53,18 @@ export const usePanic = (): boolean =>
     () => open,
     () => false,
   );
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Whether a story's date ("Dec 22", the day Wikipedia's editors added it, in UTC) is within the
+ * last 24 hours. A date later in the year than today is last year's.
+ */
+export function storyIsFresh(date: string | undefined, now = new Date()): boolean {
+  const m = /^([A-Z][a-z]{2})[a-z]* (\d{1,2})$/.exec(date ?? "");
+  const month = m ? MONTHS.indexOf(m[1]!) : -1;
+  if (!m || month < 0) return false;
+  let at = Date.UTC(now.getUTCFullYear(), month, Number(m[2]));
+  if (at > now.getTime()) at = Date.UTC(now.getUTCFullYear() - 1, month, Number(m[2]));
+  return now.getTime() - at < 24 * 3_600_000;
+}

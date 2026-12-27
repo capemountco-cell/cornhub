@@ -62,3 +62,17 @@ describe("gifFitsPairing", () => {
     expect(gifFitsPairing(["Cock"], "gay")).toBe(true);
   });
 });
+
+describe("storyIsFresh", () => {
+  it("is true only for a story dated within the last 24 hours", async () => {
+    const { storyIsFresh } = await import("@/lib/twitpic/panic");
+    const now = new Date("2026-12-27T22:00:00Z");
+    expect(storyIsFresh("Dec 27", now)).toBe(true);
+    expect(storyIsFresh("Dec 26", now)).toBe(false);
+    expect(storyIsFresh("Dec 22", now)).toBe(false);
+    expect(storyIsFresh(undefined, now)).toBe(false);
+    // Just after the new year, a late-December story is last year's (old), not next December's.
+    expect(storyIsFresh("Dec 31", new Date("2027-01-01T05:00:00Z"))).toBe(false);
+    expect(storyIsFresh("Dec 31", new Date("2026-12-31T20:00:00Z"))).toBe(true);
+  });
+});
