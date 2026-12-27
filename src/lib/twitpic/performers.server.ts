@@ -89,3 +89,24 @@ export async function allPerformersWithNews(): Promise<Performer[]> {
   }
   return [...by.values()].sort((a, b) => b.videos - a.videos);
 }
+
+/**
+ * Performers whose name starts with what's typed (or has a word that does), for search
+ * autocomplete: a match from the start of the name first, then by how many videos they have.
+ * Pairs listed as one ("X And Y") are left out.
+ */
+export function performersMatching(q: string, limit = 4): string[] {
+  const t = q.toLowerCase().replace(/\s+/g, " ").trim();
+  if (t.length < 2) return [];
+  const hits: { name: string; videos: number; start: boolean }[] = [];
+  for (const p of allPerformers()) {
+    const n = p.name.toLowerCase();
+    if (/ and /.test(n)) continue;
+    const start = n.startsWith(t);
+    if (start || n.includes(` ${t}`)) hits.push({ name: p.name, videos: p.videos, start });
+  }
+  return hits
+    .sort((a, b) => Number(b.start) - Number(a.start) || b.videos - a.videos)
+    .slice(0, limit)
+    .map((h) => h.name);
+}
