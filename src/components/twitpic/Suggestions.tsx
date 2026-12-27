@@ -2,6 +2,27 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpLeft, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fetchSuggestions } from "@/lib/twitpic/api";
+import { suggestPerformers } from "@/lib/twitpic/performer";
+
+/**
+ * Performers' names that start with what's typed lead (Google's suggestions leave most of them
+ * out), then the rest: past searches, tags and Google's. Each once, eight at most.
+ */
+async function allSuggestions(q: string, signal?: AbortSignal): Promise<string[]> {
+  const [names, rest] = await Promise.all([
+    suggestPerformers({ data: q }).catch(() => [] as string[]),
+    fetchSuggestions(q, signal).catch(() => [] as string[]),
+  ]);
+  const seen = new Set<string>();
+  return [...names, ...rest]
+    .filter((s) => {
+      const k = s.toLowerCase().trim();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .slice(0, 8);
+}
 
 /** Autocomplete for what's typed, a beat after typing stops. Empty while nothing is typed. */
 export function useSuggestions(text: string, enabled = true): string[] {
@@ -12,7 +33,7 @@ export function useSuggestions(text: string, enabled = true): string[] {
   }, [text]);
   const res = useQuery({
     queryKey: ["suggest", q.toLowerCase()],
-    queryFn: ({ signal }) => fetchSuggestions(q, signal),
+    queryFn: ({ signal }) => allSuggestions(q, signal),
     enabled: enabled && q.length > 0,
     staleTime: 60 * 60_000,
     placeholderData: keepPreviousData,

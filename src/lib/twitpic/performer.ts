@@ -200,3 +200,11 @@ export const listPerformers = createServerFn({ method: "GET" })
       .sort((a, b) => a.name.localeCompare(b.name))
       .map(link);
   });
+
+/** Performer names for search autocomplete (from our own list of pornstars). */
+export const suggestPerformers = createServerFn({ method: "GET" })
+  .validator((q: string) => String(q).slice(0, 60))
+  .handler(async ({ data: q }): Promise<string[]> => {
+    const { performersMatching } = await import("./performers.server");
+    return performersMatching(q);
+  });
