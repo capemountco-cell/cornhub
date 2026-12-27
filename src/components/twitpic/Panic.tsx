@@ -35,7 +35,15 @@ export function PanicButton({ className = "" }: { className?: string }) {
   );
 }
 
-function WeatherIcon({ symbol }: { symbol: string }) {
+function WeatherIcon({
+  symbol,
+  className = "size-14",
+  night = false,
+}: {
+  symbol: string;
+  className?: string;
+  night?: boolean;
+}) {
   const rain = /rain|sleet|drizzle/.test(symbol);
   const snow = /snow/.test(symbol);
   const clear = /clearsky|fair/.test(symbol);
@@ -47,9 +55,11 @@ function WeatherIcon({ symbol }: { symbol: string }) {
       strokeWidth="1.6"
       strokeLinecap="round"
       aria-hidden="true"
-      className="size-14"
+      className={className}
     >
-      {clear ? (
+      {clear && night ? (
+        <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+      ) : clear ? (
         <>
           <circle cx="12" cy="12" r="4.5" />
           <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
@@ -91,42 +101,95 @@ function sky(symbol: string): string {
     : "from-[#2f8be6] via-[#2468c4] to-[#1a4a94]";
 }
 
+const clock = (iso: string) =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** Whether a time falls between today's sunset and the next sunrise. */
+function isNight(iso: string, w: CoverWeather): boolean {
+  const t = Date.parse(iso);
+  if (!w.sunrise || !w.sunset) return false;
+  const rise = Date.parse(w.sunrise);
+  const set = Date.parse(w.sunset);
+  return t >= set || t < rise;
+}
+
 function Weather({ w }: { w: CoverWeather }) {
+  const facts = [
+    w.feels !== undefined && { label: "Feels like", value: `${w.feels}°` },
+    w.wind && { label: "Wind", value: `${w.wind.speed} ${w.wind.unit} ${w.wind.from}` },
+    w.humidity !== undefined && { label: "Humidity", value: `${w.humidity}%` },
+    w.uv !== undefined && {
+      label: "UV",
+      value: `${w.uv} ${w.uv <= 2 ? "Low" : w.uv <= 5 ? "Moderate" : w.uv <= 7 ? "High" : "Very high"}`,
+    },
+  ].filter((f): f is { label: string; value: string } => !!f);
+  const sunLine = [
+    w.sunrise && `Sunrise ${clock(w.sunrise)}`,
+    w.sunset && `Sunset ${clock(w.sunset)}`,
+    w.rain && (w.rain.amount > 0 ? `Rain ${w.rain.amount} ${w.rain.unit} today` : "No rain today"),
+  ].filter(Boolean);
   return (
     <section
       aria-label="Weather"
-      className={`relative overflow-hidden rounded-[22px] bg-gradient-to-br ${sky(w.symbol)} p-5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.35)]`}
+      className={`relative overflow-hidden rounded-[20px] bg-gradient-to-br ${sky(w.symbol)} px-4 py-3.5 text-white shadow-[0_10px_28px_rgba(0,0,0,0.35)]`}
     >
-      <div className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full bg-white/10 blur-2xl" />
-      <div className="relative flex items-start justify-between">
-        <div>
-          <p className="flex items-center gap-1.5 text-[14px] font-semibold opacity-90">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-3.5">
+      <div className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-white/10 blur-2xl" />
+      <div className="relative flex items-center gap-3">
+        <WeatherIcon
+          symbol={w.symbol}
+          night={isNight(new Date().toISOString(), w)}
+          className="size-10 shrink-0"
+        />
+        <p className="text-[38px] font-light leading-none tracking-tight">
+          {w.temp}°<span className="align-top text-[16px]">{w.unit}</span>
+        </p>
+        <div className="min-w-0 flex-1 text-right">
+          <p className="flex items-center justify-end gap-1 truncate text-[13px] font-semibold opacity-90">
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+              className="size-3 shrink-0"
+            >
               <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
             </svg>
             {w.city}
           </p>
-          <p className="mt-1 text-[64px] font-extralight leading-none tracking-tight">
-            {w.temp}°<span className="align-top text-[22px] font-light">{w.unit}</span>
-          </p>
-          <p className="mt-2 text-[15px] font-medium">{w.condition}</p>
-          <p className="text-[13px] opacity-80">
-            H {w.high}° · L {w.low}°
+          <p className="truncate text-[13px] font-medium">
+            {w.condition}
+            <span className="opacity-75">
+              {" "}
+              · H {w.high}° L {w.low}°
+            </span>
           </p>
         </div>
-        <WeatherIcon symbol={w.symbol} />
       </div>
-      <div className="relative mt-5 grid grid-cols-5 gap-1.5 text-center text-[12px]">
-        {w.hours.map((h, i) => (
-          <div
-            key={h.time}
-            className={`flex flex-col gap-1 rounded-xl py-2 ${i === 0 ? "bg-white/20" : "bg-white/[0.08]"}`}
-          >
-            <span className="opacity-85">{i === 0 ? "Now" : hourLabel(h.time)}</span>
-            <span className="text-[15px] font-semibold">{h.temp}°</span>
+      {facts.length > 0 && (
+        <dl className="relative mt-2.5 grid grid-cols-4 gap-1.5 text-center">
+          {facts.map((f) => (
+            <div key={f.label} className="rounded-lg bg-white/[0.1] px-1 py-1">
+              <dt className="truncate text-[10px] uppercase tracking-wide opacity-75">{f.label}</dt>
+              <dd className="truncate text-[12px] font-semibold">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="relative mt-2.5 grid grid-cols-6 gap-1 text-center text-[11px]">
+        {w.hours.map((h) => (
+          <div key={h.time} className="flex flex-col items-center">
+            <span className="opacity-80">{hourLabel(h.time)}</span>
+            {h.symbol && (
+              <WeatherIcon symbol={h.symbol} night={isNight(h.time, w)} className="my-0.5 size-4" />
+            )}
+            <span className="text-[12px] font-semibold">{h.temp}°</span>
           </div>
         ))}
       </div>
+      {sunLine.length > 0 && (
+        <p className="relative mt-2.5 border-t border-white/15 pt-2 text-center text-[11px] opacity-85">
+          {sunLine.join(" · ")}
+        </p>
+      )}
     </section>
   );
 }
@@ -277,7 +340,7 @@ export function PanicCover() {
         <div className="flex flex-col gap-3 px-4">
           {weather && <Weather w={weather} />}
           {!q.data && (
-            <div className="h-[220px] animate-pulse rounded-[22px] bg-[#1b1b22]" aria-hidden />
+            <div className="h-[200px] animate-pulse rounded-[20px] bg-[#1b1b22]" aria-hidden />
           )}
           {!fresh && trending}
           {lead && (

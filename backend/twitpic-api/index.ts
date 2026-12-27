@@ -2121,9 +2121,9 @@ async function cover(p: URLSearchParams): Promise<Response> {
   const place = coverCity(p.get("tz"));
   const day = new Date().toISOString().slice(0, 10).replace(/-/g, "/");
   const [weather, news] = await Promise.allSettled([
-    cached(`cover-w|${place.city}|${place.fahrenheit}`, 900_000, 3_600_000, async () => {
+    cached(`cover-w2|${place.city}|${place.fahrenheit}`, 900_000, 3_600_000, async () => {
       const res = await fetch(
-        `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${place.lat.toFixed(4)}&lon=${place.lon.toFixed(4)}`,
+        `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${place.lat.toFixed(4)}&lon=${place.lon.toFixed(4)}`,
         { headers: { "User-Agent": COVER_UA }, signal: AbortSignal.timeout(8_000) },
       );
       if (!res.ok) throw new Error(`met ${res.status}`);
