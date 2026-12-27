@@ -57,7 +57,10 @@ export function AppShell({
               : "sticky top-0 z-30 border-b border-line/60 bg-background/85 backdrop-blur-xl"
           }
         >
-          <div className="pointer-events-auto mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4">
+          <div
+            data-header-row
+            className="pointer-events-auto mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4"
+          >
             <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
               {TABS.map(({ to, label, icon: Icon }) => (
                 <Link
