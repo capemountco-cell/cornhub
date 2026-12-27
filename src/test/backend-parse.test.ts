@@ -1793,13 +1793,31 @@ describe("panic cover", () => {
           ],
         },
         {
-          story: "A leader dies.",
+          story: "<!--Dec 22-->A leader dies.",
           links: [{ normalizedtitle: "Leader", thumbnail: { source: "https://x/leader.jpg" } }],
         },
       ],
       tfa: { normalizedtitle: "Topic", extract: "About it." },
       onthisday: [{ year: 1990, text: "Something happened." }, { text: "no year" }],
+      mostread: {
+        articles: [
+          { normalizedtitle: "Main Page" },
+          {
+            normalizedtitle: "A film",
+            description: "2026 film",
+            thumbnail: { source: "https://x/f.jpg" },
+          },
+        ],
+      },
+      image: {
+        description: { text: "<i>A painting</i>" },
+        thumbnail: { source: "https://x/p.jpg" },
+      },
     });
+    expect(n.stories[1]?.date).toBe("Dec 22");
+    expect(n.stories[1]?.text).toBe("A leader dies.");
+    expect(n.trending).toEqual([{ title: "A film", text: "2026 film", image: "https://x/f.jpg" }]);
+    expect(n.picture).toEqual({ text: "A painting", image: "https://x/p.jpg" });
     expect(n.stories[0]).toEqual({ text: "A quake hits & shakes.", title: "2026 quake" });
     expect(n.stories[1]?.image).toBe("https://x/leader.jpg");
     expect(n.featured).toEqual({ title: "Topic", text: "About it." });

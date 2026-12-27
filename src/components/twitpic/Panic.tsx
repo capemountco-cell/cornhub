@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { fetchCover, type CoverWeather } from "@/lib/twitpic/api";
+import type { CoverStory } from "../../../backend/twitpic-api/parse.ts";
 import { closePanic, openPanic, usePanic } from "@/lib/twitpic/panic";
 
 /** The red panic button: one tap puts the news and weather cover over the site. */
@@ -75,30 +76,97 @@ function WeatherIcon({ symbol }: { symbol: string }) {
 
 const hourLabel = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric" });
 
+/** The sky behind the weather: by the weather, and by day or night where it's clear. */
+function sky(symbol: string): string {
+  const h = new Date().getHours();
+  const night = h < 6 || h >= 19;
+  if (/snow|sleet/.test(symbol)) return "from-[#5b6b85] via-[#3f4b63] to-[#262d3d]";
+  if (/rain|drizzle|thunder/.test(symbol)) return "from-[#3c4a63] via-[#2b3548] to-[#1b2130]";
+  if (/cloudy|fog/.test(symbol) && !/partly/.test(symbol))
+    return night
+      ? "from-[#2b3140] via-[#20242f] to-[#16181f]"
+      : "from-[#6b7c96] via-[#4e5d76] to-[#323c50]";
+  return night
+    ? "from-[#1e2a5a] via-[#161d3f] to-[#0e1126]"
+    : "from-[#2f8be6] via-[#2468c4] to-[#1a4a94]";
+}
+
 function Weather({ w }: { w: CoverWeather }) {
   return (
-    <section aria-label="Weather" className="rounded-[18px] bg-[#1b1b22] p-[18px] text-[#f2f2f5]">
-      <div className="flex items-start justify-between">
+    <section
+      aria-label="Weather"
+      className={`relative overflow-hidden rounded-[22px] bg-gradient-to-br ${sky(w.symbol)} p-5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.35)]`}
+    >
+      <div className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full bg-white/10 blur-2xl" />
+      <div className="relative flex items-start justify-between">
         <div>
-          <p className="text-[14px] font-semibold">{w.city}</p>
-          <p className="mt-0.5 text-[56px] font-light leading-none">
-            {w.temp}°<span className="align-top text-[22px]">{w.unit}</span>
+          <p className="flex items-center gap-1.5 text-[14px] font-semibold opacity-90">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-3.5">
+              <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
+            </svg>
+            {w.city}
           </p>
-          <p className="mt-1.5 text-[14px]">
-            {w.condition} · H {w.high}° L {w.low}°
+          <p className="mt-1 text-[64px] font-extralight leading-none tracking-tight">
+            {w.temp}°<span className="align-top text-[22px] font-light">{w.unit}</span>
+          </p>
+          <p className="mt-2 text-[15px] font-medium">{w.condition}</p>
+          <p className="text-[13px] opacity-80">
+            H {w.high}° · L {w.low}°
           </p>
         </div>
         <WeatherIcon symbol={w.symbol} />
       </div>
-      <div className="mt-4 grid grid-cols-5 gap-1 text-center text-[12px]">
-        {w.hours.map((h) => (
-          <div key={h.time} className="flex flex-col gap-1">
-            <span className="opacity-85">{hourLabel(h.time)}</span>
-            <span className="font-semibold">{h.temp}°</span>
+      <div className="relative mt-5 grid grid-cols-5 gap-1.5 text-center text-[12px]">
+        {w.hours.map((h, i) => (
+          <div
+            key={h.time}
+            className={`flex flex-col gap-1 rounded-xl py-2 ${i === 0 ? "bg-white/20" : "bg-white/[0.08]"}`}
+          >
+            <span className="opacity-85">{i === 0 ? "Now" : hourLabel(h.time)}</span>
+            <span className="text-[15px] font-semibold">{h.temp}°</span>
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+/** A soft accent that changes with the day, so the page looks new each morning. */
+const ACCENTS = ["#7c9cff", "#5fd4b4", "#ffb86b", "#ff7fa8", "#b69cff", "#5cc8ff", "#f5d76e"];
+function accentOfToday(): string {
+  const d = new Date();
+  const day = Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / 86_400_000);
+  return ACCENTS[day % ACCENTS.length]!;
+}
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 5
+    ? "Good night"
+    : h < 12
+      ? "Good morning"
+      : h < 18
+        ? "Good afternoon"
+        : "Good evening";
+}
+
+function Heading({ children, accent }: { children: string; accent: string }) {
+  return (
+    <h2 className="mt-5 flex items-center gap-2 px-1 text-[13px] font-bold uppercase tracking-[0.08em] text-[#a9a9b4]">
+      <span className="size-1.5 rounded-full" style={{ background: accent }} />
+      {children}
+    </h2>
+  );
+}
+
+function DatePill({ date, accent }: { date: string; accent: string }) {
+  return (
+    <span
+      className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold"
+      style={{ color: accent, background: `${accent}1f` }}
+    >
+      {date}
+    </span>
   );
 }
 
@@ -128,114 +196,206 @@ export function PanicCover() {
   }, [open]);
   if (!open) return null;
   const { weather, news } = q.data ?? {};
+  const accent = accentOfToday();
   const today = new Date().toLocaleDateString(undefined, {
     weekday: "long",
     month: "long",
     day: "numeric",
   });
+  const [lead, ...rest] = news?.stories ?? [];
   return (
     <div
       onClick={closePanic}
       className="fixed inset-0 z-[1000] overflow-y-auto bg-[#0b0b0f] font-sans text-[#f2f2f5]"
     >
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-40"
+        style={{ background: `radial-gradient(70% 100% at 50% 0%, ${accent}55, transparent)` }}
+      />
       <button ref={back} type="button" onClick={closePanic} className="sr-only">
         Back
       </button>
-      <div className="mx-auto max-w-xl pb-10 pt-[max(1.25rem,env(safe-area-inset-top))]">
-        <header className="px-5 pb-3 text-center">
-          <p className="text-[13px] font-semibold text-[#9a9aa6]">{today}</p>
-          <h1 className="mt-0.5 text-[30px] font-bold tracking-tight">Today</h1>
+      <div className="relative mx-auto max-w-xl pb-12 pt-[max(1.5rem,env(safe-area-inset-top))]">
+        <header className="px-5 pb-4">
+          <p
+            className="text-[13px] font-semibold uppercase tracking-[0.08em]"
+            style={{ color: accent }}
+          >
+            {today}
+          </p>
+          <h1 className="mt-1 text-[34px] font-extrabold leading-tight tracking-tight">
+            {greeting()}
+          </h1>
         </header>
         <div className="flex flex-col gap-3 px-4">
           {weather && <Weather w={weather} />}
           {!q.data && (
-            <div className="h-[178px] animate-pulse rounded-[18px] bg-[#1b1b22]" aria-hidden />
+            <div className="h-[220px] animate-pulse rounded-[22px] bg-[#1b1b22]" aria-hidden />
           )}
-          {news?.stories.length ? (
-            <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#9a9aa6]">
-              In the news
-            </h2>
-          ) : null}
-          {news?.stories.map((s, i) => (
-            <article
-              key={s.text}
-              className={`overflow-hidden rounded-2xl bg-[#1b1b22] ${i === 0 && s.image ? "" : "flex items-center gap-3 p-3.5"}`}
-            >
-              {i === 0 && s.image ? (
-                <>
+          {lead && (
+            <>
+              <Heading accent={accent}>In the news</Heading>
+              {lead.image ? (
+                <article className="relative overflow-hidden rounded-[22px] bg-[#1b1b22]">
                   <img
-                    src={s.image}
+                    src={lead.image}
                     alt=""
                     referrerPolicy="no-referrer"
-                    className="h-44 w-full object-cover"
+                    className="h-64 w-full object-cover"
                   />
-                  <div className="p-3.5">
-                    <p className="text-[12px] font-semibold text-[#9a9aa6]">{s.title}</p>
-                    <h3 className="mt-1 text-[17px] font-bold leading-snug">{s.text}</h3>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-4">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-[12px] font-semibold text-white/75">
+                        {lead.title}
+                      </p>
+                      {lead.date && <DatePill date={lead.date} accent={accent} />}
+                    </div>
+                    <h3 className="mt-1 text-[19px] font-bold leading-snug">{lead.text}</h3>
                   </div>
-                </>
+                </article>
               ) : (
-                <>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[12px] font-semibold text-[#9a9aa6]">{s.title}</p>
-                    <h3 className="mt-0.5 text-[15px] font-semibold leading-snug">{s.text}</h3>
-                  </div>
-                  {s.image && (
-                    <img
-                      src={s.image}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="size-16 shrink-0 rounded-[10px] object-cover"
-                    />
-                  )}
-                </>
+                <Story s={lead} accent={accent} />
               )}
-            </article>
-          ))}
+              {rest.map((s) => (
+                <Story key={s.text} s={s} accent={accent} />
+              ))}
+            </>
+          )}
+          {news?.trending?.length ? (
+            <>
+              <Heading accent={accent}>Trending today</Heading>
+              <div
+                className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {news.trending.map((t, i) => (
+                  <article
+                    key={t.title}
+                    onClick={closePanic}
+                    className="relative h-44 w-36 shrink-0 snap-start overflow-hidden rounded-[18px] bg-[#1b1b22]"
+                  >
+                    {t.image && (
+                      <img
+                        src={t.image}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 size-full object-cover"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+                    <span
+                      className="absolute left-2.5 top-2.5 grid size-7 place-items-center rounded-full text-[13px] font-extrabold text-black"
+                      style={{ background: accent }}
+                    >
+                      {i + 1}
+                    </span>
+                    <div className="absolute inset-x-0 bottom-0 p-2.5">
+                      <h3 className="line-clamp-2 text-[14px] font-bold leading-tight">
+                        {t.title}
+                      </h3>
+                      {t.text && (
+                        <p className="mt-0.5 line-clamp-1 text-[11px] text-white/70">{t.text}</p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </>
+          ) : null}
+          {news?.picture && (
+            <>
+              <Heading accent={accent}>Picture of the day</Heading>
+              <figure className="relative overflow-hidden rounded-[22px] bg-[#1b1b22]">
+                <img
+                  src={news.picture.image}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="max-h-80 w-full object-cover"
+                />
+                {news.picture.text && (
+                  <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-4 pt-10 text-[13px] leading-snug text-white/90">
+                    <span className="line-clamp-2">{news.picture.text}</span>
+                  </figcaption>
+                )}
+              </figure>
+            </>
+          )}
           {news?.featured && (
             <>
-              <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#9a9aa6]">
-                Featured article
-              </h2>
-              <article className="flex gap-3 rounded-2xl bg-[#1b1b22] p-3.5">
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-[15px] font-bold leading-snug">{news.featured.title}</h3>
-                  <p className="mt-1 line-clamp-4 text-[14px] leading-snug text-[#c4c4cc]">
-                    {news.featured.text}
-                  </p>
-                </div>
+              <Heading accent={accent}>Featured article</Heading>
+              <article className="overflow-hidden rounded-[22px] bg-[#1b1b22]">
                 {news.featured.image && (
                   <img
                     src={news.featured.image}
                     alt=""
                     referrerPolicy="no-referrer"
-                    className="size-20 shrink-0 rounded-[10px] object-cover"
+                    className="h-40 w-full object-cover"
                   />
                 )}
+                <div className="p-4">
+                  <h3 className="text-[17px] font-bold leading-snug">{news.featured.title}</h3>
+                  <p className="mt-1 line-clamp-4 text-[14px] leading-relaxed text-[#c4c4cc]">
+                    {news.featured.text}
+                  </p>
+                </div>
               </article>
             </>
           )}
           {news?.onThisDay.length ? (
             <>
-              <h2 className="mt-3 px-1 text-[13px] font-bold uppercase tracking-wide text-[#9a9aa6]">
-                On this day
-              </h2>
-              <ul className="flex flex-col divide-y divide-[#2a2a33] rounded-2xl bg-[#1b1b22] px-3.5">
-                {news.onThisDay.map((o) => (
-                  <li key={`${o.year}${o.text}`} className="py-3 text-[14px] leading-snug">
-                    <span className="font-bold">{o.year}</span> · {o.text}
+              <Heading accent={accent}>On this day</Heading>
+              <ol className="rounded-[22px] bg-[#1b1b22] p-4">
+                {news.onThisDay.map((o, i, all) => (
+                  <li key={`${o.year}${o.text}`} className="relative flex gap-3 pb-4 last:pb-0">
+                    {i < all.length - 1 && (
+                      <span className="absolute bottom-0 left-[5px] top-4 w-px bg-[#2f2f3a]" />
+                    )}
+                    <span
+                      className="relative mt-1.5 size-[11px] shrink-0 rounded-full border-2 bg-[#1b1b22]"
+                      style={{ borderColor: accent }}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-extrabold" style={{ color: accent }}>
+                        {o.year}
+                      </p>
+                      <p className="mt-0.5 text-[14px] leading-snug">{o.text}</p>
+                    </div>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </>
           ) : null}
           {q.data && (
-            <p className="mt-4 px-1 text-[12px] text-[#9a9aa6]">
-              News from Wikipedia (CC BY-SA). Weather based on data from MET Norway.
+            <p className="mt-6 px-1 text-[12px] text-[#7d7d88]">
+              News and pictures from Wikipedia and Wikimedia Commons (CC BY-SA). Weather based on
+              data from MET Norway.
             </p>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+function Story({ s, accent }: { s: CoverStory; accent: string }) {
+  return (
+    <article className="flex items-center gap-3 rounded-[18px] bg-[#1b1b22] p-3.5">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <p className="truncate text-[12px] font-semibold text-[#9a9aa6]">{s.title}</p>
+          {s.date && <DatePill date={s.date} accent={accent} />}
+        </div>
+        <h3 className="mt-1 text-[15px] font-semibold leading-snug">{s.text}</h3>
+      </div>
+      {s.image && (
+        <img
+          src={s.image}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="size-[72px] shrink-0 rounded-[12px] object-cover"
+        />
+      )}
+    </article>
   );
 }

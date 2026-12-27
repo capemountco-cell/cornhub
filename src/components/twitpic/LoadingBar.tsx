@@ -22,12 +22,14 @@ export function LoadingBar() {
   const widthRef = useRef(0);
   widthRef.current = width;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  // Where the header's line is (measured each time the bar starts: the header can differ by page).
+  // Where the header's line is: the bottom of its row of logo and buttons, not of the header box
+  // (the home page's header box runs on past it, a fade over the page). Measured again as the bar
+  // runs, since it starts while the last page (maybe with another header) is still showing.
   const [top, setTop] = useState(0);
   const place = () => {
-    const header = document.querySelector("header[data-header]");
-    const bottom = header?.getBoundingClientRect().bottom ?? 0;
-    setTop(bottom > 0 ? Math.max(0, bottom - 2) : 0);
+    const row = document.querySelector("header[data-header] [data-header-row]");
+    const bottom = row?.getBoundingClientRect().bottom ?? 0;
+    setTop(bottom > 0 ? Math.max(0, Math.round(bottom) - 1) : 0);
   };
 
   useEffect(() => {
@@ -40,7 +42,10 @@ export function LoadingBar() {
         setShown(true);
         setWidth(20);
       }, 150);
-      const tick = setInterval(() => setWidth((w) => (w <= 0 ? w : w + (90 - w) * 0.08)), 200);
+      const tick = setInterval(() => {
+        place();
+        setWidth((w) => (w <= 0 ? w : w + (90 - w) * 0.08));
+      }, 200);
       return () => clearInterval(tick);
     }
     if (widthRef.current <= 0) return;

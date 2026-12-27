@@ -4812,11 +4812,15 @@ export function parseMetWeather(raw: unknown, place: CoverCity): CoverWeather | 
   };
 }
 
-export type CoverStory = { text: string; title: string; image?: string };
+export type CoverStory = { text: string; title: string; image?: string; date?: string };
 export type CoverNews = {
   stories: CoverStory[];
   featured?: { title: string; text: string; image?: string };
   onThisDay: { year: number; text: string }[];
+  /** Yesterday's most-read articles (new every day), most read first. */
+  trending?: { title: string; text: string; image?: string }[];
+  /** Wikimedia Commons' picture of the day. */
+  picture?: { text: string; image: string };
 };
 
 const plain = (html: string) =>
@@ -4829,7 +4833,10 @@ const plain = (html: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Wikipedia's "In the news", today's featured article and "On this day", from its daily feed. */
+/**
+ * Wikipedia's "In the news" (each with the date its editors added it), today's featured article,
+ * "On this day", yesterday's most-read articles and the picture of the day, from its daily feed.
+ */
 export function parseWikiFeed(raw: unknown): CoverNews {
   const d = (raw ?? {}) as {
     news?: {
@@ -4838,6 +4845,14 @@ export function parseWikiFeed(raw: unknown): CoverNews {
     }[];
     tfa?: { normalizedtitle?: string; extract?: string; thumbnail?: { source?: string } };
     onthisday?: { year?: number; text?: string }[];
+    mostread?: {
+      articles?: {
+        normalizedtitle?: string;
+        description?: string;
+        thumbnail?: { source?: string };
+      }[];
+    };
+    image?: { description?: { text?: string }; thumbnail?: { source?: string } };
   };
   const img = (u: unknown) =>
     typeof u === "string" && u.startsWith("https://") ? { image: u } : {};
@@ -4846,14 +4861,32 @@ export function parseWikiFeed(raw: unknown): CoverNews {
       const links = n.links ?? [];
       // Only the story's own article's picture: the others are often of something else.
       const pic = links[0]?.thumbnail?.source;
+      // Editors mark when they added a story: "<!--Dec 22-->".
+      const date = /^\s*<!--\s*([A-Z][a-z]{2,8} \d{1,2})\s*-->/.exec(n.story ?? "")?.[1];
       return {
         text: plain(n.story ?? "").slice(0, 300),
         title: links[0]?.normalizedtitle ?? "",
         ...img(pic),
+        ...(date ? { date } : {}),
       };
     })
     .filter((s) => s.text)
     .slice(0, 8);
+  const trending = (d.mostread?.articles ?? [])
+    .filter(
+      (a) => a.normalizedtitle && !/^(Main Page|Special:|Wikipedia:|File:)/.test(a.normalizedtitle),
+    )
+    .slice(0, 5)
+    .map((a) => ({
+      title: a.normalizedtitle!,
+      text: plain(a.description ?? "").slice(0, 120),
+      ...img(a.thumbnail?.source),
+    }));
+  const pic = d.image?.thumbnail?.source;
+  const picture =
+    typeof pic === "string" && pic.startsWith("https://")
+      ? { text: plain(d.image?.description?.text ?? "").slice(0, 240), image: pic }
+      : null;
   const tfa = d.tfa;
   return {
     stories,
@@ -4870,6 +4903,8 @@ export function parseWikiFeed(raw: unknown): CoverNews {
       .filter((o) => typeof o.year === "number" && o.text)
       .slice(0, 4)
       .map((o) => ({ year: o.year!, text: plain(o.text!).slice(0, 240) })),
+    ...(trending.length ? { trending } : {}),
+    ...(picture ? { picture } : {}),
   };
 }
 
