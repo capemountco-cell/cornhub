@@ -257,7 +257,7 @@ export function PanicCover() {
         Back
       </button>
       <div className="relative mx-auto max-w-xl pb-12 pt-[max(1.5rem,env(safe-area-inset-top))]">
-        <header className="px-5 pb-4">
+        <header className="px-5 pb-4 text-center">
           <p
             className="text-[13px] font-semibold uppercase tracking-[0.08em]"
             style={{ color: accent }}
