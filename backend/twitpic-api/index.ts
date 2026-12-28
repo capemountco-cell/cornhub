@@ -2132,12 +2132,25 @@ async function cover(p: URLSearchParams): Promise<Response> {
       return w;
     }),
     cached(`cover-n|${day}`, 900_000, 6 * 3_600_000, async () => {
-      const res = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/featured/${day}`, {
-        headers: { "User-Agent": COVER_UA, Accept: "application/json" },
-        signal: AbortSignal.timeout(8_000),
-      });
-      if (!res.ok) throw new Error(`wikipedia ${res.status}`);
-      return parseWikiFeed(await res.json());
+      const feed = async (d: string) => {
+        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/featured/${d}`, {
+          headers: { "User-Agent": COVER_UA, Accept: "application/json" },
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!res.ok) throw new Error(`wikipedia ${res.status}`);
+        return parseWikiFeed(await res.json());
+      };
+      const news = await feed(day);
+      // The most-read list comes a few hours into Wikipedia's day: until then, the day before's.
+      if (!news.trending?.length) {
+        const before = new Date(Date.now() - 86_400_000)
+          .toISOString()
+          .slice(0, 10)
+          .replace(/-/g, "/");
+        const prev = await feed(before).catch(() => null);
+        if (prev?.trending?.length) news.trending = prev.trending;
+      }
+      return news;
     }),
   ]);
   if (weather.status === "rejected") console.error("cover weather", String(weather.reason));
