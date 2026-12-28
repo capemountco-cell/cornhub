@@ -104,9 +104,15 @@ function SearchPage() {
     queryFn: async ({ signal }) => {
       const hit = readCache(q);
       if (hit) return hit;
-      const r = await searchVideos(q, signal);
-      writeCache(q, r.videos);
-      return r.videos;
+      try {
+        const r = await searchVideos(q, signal);
+        writeCache(q, r.videos);
+        return r.videos;
+      } catch (e) {
+        // X taking too long leaves just the full videos (not cached, so the next visit asks again).
+        if (!signal.aborted && (e as Error)?.name === "TimeoutError") return [];
+        throw e;
+      }
     },
     enabled: q.trim().length > 0,
     staleTime: Infinity,
@@ -186,8 +192,7 @@ function SearchPage() {
   const results = orderResults(videos, fullVideos, fullDone);
   // A new search starts over in relevance order.
   useEffect(() => setSort("relevant"), [q]);
-  // The results show once both kinds are in (posts and full videos), all at once in their places,
-  // with a skeleton until then; a slow full-video source is waited on for 8 seconds at most.
+  // A skeleton until the first results are in, for 8 seconds at most.
   const [waitedOut, setWaitedOut] = useState(false);
   useEffect(() => {
     setWaitedOut(false);
@@ -203,11 +208,11 @@ function SearchPage() {
   // Nothing to show yet while full videos are still on their way: the skeleton stays.
   // "No results" only once both searches have finished and found nothing: never while one hasn't
   // started yet (the first moment of a page) or is still going.
+  // Whatever comes first shows at once (the posts from X never hold up the full videos), and the
+  // skeleton gives up after 8 seconds: every request also has its own time limit.
   const settled = !res.isPending && !res.isFetching && !fullRes.isPending && !fullRes.isFetching;
-  const empty = !!q.trim() && results.length === 0 && settled;
-  const waiting =
-    !!q.trim() &&
-    (res.isPending || (fullRes.isPending && !waitedOut) || (results.length === 0 && !empty));
+  const empty = !!q.trim() && results.length === 0 && (settled || waitedOut);
+  const waiting = !!q.trim() && results.length === 0 && !empty;
   // Shown, but more full videos are still coming: skeleton tiles hold their places.
   const loadingMore = !waiting && !!q.trim() && fullRes.isFetching;
 
