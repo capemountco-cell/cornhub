@@ -58,6 +58,21 @@ function contentBody(content: Content = readSettings()) {
   };
 }
 
+/**
+ * The caller's signal plus a time limit, so a request that stalls (a phone between networks, a
+ * source that never answers) ends with a TimeoutError instead of leaving a page waiting forever.
+ */
+function within(ms: number, signal?: AbortSignal): AbortSignal {
+  const limit = AbortSignal.timeout(ms);
+  if (!signal) return limit;
+  const any = (AbortSignal as { any?: (s: AbortSignal[]) => AbortSignal }).any;
+  if (any) return any([signal, limit]);
+  const c = new AbortController();
+  signal.addEventListener("abort", () => c.abort(signal.reason), { once: true });
+  limit.addEventListener("abort", () => c.abort(limit.reason), { once: true });
+  return c.signal;
+}
+
 async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   // The Women / Men filter is checked against this browser's unlock, so it sends its wallet id.
   // The topic filters (Memes, Violence) are paid unlocks too.
@@ -149,7 +164,7 @@ export const searchVideos = (q: string, signal?: AbortSignal) =>
     balance: number;
     free: boolean;
     freeSearchesLeft: number;
-  }>("search", { q, ...contentBody() }, signal);
+  }>("search", { q, ...contentBody() }, within(12_000, signal));
 
 /** Pulls a fresh ranking from X for everyone. Costs 2 coins. */
 export const refreshRanking = (range: Range) =>
@@ -450,13 +465,18 @@ export async function fetchFull(
   withContent(u);
   // Pornhub's page too, from xtube.fit's own server, where Pornhub serves the viewer's state or
   // country (empty elsewhere, and if it fails): one from each source in turn.
+  // Each source has a time limit; if one fails, the other's videos still show.
   const [ep, ph] = await Promise.all([
     get<{ videos: FullVideo[]; page: number; more: boolean; total?: number | null }>(
       u.toString(),
-      signal,
-    ),
+      within(10_000, signal),
+    ).catch((e: unknown) => e as Error),
     fetchPornhub(u, signal),
   ]);
+  if (ep instanceof Error) {
+    if (!ph.length) throw ep;
+    return { videos: ph, page: p.page, more: true };
+  }
   return { ...ep, videos: interleave(ep.videos, ph) };
 }
 
@@ -514,7 +534,7 @@ async function fetchPornhub(eporner: URL, signal?: AbortSignal): Promise<FullVid
       const v = eporner.searchParams.get(k);
       if (v) u.searchParams.set(k, v);
     }
-    const res = await fetch(u, { signal: signal ?? null });
+    const res = await fetch(u, { signal: within(6_000, signal) });
     if (!res.ok) return [];
     return ((await res.json()) as { videos?: FullVideo[] }).videos ?? [];
   } catch {
